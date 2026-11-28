@@ -1,0 +1,170 @@
+{
+  "phase": "APPT-TIMEOUT-FIX-01",
+  "validation_scope": "LOCAL_SYNTHETIC_DATABASE_AND_BROWSER_MOCKS",
+  "database": "PostgreSQL 18.6 (PGlite 0.5.16) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit",
+  "actor_contexts": 12,
+  "read_shapes_per_context": 9,
+  "checks": [
+    "Captured exact Production function/policy fingerprints accepted; baseline captured for 12 account contexts and nine read shapes.",
+    "Identical full schedule JSON, customer masking, execution payloads and visible row values across all 12 contexts; rollback-only UPDATE/DELETE outcomes unchanged.",
+    "APPLY idempotent; VERIFY accepts complete post-state; application data and all guarded unrelated metadata/grants preserved.",
+    "Post-fix bounded role comparison runs against the new function fingerprint and completes all four reads.",
+    "ROLLBACK restores exact original function fingerprint, all five policies and prior read results; rollback idempotent.",
+    "Wrong phase, policy drift and helper metadata drift stop safely before patching.",
+    "Missing execution privileges on newly direct read dependencies stop safely without granting access.",
+    "Missing policies and changed role grants are rejected; guarded recovery leaves fixture application data intact."
+  ],
+  "browser_mock_cases": 7,
+  "browser_checks": [
+    "named session required",
+    "fixed two read request shapes",
+    "no retries or app write methods",
+    "no token or row-data output",
+    "read errors and missing client handled"
+  ],
+  "role_call_counts_in_synthetic_fixture": {
+    "scope": "Synthetic 15-request fixture; role-call counts, not Production performance",
+    "before": [
+      {
+        "actor": "admin",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 178
+      },
+      {
+        "actor": "admin",
+        "query": "execution_proxy",
+        "rows": 12,
+        "role_calls": 129
+      },
+      {
+        "actor": "qasim_all",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 354
+      },
+      {
+        "actor": "qasim_all",
+        "query": "execution_proxy",
+        "rows": 12,
+        "role_calls": 248
+      },
+      {
+        "actor": "case_4",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 482
+      },
+      {
+        "actor": "case_4",
+        "query": "execution_proxy",
+        "rows": 6,
+        "role_calls": 164
+      }
+    ],
+    "after": [
+      {
+        "actor": "admin",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 2
+      },
+      {
+        "actor": "admin",
+        "query": "execution_proxy",
+        "rows": 12,
+        "role_calls": 49
+      },
+      {
+        "actor": "qasim_all",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 4
+      },
+      {
+        "actor": "qasim_all",
+        "query": "execution_proxy",
+        "rows": 12,
+        "role_calls": 98
+      },
+      {
+        "actor": "case_4",
+        "query": "schedule",
+        "rows": 11,
+        "role_calls": 34
+      },
+      {
+        "actor": "case_4",
+        "query": "execution_proxy",
+        "rows": 6,
+        "role_calls": 142
+      }
+    ]
+  },
+  "production_baseline_seconds": {
+    "schedule_admin": 2.029448,
+    "schedule_qasim": 6.827813,
+    "execution_proxy_admin": 2.059187,
+    "execution_proxy_qasim": 5.456023
+  },
+  "production_after_patch_performance_verified": false,
+  "live_screens_and_account_scope_verified": false,
+  "legacy_service_correlation_fixed": false,
+  "source_diagnostic_library_file_ids": [
+    "libfile_b73d048c3be08191aea42a32b4e028b4",
+    "libfile_42640f24a1bc8191a29615d5614228c3"
+  ],
+  "source_captured_at": [
+    "2026-11-28T19:58:30.213513+00:00",
+    "2026-11-28T20:07:56.453597+00:00"
+  ],
+  "old_schedule_definition_md5": "5c2c3cd264e08b90c81d260c399a665f",
+  "new_schedule_definition_md5": "6a745939dad8f39cfac2521531d34ffa",
+  "new_schedule_body_md5": "8b5b90022b5bf37eab3de8caec91eb20",
+  "target_read_policies": [
+    {
+      "relation": "public.customers",
+      "name": "customers canonical identity select",
+      "before_md5": "15a744f7f4603ca7ad847541a1055ae8",
+      "after_md5": "90a81c6f7cdc70faecdf6854f65b0f4c"
+    },
+    {
+      "relation": "public.installation_requests",
+      "name": "installation requests scoped select",
+      "before_md5": "c9f4f93ace3dbf99d542083c6197ff4f",
+      "after_md5": "61f9993ea759d17190d1215b2b8b4d45"
+    },
+    {
+      "relation": "public.installation_request_services",
+      "name": "installation request services scoped select",
+      "before_md5": "da16841743ad0de7959f876b6000bb57",
+      "after_md5": "6aa58b935c9f081714c6f57ad6783912"
+    },
+    {
+      "relation": "public.installation_execution_visits",
+      "name": "installation visits scoped read",
+      "before_md5": "024a3829602e73dabc6017260d176f13",
+      "after_md5": "96d300810c87c9b817d2003b03e19264"
+    },
+    {
+      "relation": "public.installation_request_collection",
+      "name": "appointment collection view",
+      "before_md5": "9191fa5750f0aa250cfa36e37eb6e180",
+      "after_md5": "b098bfdf9ac372827f842a432ee0bdbc"
+    }
+  ],
+  "tested_contexts": [
+    "super_admin",
+    "sales_manager_all_unbound",
+    "sales_manager_own",
+    "sales_manager_selected",
+    "viewer_team_bound_with_all_profile",
+    "viewer_unbound",
+    "inactive_profile",
+    "sales_manager_all_with_technician_binding",
+    "manager_without_valid_scope",
+    "sales_representative_without_screen_permission",
+    "missing_profile",
+    "authenticated_without_uid"
+  ]
+}

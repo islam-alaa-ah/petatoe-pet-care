@@ -1,0 +1,71 @@
+public.customers / customers canonical identity select
+
+BEFORE:
+can_read_customer_identity()
+
+AFTER:
+(SELECT public.can_read_customer_identity())
+
+public.installation_requests / installation requests scoped select
+
+BEFORE:
+((has_screen_permission('installationRequests'::text, 'view'::text) OR has_screen_permission('installationSchedule'::text, 'view'::text) OR has_screen_permission('installationExecution'::text, 'view'::text) OR has_screen_permission('installationCompletion'::text, 'view'::text) OR has_screen_permission('installationExceptions'::text, 'view'::text) OR has_screen_permission('installationReports'::text, 'view'::text) OR has_screen_permission('installationsOverview'::text, 'view'::text)) AND can_access_installation_request_scope(representative_id, installation_team_id) AND can_access_installation_assignment(installation_team_id, assigned_technician_name))
+
+AFTER:
+(((SELECT public.has_screen_permission('installationRequests'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationSchedule'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationExecution'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationCompletion'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationExceptions'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationReports'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationsOverview'::text, 'view'::text))) AND (CASE WHEN (SELECT auth.uid() IS NOT NULL AND (
+      public.current_user_role()='super_admin'::public.app_role
+      OR (public.current_user_role()<>'viewer'::public.app_role
+          AND public.current_installation_data_access_mode()='all'::text)
+    )) THEN true ELSE public.can_access_installation_request_scope(representative_id, installation_team_id) END) AND can_access_installation_assignment(installation_team_id, assigned_technician_name))
+
+public.installation_request_services / installation request services scoped select
+
+BEFORE:
+((EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_request_services.installation_request_id) AND can_access_installation_request_scope(r.representative_id, r.installation_team_id)))) OR (has_screen_permission('installationExecution'::text, 'view'::text) AND (EXISTS ( SELECT 1
+   FROM installation_execution_visits v
+  WHERE ((v.installation_request_id = v.installation_request_id) AND can_access_installation_team(v.installation_team_id))))))
+
+AFTER:
+((EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_request_services.installation_request_id) AND (CASE WHEN (SELECT auth.uid() IS NOT NULL AND (
+      public.current_user_role()='super_admin'::public.app_role
+      OR (public.current_user_role()<>'viewer'::public.app_role
+          AND public.current_installation_data_access_mode()='all'::text)
+    )) THEN true ELSE public.can_access_installation_request_scope(r.representative_id, r.installation_team_id) END)))) OR ((SELECT public.has_screen_permission('installationExecution'::text, 'view'::text)) AND (EXISTS ( SELECT 1
+   FROM installation_execution_visits v
+  WHERE ((v.installation_request_id = v.installation_request_id) AND can_access_installation_team(v.installation_team_id))))))
+
+public.installation_execution_visits / installation visits scoped read
+
+BEFORE:
+((EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_execution_visits.installation_request_id) AND can_access_installation_request_scope(r.representative_id, r.installation_team_id) AND can_access_installation_assignment(r.installation_team_id, installation_execution_visits.technician_name)))) AND (has_screen_permission('installationExecution'::text, 'view'::text) OR has_screen_permission('installationSchedule'::text, 'view'::text) OR has_screen_permission('installationCompletion'::text, 'view'::text)))
+
+AFTER:
+((EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_execution_visits.installation_request_id) AND (CASE WHEN (SELECT auth.uid() IS NOT NULL AND (
+      public.current_user_role()='super_admin'::public.app_role
+      OR (public.current_user_role()<>'viewer'::public.app_role
+          AND public.current_installation_data_access_mode()='all'::text)
+    )) THEN true ELSE public.can_access_installation_request_scope(r.representative_id, r.installation_team_id) END) AND can_access_installation_assignment(r.installation_team_id, installation_execution_visits.technician_name)))) AND ((SELECT public.has_screen_permission('installationExecution'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationSchedule'::text, 'view'::text)) OR (SELECT public.has_screen_permission('installationCompletion'::text, 'view'::text))))
+
+public.installation_request_collection / appointment collection view
+
+BEFORE:
+(EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_request_collection.installation_request_id) AND can_access_installation_request_scope(r.representative_id, r.installation_team_id))))
+
+AFTER:
+(EXISTS ( SELECT 1
+   FROM installation_requests r
+  WHERE ((r.id = installation_request_collection.installation_request_id) AND (CASE WHEN (SELECT auth.uid() IS NOT NULL AND (
+      public.current_user_role()='super_admin'::public.app_role
+      OR (public.current_user_role()<>'viewer'::public.app_role
+          AND public.current_installation_data_access_mode()='all'::text)
+    )) THEN true ELSE public.can_access_installation_request_scope(r.representative_id, r.installation_team_id) END))))
