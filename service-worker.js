@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-147-am2-attachment-lifecycle";
+const CACHE_VERSION = "petatoe-pwa-18-56-148-appt-schedule-context-batches";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;

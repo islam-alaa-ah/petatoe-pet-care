@@ -1,0 +1,40 @@
+{
+  "phase": "APPT-SCHEDULE-FIX-02",
+  "release": "18.56.148",
+  "baseline": "18.56.147-AM2",
+  "functional_test_cases": 12,
+  "fixture_request_count": 628,
+  "max_ids_per_context_read": 75,
+  "fixture_context_lookup_reads": 27,
+  "fixture_max_context_concurrency": 2,
+  "all_fixture_urls_under_characters": 4096,
+  "unbounded_fixture_url_characters": 24766,
+  "gateway_limit_used_by_mock": 8192,
+  "actual_production_gateway_limit_confirmed": false,
+  "functional_checks": [
+    "empty and duplicate IDs",
+    "all 628 permitted contexts returned",
+    "related neighborhoods and quotations batched",
+    "original financial fields and notes retained",
+    "scope-filtered rows remain absent",
+    "masked global schedule rows preserved",
+    "middle-batch failure does not persist partial data",
+    "existing lookup errors propagate",
+    "no RPC/write method changes"
+  ],
+  "source_boundaries": [
+    "only schedule context read helper/call sites changed in service",
+    "all remaining service code byte-identical to baseline",
+    "HTML content and styles identical except two asset query tags",
+    "PWA and worker behavior unchanged except release/cache identifiers"
+  ],
+  "production_full_schedule_pipeline_verified": false,
+  "observed_failure": {
+    "http_status": 400,
+    "body": "Bad Request",
+    "location": "scheduleContextSnapshot request lookup"
+  },
+  "diagnosis": "Oversized GET is strongly supported by current unbounded ID query and bare response; verify live pipeline after deployment.",
+  "previous_sql_fix_must_remain_applied": true,
+  "source_package_library_file_id": "libfile_8dcc2a15030881919d2908d2033c18ab"
+}

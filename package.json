@@ -1,9 +1,10 @@
 {
   "name": "petatoe-pet-care-mobile",
-  "version": "18.56.147",
+  "version": "18.56.148",
   "private": true,
   "description": "Native Android/iOS packaging layer for PETATOE.",
   "scripts": {
+    "check:appt-schedule-context": "node scripts/appt-schedule-context-batches.test.mjs",
     "native:prepare": "node scripts/prepare-native-web.mjs",
     "native:add:android": "npm run native:prepare && npx cap add android",
     "native:add:ios": "npm run native:prepare && npx cap add ios",

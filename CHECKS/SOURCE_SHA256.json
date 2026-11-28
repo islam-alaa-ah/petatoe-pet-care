@@ -1,0 +1,36 @@
+{
+  "baseline": "18.56.147-AM2",
+  "release": "18.56.148",
+  "files": [
+    {
+      "path": "assets/js/installations-service.js",
+      "baseline_sha256": "497e80e501b501c92d58bafc2e8666443f6c86b001e1a9ad659f509dcff1dcb4",
+      "patched_sha256": "40e626361a03cb04dbe461be745667172c7e17e2cc78dea6afff6215d1f6053c"
+    },
+    {
+      "path": "index.html",
+      "baseline_sha256": "e5d96bd4cbe2d0c58e387a045791317e9a371286678b73f5cb5d5c521b91dcd4",
+      "patched_sha256": "2aa312d7599b63020dbf05b7c3861b2d76a659baeea9485976349d43241a6f54"
+    },
+    {
+      "path": "service-worker.js",
+      "baseline_sha256": "c377c1edcacaf5474caa4e185649ed30aa30454ae9aae55148d4017e575ec45c",
+      "patched_sha256": "5658125c045356e61f7f5e7d0abb6062c5f13c50ea375150a582e47e0f419ec6"
+    },
+    {
+      "path": "assets/js/pwa.js",
+      "baseline_sha256": "038a6eb552da9b7e7a56e314aec28e3902ffc6f65b5d36cd9c6b95d9c16c5872",
+      "patched_sha256": "41ee5aa1cf8da267b5d1d847efd72578e6a0ea0ad46a7eeb33865dfd210c7c45"
+    },
+    {
+      "path": "version.json",
+      "baseline_sha256": "5c7c93abaf9132cf9bd6fc1ed40b72ffc399bbc853d2e2e4f21c883fce2bc4ea",
+      "patched_sha256": "8520b757b9b89c60dd2bad11ac9d5775440756cfffbb466b8c0e2e58bd7f7f61"
+    },
+    {
+      "path": "package.json",
+      "baseline_sha256": "1c19e60226c66922372215c5a923b18c6bc55c90a3c36305199270b466f49e65",
+      "patched_sha256": "b0414eedb497ee0c4331e334037e9317d0ff92fc9769579d9a6ce0c56f1dc96f"
+    }
+  ]
+}

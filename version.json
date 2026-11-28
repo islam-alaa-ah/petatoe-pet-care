@@ -1,17 +1,17 @@
 {
-  "version": "18.56.147",
-  "build": 185747,
+  "version": "18.56.148",
+  "build": 185748,
   "forceUpdate": false,
-  "releaseDate": "2026-11-10",
-  "title": "إصلاح حفظ وربط المرفقات — AM2",
-  "titleEn": "Attachment Registration and Retry Fix — AM2",
+  "releaseDate": "2026-11-29",
+  "title": "إصلاح تحميل جدول المواعيد",
+  "titleEn": "Appointment schedule loading fix",
   "notes": [
-    "حفظ محاولة الرفع واستكمالها دون تكرار الصور.",
-    "تصحيح قراءة صور التنفيذ وإظهار نقص بيانات الربط بوضوح."
+    "تحسين تحميل جدول المواعيد عند زيادة عدد الطلبات.",
+    "عرض تفاصيل المواعيد المسموح بها بصورة مستقرة."
   ],
   "notesEn": [
-    "Save and resume upload attempts without duplicate images.",
-    "Correct execution image reads and clearly display missing source details."
+    "Improve appointment schedule loading as request volume grows.",
+    "Reliably display permitted appointment details."
   ],
-  "cacheToken": "petatoe-pwa-18-56-147-am2-attachment-lifecycle"
+  "cacheToken": "petatoe-pwa-18-56-148-appt-schedule-context-batches"
 }

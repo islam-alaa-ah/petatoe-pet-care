@@ -356,16 +356,29 @@
   async function technicians(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_technicians').select('*').order('full_name');if(error)throw new Error('تعذر تحميل الفنيين: '+error.message);return (data||[]).map(r=>({id:r.id,name:r.full_name,phone:r.phone||'',specialty:r.specialty||'',city:r.city||'',status:r.status||'متاح'}))}
   async function scheduleTeams(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_teams').select('id,name,status,groomer_name,driver_name,car_name').neq('status','غير نشطة').order('name');if(error)throw new Error('تعذر تحميل فرق المواعيد: '+error.message);return (data||[]).map(x=>({...x,groomerName:x.groomer_name||'',driverName:x.driver_name||'',carName:x.car_name||''}))}
   async function technicianNameSuggestions(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_technician_name_suggestions').select('name').eq('is_active',true).order('name');if(error)throw new Error('تعذر تحميل أسماء الفنيين المقترحة: '+error.message);return (data||[]).map(r=>r.name).filter(Boolean)}
+  const SCHEDULE_CONTEXT_BATCH_SIZE=75;
+  async function scheduleContextRows(table,columns,ids=[]){
+    const uniqueIds=[...new Set((ids||[]).filter(Boolean))],rows=[];
+    // Keep UUID filters small while retaining every permitted row. Requests
+    // within each lookup run sequentially; related lookups retain their existing concurrency.
+    for(let start=0;start<uniqueIds.length;start+=SCHEDULE_CONTEXT_BATCH_SIZE){
+      const batch=uniqueIds.slice(start,start+SCHEDULE_CONTEXT_BATCH_SIZE);
+      const {data,error}=await db().from(table).select(columns).in('id',batch);
+      if(error)return {data:null,error};
+      rows.push(...(data||[]));
+    }
+    return {data:rows,error:null};
+  }
   async function scheduleContextSnapshot(requestIds=[]){
     const ids=[...new Set((requestIds||[]).filter(Boolean))];
     if(!ids.length)return new Map();
-    const {data:requestRows,error:requestError}=await db().from('installation_requests').select('id,neighborhood_id,customer_map_url,customer_order_number,quotation_id,notes,total_services_amount,tax_amount,discount_amount,final_amount,customer:customers(location_notes)').in('id',ids);
+    const {data:requestRows,error:requestError}=await scheduleContextRows('installation_requests','id,neighborhood_id,customer_map_url,customer_order_number,quotation_id,notes,total_services_amount,tax_amount,discount_amount,final_amount,customer:customers(location_notes)',ids);
     if(requestError)throw new Error('تعذر تحميل أحدث بيانات طلبات الجدولة: '+requestError.message);
     const neighborhoodIds=[...new Set((requestRows||[]).map(x=>x.neighborhood_id).filter(Boolean))];
     const quotationIds=[...new Set((requestRows||[]).map(x=>x.quotation_id).filter(Boolean))];
     const [neighborhoodResult,quotationResult]=await Promise.all([
-      neighborhoodIds.length?db().from('installation_neighborhoods').select('id,name').in('id',neighborhoodIds):Promise.resolve({data:[],error:null}),
-      quotationIds.length?db().from('quotations').select('id,quotation_number').in('id',quotationIds):Promise.resolve({data:[],error:null})
+      neighborhoodIds.length?scheduleContextRows('installation_neighborhoods','id,name',neighborhoodIds):Promise.resolve({data:[],error:null}),
+      quotationIds.length?scheduleContextRows('quotations','id,quotation_number',quotationIds):Promise.resolve({data:[],error:null})
     ]);
     if(neighborhoodResult.error)throw new Error('تعذر تحميل الأحياء الحالية لطلبات الجدولة: '+neighborhoodResult.error.message);
     if(quotationResult.error)throw new Error('تعذر تحميل عروض السعر الحالية لطلبات الجدولة: '+quotationResult.error.message);
