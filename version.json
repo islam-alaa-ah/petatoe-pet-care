@@ -1,17 +1,22 @@
 {
-  "version": "18.56.148",
-  "build": 185748,
+  "version": "18.56.149",
+  "build": 185749,
   "forceUpdate": false,
   "releaseDate": "2026-11-29",
-  "title": "إصلاح تحميل جدول المواعيد",
-  "titleEn": "Appointment schedule loading fix",
+  "title": "إدارة الالتزامات",
+  "titleEn": "Obligation Management",
   "notes": [
-    "تحسين تحميل جدول المواعيد عند زيادة عدد الطلبات.",
-    "عرض تفاصيل المواعيد المسموح بها بصورة مستقرة."
+    "متابعة الالتزامات الدورية والاستحقاقات والسداد والإلغاء.",
+    "واجهة عربية وإنجليزية وصلاحيات مستقلة وتقارير مفلترة."
   ],
   "notesEn": [
-    "Improve appointment schedule loading as request volume grows.",
-    "Reliably display permitted appointment details."
+    "Track recurring obligations, dues, payments and reversals.",
+    "Arabic and English interface, separate permissions and filtered reports."
   ],
-  "cacheToken": "petatoe-pwa-18-56-148-appt-schedule-context-batches"
+  "cacheToken": "petatoe-pwa-18-56-149-obligations",
+  "titleI18nKey": "obligations.release.title",
+  "notesI18nKeys": [
+    "obligations.release.note1",
+    "obligations.release.note2"
+  ]
 }

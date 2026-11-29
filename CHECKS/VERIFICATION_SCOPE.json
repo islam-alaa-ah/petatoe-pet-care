@@ -1,0 +1,13 @@
+{
+  "localChecksPassed": 72,
+  "databaseSimulation": true,
+  "realBrowserDomExecuted": false,
+  "visualQaExecuted": false,
+  "pdfExcelRenderedInBrowser": false,
+  "productionSqlExecutedHere": false,
+  "productionUiOrWriteFlowsTestedHere": false,
+  "priorAppointmentAndAttachmentSourcesBytePreserved": true,
+  "noTreasuryIntegration": true,
+  "noApplicationWritesInDeployment": true,
+  "financialKpiCentsPreservedBeyondJsNumberPrecision": true
+}

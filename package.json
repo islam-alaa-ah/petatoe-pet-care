@@ -1,6 +1,6 @@
 {
   "name": "petatoe-pet-care-mobile",
-  "version": "18.56.148",
+  "version": "18.56.149",
   "private": true,
   "description": "Native Android/iOS packaging layer for PETATOE.",
   "scripts": {

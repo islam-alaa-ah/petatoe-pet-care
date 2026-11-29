@@ -1,0 +1,1830 @@
+{
+  "fingerprints": {
+    "screen_registry_md5": "6d28575d2733ffb4828d018f53ccf876",
+    "role_permissions_md5": "43eabfa96192ca6de486dc26935998e7",
+    "translation_catalog_md5": "97098f5dd708f2478158e4cde40a9fcb",
+    "public_function_metadata_md5": "ca179d94d84ff9170c26895670da158a"
+  },
+  "core_columns": {
+    "app_screens": [
+      {
+        "name": "screen_key",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "screen_name",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "group_name",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "display_order",
+        "type": "integer",
+        "default": "0",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "default": "true",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      }
+    ],
+    "app_translations": [
+      {
+        "name": "translation_key",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "screen_key",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "module_name",
+        "type": "text",
+        "default": "'core'::text",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "text_type",
+        "type": "text",
+        "default": "'label'::text",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "ar_text",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "en_text",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "default_ar",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "default_en",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "default": "true",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "updated_by",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "not_null": false,
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      }
+    ],
+    "role_screen_permissions": [
+      {
+        "name": "role",
+        "type": "app_role",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "screen_key",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "can_view",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "can_add",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "can_edit",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "can_delete",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "can_export",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      }
+    ],
+    "user_profiles": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "full_name",
+        "type": "text",
+        "default": "''::text",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "role",
+        "type": "app_role",
+        "default": "'viewer'::app_role",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "representative_id",
+        "type": "uuid",
+        "default": null,
+        "identity": "",
+        "not_null": false,
+        "generated": ""
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "default": "true",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "must_change_password",
+        "type": "boolean",
+        "default": "false",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "last_login_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "identity": "",
+        "not_null": false,
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "default": null,
+        "identity": "",
+        "not_null": false,
+        "generated": ""
+      },
+      {
+        "name": "default_language",
+        "type": "text",
+        "default": "'ar'::text",
+        "identity": "",
+        "not_null": true,
+        "generated": ""
+      }
+    ]
+  },
+  "views": [
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=awdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.customer_followup_summary",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "201bbc611bc0ab06c910731db3c20fda"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.customer_interest_report",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "5552cd142f1fcbd7778298396f178540"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.daily_activity_report",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "57a44654b02fe5cf4887e94c6bf4b7b5"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.no_sale_reason_report",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "4ab4b3e76566232d7b4211d7195db7af"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.quotation_status_report",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "b7061e026cf1be57db3114321ed5b9b0"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.quotation_summary",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "702c0e9be6583e9d24738199062d1395"
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.representative_performance_report",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "078f2ba5cc9fb4dee64b4eb7bd17dcc9"
+    },
+    {
+      "acl": "{postgres=a*r*w*d*D*x*t*m/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "view": "public.sea_vibe_trip_financials",
+      "options": [
+        "security_invoker=true"
+      ],
+      "definition_md5": "14542d8932179ce0c9221fa1853a844d"
+    }
+  ],
+  "catalog": [
+    {
+      "key": "obligations.page.title",
+      "type": "title",
+      "ar": "إدارة الالتزامات",
+      "en": "Obligation Management",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.page.subtitle",
+      "type": "title",
+      "ar": "متابعة الاستحقاقات والسداد والتجديد الدوري",
+      "en": "Track due amounts, payments and recurring renewals",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.tabs.dues",
+      "type": "button",
+      "ar": "الاستحقاقات",
+      "en": "Due Cycles",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.tabs.payments",
+      "type": "button",
+      "ar": "سجل السداد",
+      "en": "Payment History",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.tabs.all",
+      "type": "button",
+      "ar": "جميع الالتزامات",
+      "en": "All Obligations",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.due",
+      "type": "label",
+      "ar": "إجمالي المستحق",
+      "en": "Total Due",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.paid",
+      "type": "label",
+      "ar": "المسدد",
+      "en": "Paid",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.remaining",
+      "type": "label",
+      "ar": "المتبقي",
+      "en": "Outstanding",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.overdue",
+      "type": "label",
+      "ar": "المتأخر",
+      "en": "Overdue",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.soon",
+      "type": "label",
+      "ar": "خلال 10 أيام",
+      "en": "Due Within 10 Days",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.kpi.active",
+      "type": "label",
+      "ar": "التزامات نشطة",
+      "en": "Active Obligations",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.from",
+      "type": "label",
+      "ar": "من تاريخ",
+      "en": "From Date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.to",
+      "type": "label",
+      "ar": "إلى تاريخ",
+      "en": "To Date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.category",
+      "type": "label",
+      "ar": "النوع",
+      "en": "Category",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.status",
+      "type": "label",
+      "ar": "الحالة",
+      "en": "Status",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.responsible",
+      "type": "label",
+      "ar": "المسؤول",
+      "en": "Responsible Person",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.search",
+      "type": "label",
+      "ar": "بحث",
+      "en": "Search",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.all",
+      "type": "label",
+      "ar": "الكل",
+      "en": "All",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.allCategories",
+      "type": "label",
+      "ar": "كل الأنواع",
+      "en": "All Categories",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.allStatuses",
+      "type": "label",
+      "ar": "كل الحالات",
+      "en": "All Statuses",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.allResponsible",
+      "type": "label",
+      "ar": "كل المسؤولين",
+      "en": "All Responsible People",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.duePeriod",
+      "type": "label",
+      "ar": "الفترة حسب تاريخ الاستحقاق",
+      "en": "Period by due date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.paymentPeriod",
+      "type": "label",
+      "ar": "الفترة حسب تاريخ حركة السداد",
+      "en": "Period by payment entry date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.searchPlaceholder",
+      "type": "placeholder",
+      "ar": "ابحث بالاسم أو الجهة أو المسؤول",
+      "en": "Search by name, entity or responsible person",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.number",
+      "type": "label",
+      "ar": "رقم الالتزام",
+      "en": "Obligation Number",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.title",
+      "type": "label",
+      "ar": "اسم الالتزام",
+      "en": "Obligation Name",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.category",
+      "type": "label",
+      "ar": "نوع الالتزام",
+      "en": "Obligation Category",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.party",
+      "type": "label",
+      "ar": "الجهة",
+      "en": "Entity",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.responsible",
+      "type": "label",
+      "ar": "المسؤول",
+      "en": "Responsible Person",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.expectedAmount",
+      "type": "label",
+      "ar": "القيمة المتوقعة",
+      "en": "Expected Amount",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.amount",
+      "type": "label",
+      "ar": "القيمة",
+      "en": "Amount",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.currency",
+      "type": "label",
+      "ar": "العملة",
+      "en": "Currency",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.firstDueDate",
+      "type": "label",
+      "ar": "أول استحقاق",
+      "en": "First Due Date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.dueDate",
+      "type": "label",
+      "ar": "تاريخ الاستحقاق",
+      "en": "Due Date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.recurrence",
+      "type": "label",
+      "ar": "التكرار",
+      "en": "Recurrence",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.note",
+      "type": "label",
+      "ar": "ملاحظات",
+      "en": "Notes",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.status",
+      "type": "label",
+      "ar": "الحالة",
+      "en": "Status",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.actions",
+      "type": "label",
+      "ar": "الإجراءات",
+      "en": "Actions",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.remainingDays",
+      "type": "label",
+      "ar": "المدة المتبقية",
+      "en": "Time Remaining",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.paymentDate",
+      "type": "label",
+      "ar": "تاريخ السداد",
+      "en": "Payment Date",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.reference",
+      "type": "label",
+      "ar": "مرجع السداد",
+      "en": "Payment Reference",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.reason",
+      "type": "label",
+      "ar": "السبب",
+      "en": "Reason",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.actor",
+      "type": "label",
+      "ar": "المستخدم",
+      "en": "User",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.recordedAt",
+      "type": "label",
+      "ar": "وقت التسجيل",
+      "en": "Recorded At",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.cycle",
+      "type": "label",
+      "ar": "دورة الاستحقاق",
+      "en": "Due Cycle",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.entryType",
+      "type": "label",
+      "ar": "نوع الحركة",
+      "en": "Entry Type",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.originalPayment",
+      "type": "label",
+      "ar": "السداد الأصلي",
+      "en": "Original Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.actualAmount",
+      "type": "label",
+      "ar": "قيمة الاستحقاق النهائية",
+      "en": "Final Due Amount",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.titlePlaceholder",
+      "type": "placeholder",
+      "ar": "مثال: اشتراك الإنترنت",
+      "en": "Example: Internet subscription",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.partyPlaceholder",
+      "type": "placeholder",
+      "ar": "اسم المورد أو الجهة",
+      "en": "Supplier or entity name",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.responsiblePlaceholder",
+      "type": "placeholder",
+      "ar": "اسم المسؤول عن المتابعة",
+      "en": "Person responsible for follow-up",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.notePlaceholder",
+      "type": "placeholder",
+      "ar": "تفاصيل أو بيانات مرجعية اختيارية",
+      "en": "Optional details or reference information",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.referencePlaceholder",
+      "type": "placeholder",
+      "ar": "رقم إيصال أو حوالة أو مرجع",
+      "en": "Receipt, transfer or reference number",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.field.reasonPlaceholder",
+      "type": "placeholder",
+      "ar": "اكتب سبب الإلغاء",
+      "en": "Enter the reversal reason",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.category.bills",
+      "type": "option",
+      "ar": "فواتير",
+      "en": "Bills",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.category.gov",
+      "type": "option",
+      "ar": "رسوم حكومية",
+      "en": "Government Fees",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.category.annual",
+      "type": "option",
+      "ar": "رسوم واشتراكات سنوية",
+      "en": "Annual Fees and Subscriptions",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.frequency.1",
+      "type": "option",
+      "ar": "شهري",
+      "en": "Monthly",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.frequency.3",
+      "type": "option",
+      "ar": "كل 3 شهور",
+      "en": "Every 3 Months",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.frequency.6",
+      "type": "option",
+      "ar": "كل 6 شهور",
+      "en": "Every 6 Months",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.frequency.9",
+      "type": "option",
+      "ar": "كل 9 شهور",
+      "en": "Every 9 Months",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.frequency.12",
+      "type": "option",
+      "ar": "سنوي",
+      "en": "Annually",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.active",
+      "type": "status",
+      "ar": "نشط",
+      "en": "Active",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.paused",
+      "type": "status",
+      "ar": "متوقف",
+      "en": "Paused",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.archived",
+      "type": "status",
+      "ar": "مؤرشف",
+      "en": "Archived",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.open",
+      "type": "status",
+      "ar": "غير مسدد",
+      "en": "Unpaid",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.paid",
+      "type": "status",
+      "ar": "مسدد",
+      "en": "Paid",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.overdue",
+      "type": "status",
+      "ar": "متأخر",
+      "en": "Overdue",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.soon",
+      "type": "status",
+      "ar": "قريب الاستحقاق",
+      "en": "Due Soon",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.today",
+      "type": "status",
+      "ar": "مستحق اليوم",
+      "en": "Due Today",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.status.reversed",
+      "type": "status",
+      "ar": "ملغى السداد",
+      "en": "Reversed",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.entry.payment",
+      "type": "status",
+      "ar": "سداد",
+      "en": "Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.entry.reversal",
+      "type": "status",
+      "ar": "عكس سداد",
+      "en": "Payment Reversal",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.add",
+      "type": "button",
+      "ar": "إضافة التزام",
+      "en": "Add Obligation",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.edit",
+      "type": "button",
+      "ar": "تعديل",
+      "en": "Edit",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.save",
+      "type": "button",
+      "ar": "حفظ",
+      "en": "Save",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.cancel",
+      "type": "button",
+      "ar": "إلغاء",
+      "en": "Cancel",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.close",
+      "type": "button",
+      "ar": "إغلاق",
+      "en": "Close",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.refresh",
+      "type": "button",
+      "ar": "تحديث",
+      "en": "Refresh",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.reset",
+      "type": "button",
+      "ar": "مسح الفلاتر",
+      "en": "Clear Filters",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.pause",
+      "type": "button",
+      "ar": "إيقاف",
+      "en": "Pause",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.resume",
+      "type": "button",
+      "ar": "تفعيل",
+      "en": "Resume",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.archive",
+      "type": "button",
+      "ar": "أرشفة",
+      "en": "Archive",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.restore",
+      "type": "button",
+      "ar": "استرجاع",
+      "en": "Restore",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.pay",
+      "type": "button",
+      "ar": "تسجيل سداد",
+      "en": "Record Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.reverse",
+      "type": "button",
+      "ar": "إلغاء آخر سداد",
+      "en": "Reverse Latest Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.details",
+      "type": "button",
+      "ar": "التفاصيل",
+      "en": "Details",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.amendDue",
+      "type": "button",
+      "ar": "تعديل قيمة الاستحقاق",
+      "en": "Amend Due Amount",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.exportExcel",
+      "type": "button",
+      "ar": "تصدير Excel",
+      "en": "Export Excel",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.exportPdf",
+      "type": "button",
+      "ar": "تصدير PDF",
+      "en": "Export PDF",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.previous",
+      "type": "button",
+      "ar": "السابق",
+      "en": "Previous",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.next",
+      "type": "button",
+      "ar": "التالي",
+      "en": "Next",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.action.retry",
+      "type": "button",
+      "ar": "إعادة المحاولة",
+      "en": "Retry",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.addTitle",
+      "type": "title",
+      "ar": "إضافة التزام جديد",
+      "en": "Add New Obligation",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.editTitle",
+      "type": "title",
+      "ar": "تعديل الالتزام",
+      "en": "Edit Obligation",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.payTitle",
+      "type": "title",
+      "ar": "تسجيل سداد الاستحقاق",
+      "en": "Record Due Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.reverseTitle",
+      "type": "title",
+      "ar": "إلغاء آخر سداد",
+      "en": "Reverse Latest Payment",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.detailsTitle",
+      "type": "title",
+      "ar": "تفاصيل الالتزام",
+      "en": "Obligation Details",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.loading",
+      "type": "status",
+      "ar": "جاري تحميل الالتزامات...",
+      "en": "Loading obligations...",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.saving",
+      "type": "status",
+      "ar": "جاري الحفظ...",
+      "en": "Saving...",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.saved",
+      "type": "status",
+      "ar": "تم حفظ الالتزام",
+      "en": "Obligation saved.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.paid",
+      "type": "status",
+      "ar": "تم تسجيل السداد",
+      "en": "Payment recorded.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.reversed",
+      "type": "status",
+      "ar": "تم إلغاء السداد مع الاحتفاظ بتاريخه",
+      "en": "Payment reversed; its history is retained.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.paused",
+      "type": "status",
+      "ar": "تم إيقاف الالتزام",
+      "en": "Obligation paused.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.resumed",
+      "type": "status",
+      "ar": "تم تفعيل الالتزام",
+      "en": "Obligation resumed.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.archived",
+      "type": "status",
+      "ar": "تمت أرشفة الالتزام",
+      "en": "Obligation archived.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.restored",
+      "type": "status",
+      "ar": "تم استرجاع الالتزام",
+      "en": "Obligation restored.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.exporting",
+      "type": "status",
+      "ar": "جاري تجهيز التصدير...",
+      "en": "Preparing export...",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.emptyDues",
+      "type": "status",
+      "ar": "لا توجد استحقاقات مطابقة للفلاتر",
+      "en": "No due cycles match the filters.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.emptyPayments",
+      "type": "status",
+      "ar": "لا توجد حركات سداد مطابقة للفلاتر",
+      "en": "No payment entries match the filters.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.emptyObligations",
+      "type": "status",
+      "ar": "لا توجد التزامات مطابقة للفلاتر",
+      "en": "No obligations match the filters.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.noPermission",
+      "type": "status",
+      "ar": "لا توجد صلاحية لعرض إدارة الالتزامات",
+      "en": "You do not have permission to view obligations.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.readOnly",
+      "type": "status",
+      "ar": "عرض فقط",
+      "en": "Read Only",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.confirm.archive",
+      "type": "message",
+      "ar": "أرشفة هذا الالتزام مع الاحتفاظ بسجله؟",
+      "en": "Archive this obligation and retain its history?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.confirm.pause",
+      "type": "message",
+      "ar": "إيقاف هذا الالتزام؟",
+      "en": "Pause this obligation?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.confirm.payment",
+      "type": "message",
+      "ar": "تأكيد سداد {amount} عن استحقاق {date}؟",
+      "en": "Confirm payment of {amount} for the due cycle on {date}?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.confirm.reverse",
+      "type": "message",
+      "ar": "إلغاء آخر سداد وإعادة فتح الاستحقاق؟",
+      "en": "Reverse the latest payment and reopen the due cycle?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.confirm.unsaved",
+      "type": "message",
+      "ar": "توجد تعديلات لم تُحفظ. هل تريد المغادرة؟",
+      "en": "There are unsaved changes. Leave this form?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.recurrence",
+      "type": "help",
+      "ar": "التجديد يحافظ على يوم الاستحقاق الأصلي، مع مراعاة نهاية الشهر.",
+      "en": "Renewal retains the original due day and handles month ends.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.payment",
+      "type": "help",
+      "ar": "السداد كامل للقيمة النهائية للاستحقاق؛ راجع القيمة قبل التأكيد.",
+      "en": "Payment settles the full final due amount; review it before confirming.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.reverse",
+      "type": "help",
+      "ar": "يُحفظ السداد الأصلي وتُسجّل حركة عكسية مع السبب.",
+      "en": "The original payment is retained and a reversal entry records the reason.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.amountChange",
+      "type": "help",
+      "ar": "تعديل القيمة الافتراضية لا يغيّر الدفعات التاريخية.",
+      "en": "Changing the default amount does not change historical payments.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.period",
+      "type": "help",
+      "ar": "المؤشرات تتبع فترة الاستحقاق والفلاتر المعروضة.",
+      "en": "Indicators follow the displayed due period and filters.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.days.overdue",
+      "type": "label",
+      "ar": "متأخر {count} يوم",
+      "en": "{count} days overdue",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.days.remaining",
+      "type": "label",
+      "ar": "باقي {count} يوم",
+      "en": "{count} days remaining",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.denied",
+      "type": "error",
+      "ar": "لا توجد صلاحية لتنفيذ هذا الإجراء",
+      "en": "You do not have permission to perform this action.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.inactive",
+      "type": "error",
+      "ar": "الحساب غير نشط أو الجلسة غير صالحة",
+      "en": "The account is inactive or the session is invalid.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.invalidInput",
+      "type": "error",
+      "ar": "راجع البيانات المدخلة",
+      "en": "Review the entered values.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.requiredTitle",
+      "type": "error",
+      "ar": "اكتب اسم الالتزام",
+      "en": "Enter the obligation name.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.invalidAmount",
+      "type": "error",
+      "ar": "اكتب قيمة صحيحة غير سالبة",
+      "en": "Enter a valid nonnegative amount.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.positivePayment",
+      "type": "error",
+      "ar": "قيمة السداد يجب أن تكون أكبر من صفر",
+      "en": "The payment amount must be greater than zero.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.invalidDate",
+      "type": "error",
+      "ar": "اختر تاريخًا صحيحًا",
+      "en": "Choose a valid date.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.invalidRecurrence",
+      "type": "error",
+      "ar": "اختر تكرارًا صحيحًا",
+      "en": "Choose a valid recurrence.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.requiredReason",
+      "type": "error",
+      "ar": "اكتب سبب إلغاء السداد",
+      "en": "Enter a payment reversal reason.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.notFound",
+      "type": "error",
+      "ar": "السجل غير موجود؛ حدّث القائمة",
+      "en": "The record was not found; refresh the list.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.conflict",
+      "type": "error",
+      "ar": "تم تعديل السجل من مستخدم آخر؛ حدّث البيانات وراجعها",
+      "en": "Another user changed this record; refresh and review it.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.alreadyPaid",
+      "type": "error",
+      "ar": "هذا الاستحقاق مسدد بالفعل",
+      "en": "This due cycle is already paid.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.alreadyReversed",
+      "type": "error",
+      "ar": "تم إلغاء هذا السداد بالفعل",
+      "en": "This payment has already been reversed.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.notLatestPayment",
+      "type": "error",
+      "ar": "يمكن إلغاء آخر سداد فقط",
+      "en": "Only the latest payment can be reversed.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.archived",
+      "type": "error",
+      "ar": "استرجع الالتزام المؤرشف قبل تعديله",
+      "en": "Restore the archived obligation before editing it.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.scheduleLocked",
+      "type": "error",
+      "ar": "توجد استحقاقات أو حركات مسجلة تمنع تغيير الجدول بهذه الطريقة",
+      "en": "Recorded due cycles or entries prevent this schedule change.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.requestMismatch",
+      "type": "error",
+      "ar": "معرّف الطلب مستخدم لعملية مختلفة؛ حدّث الشاشة",
+      "en": "The request identifier belongs to a different operation; refresh the screen.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.backendUnavailable",
+      "type": "error",
+      "ar": "تأسيس إدارة الالتزامات غير مكتمل؛ راجع مسؤول النظام",
+      "en": "Obligation setup is incomplete; contact the administrator.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.loadFailed",
+      "type": "error",
+      "ar": "تعذر تحميل الالتزامات؛ أعد المحاولة",
+      "en": "Unable to load obligations; try again.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.saveFailed",
+      "type": "error",
+      "ar": "تعذر تأكيد الحفظ؛ راجع الحالة قبل إعادة المحاولة",
+      "en": "Unable to confirm saving; check the current state before retrying.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.offline",
+      "type": "error",
+      "ar": "يلزم اتصال بالخادم لتأكيد العملية",
+      "en": "A server connection is required to confirm this operation.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.exportFailed",
+      "type": "error",
+      "ar": "تعذر تجهيز التصدير",
+      "en": "Unable to prepare the export.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.emptyExport",
+      "type": "error",
+      "ar": "لا توجد بيانات مطابقة للتصدير",
+      "en": "No matching data is available to export.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.duesTitle",
+      "type": "label",
+      "ar": "تقرير استحقاقات الالتزامات",
+      "en": "Obligation Due Report",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.paymentsTitle",
+      "type": "label",
+      "ar": "سجل سداد الالتزامات",
+      "en": "Obligation Payment History",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.allTitle",
+      "type": "label",
+      "ar": "سجل الالتزامات",
+      "en": "Obligation Register",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.generatedAt",
+      "type": "label",
+      "ar": "وقت التصدير",
+      "en": "Exported At",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.total",
+      "type": "label",
+      "ar": "الإجمالي",
+      "en": "Total",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.filters",
+      "type": "label",
+      "ar": "الفلاتر",
+      "en": "Filters",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.rows",
+      "type": "label",
+      "ar": "عدد السجلات: {count}",
+      "en": "Records: {count}",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.fileDues",
+      "type": "label",
+      "ar": "استحقاقات_الالتزامات",
+      "en": "obligation_dues",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.filePayments",
+      "type": "label",
+      "ar": "سداد_الالتزامات",
+      "en": "obligation_payments",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.fileAll",
+      "type": "label",
+      "ar": "سجل_الالتزامات",
+      "en": "obligation_register",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "sidebar.obligations",
+      "type": "navigation",
+      "ar": "إدارة الالتزامات",
+      "en": "Obligation Management",
+      "screenKey": "sidebar",
+      "moduleName": "navigation"
+    },
+    {
+      "key": "permissions.screen.obligations",
+      "type": "label",
+      "ar": "إدارة الالتزامات",
+      "en": "Obligation Management",
+      "screenKey": "permissions",
+      "moduleName": "system"
+    },
+    {
+      "key": "translationCenter.module.obligations",
+      "type": "option",
+      "ar": "إدارة الالتزامات",
+      "en": "Obligations",
+      "screenKey": "translationCenter",
+      "moduleName": "system"
+    },
+    {
+      "key": "obligations.filter.cycleStatus",
+      "type": "label",
+      "ar": "حالة الاستحقاق",
+      "en": "Due Status",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.filter.apply",
+      "type": "label",
+      "ar": "عرض النتائج",
+      "en": "Show Results",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.count",
+      "type": "label",
+      "ar": "{count} سجل",
+      "en": "{count} records",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.page",
+      "type": "label",
+      "ar": "صفحة {page} من {pages}",
+      "en": "Page {page} of {pages}",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.unknownSave",
+      "type": "label",
+      "ar": "لم نتأكد من نتيجة الحفظ. إعادة المحاولة تستخدم نفس الطلب لمنع التكرار.",
+      "en": "Saving is unconfirmed. Retry uses the same request to prevent duplicates.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.pendingClose",
+      "type": "label",
+      "ar": "نتيجة الحفظ غير مؤكدة. راجع السجل قبل تسجيل العملية مرة أخرى. إغلاق النافذة؟",
+      "en": "Saving is unconfirmed. Review the register before recording this operation again. Close this dialog?",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.message.recordsUnavailable",
+      "type": "label",
+      "ar": "البيانات غير متاحة حاليًا",
+      "en": "Data is currently unavailable",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.paused",
+      "type": "label",
+      "ar": "الإيقاف يوقف المتابعة المستقبلية ولا يُسقط الاستحقاقات المستحقة.",
+      "en": "Pausing suspends future follow-up and does not waive accrued dues.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.historyLimit",
+      "type": "label",
+      "ar": "آخر 100 حركة مسجلة؛ استخدم سجل السداد للفترة المطلوبة أو التصدير الكامل.",
+      "en": "Latest 100 recorded entries; use Payment History for a selected period or a complete export.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.allPeriod",
+      "type": "label",
+      "ar": "سجل الالتزامات يعرض القيم الافتراضية؛ الفترة الزمنية تخص الاستحقاقات وسجل السداد.",
+      "en": "The register shows default amounts; date periods apply to dues and payment history.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.dateRange",
+      "type": "label",
+      "ar": "اختر فترة لا تتجاوز 367 يومًا، من سنة 2000 إلى 2100.",
+      "en": "Choose a period of up to 367 days, between 2000 and 2100.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.help.amountDate",
+      "type": "label",
+      "ar": "القيمة الجديدة تسري على الاستحقاقات المستقبلية غير المسجلة. الاستحقاقات السابقة والمسجلة تحتفظ بقيمتها.",
+      "en": "The new amount applies to unrecorded future dues. Past and recorded dues retain their amounts.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.form.amendTitle",
+      "type": "label",
+      "ar": "تعديل قيمة الاستحقاق",
+      "en": "Amend Due Amount",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.net",
+      "type": "label",
+      "ar": "صافي الحركات",
+      "en": "Net Entries",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.export.defaultTotal",
+      "type": "label",
+      "ar": "إجمالي القيم الافتراضية",
+      "en": "Total Default Amounts",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.exportLimit",
+      "type": "label",
+      "ar": "النتائج أكبر من 10000 سجل؛ ضيّق الفلاتر ثم صدّر كل النتائج.",
+      "en": "More than 10,000 results; narrow the filters and export all matching rows.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.error.sessionChanged",
+      "type": "label",
+      "ar": "تغير حساب المستخدم؛ افتح الشاشة مجددًا.",
+      "en": "The signed-in account changed; reopen the screen.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.release.title",
+      "type": "label",
+      "ar": "إدارة الالتزامات",
+      "en": "Obligation Management",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.release.note1",
+      "type": "label",
+      "ar": "متابعة الالتزامات الدورية والاستحقاقات والسداد والإلغاء.",
+      "en": "Track recurring obligations, dues, payments and reversals.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    },
+    {
+      "key": "obligations.release.note2",
+      "type": "label",
+      "ar": "واجهة عربية وإنجليزية وصلاحيات مستقلة وتقارير مفلترة.",
+      "en": "Arabic and English interface, separate permissions and filtered reports.",
+      "screenKey": "obligations",
+      "moduleName": "obligations"
+    }
+  ]
+}

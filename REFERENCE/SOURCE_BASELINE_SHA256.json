@@ -1,0 +1,170 @@
+{
+  "release": "18.56.148",
+  "source_packages": [
+    {
+      "archive": "petatoe-pet-care-main(1).zip",
+      "sha256": "86e0a009a4f80706086ee8022f3441fbb33817d78eb801b2645506acbc80de82",
+      "selected_files": 1155
+    },
+    {
+      "archive": "PETATOE-AM1R1-Attachment-Management-18.56.145.zip",
+      "sha256": "6e2d839e0baed0dc9aa3cd7f39647c0cecf5e8081ecd78785cc6a0a0be7554ca",
+      "selected_files": 41
+    },
+    {
+      "archive": "PETATOE-AM1R2-PDF-Download-Fix-18.56.146.zip",
+      "sha256": "7efafd32210e5ff0b0ffa08be929738420801f4dbf45f3a6c23961eb5b476aa4",
+      "selected_files": 15
+    },
+    {
+      "archive": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip",
+      "sha256": "4bc272426d0165ca79600cee60ed2f1be6493bb102c3a0a17f700b4b80a5d422",
+      "selected_files": 23
+    },
+    {
+      "archive": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip",
+      "sha256": "1144a81e3493b41189dad5a0cf5aadb1e3d55837954a1f7cbc427c891f774b54",
+      "selected_files": 7
+    }
+  ],
+  "files": [
+    {
+      "file": "index.html",
+      "bytes": 597454,
+      "sha256": "2aa312d7599b63020dbf05b7c3861b2d76a659baeea9485976349d43241a6f54",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "version.json",
+      "bytes": 632,
+      "sha256": "8520b757b9b89c60dd2bad11ac9d5775440756cfffbb466b8c0e2e58bd7f7f61",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "package.json",
+      "bytes": 8783,
+      "sha256": "b0414eedb497ee0c4331e334037e9317d0ff92fc9769579d9a6ce0c56f1dc96f",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "service-worker.js",
+      "bytes": 13705,
+      "sha256": "5658125c045356e61f7f5e7d0abb6062c5f13c50ea375150a582e47e0f419ec6",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "assets/js/app.js",
+      "bytes": 490375,
+      "sha256": "b4a0f86a25625cb775b636fde0505f22b90e27fd22febeb09eb6ff6a65ae6828",
+      "owner": "PETATOE-AM1R1-Attachment-Management-18.56.145.zip"
+    },
+    {
+      "file": "assets/js/localization-center.js",
+      "bytes": 907086,
+      "sha256": "3af0f7524ece1b7caba8635d5adb3712da39142019f74a7348b56102f36d3bb3",
+      "owner": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip"
+    },
+    {
+      "file": "assets/js/localization-center-service.js",
+      "bytes": 2854,
+      "sha256": "9c901c296c27fa3e724c5de47270cab91ef0e296afe23d782034548867cca1b3",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/translation-center.js",
+      "bytes": 10003,
+      "sha256": "c21e5ee490b8c9201c0d5744f9ac062711c4691875f050fa00b4fe3ee5046305",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/permissions.js",
+      "bytes": 6964,
+      "sha256": "433c463180df94420c706fe55a5a13b3b8d69c6d1c92b59c0ad4674946e91f34",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/permissions-service.js",
+      "bytes": 3099,
+      "sha256": "e214a971a0740da9cae7b82ed2956a7998ea0095e9575e59def664b47926372a",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/permission-engine.js",
+      "bytes": 15828,
+      "sha256": "581d921650554a483b8774c6f9fb13f2d764833427bd36f7d009ed2a0df0c8b6",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/mobile.js",
+      "bytes": 91848,
+      "sha256": "d2a801aa0311aa3aced7edbf4434be4608bef4483849ab695388edfdce291b40",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "bytes": 200442,
+      "sha256": "40e626361a03cb04dbe461be745667172c7e17e2cc78dea6afff6215d1f6053c",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "assets/js/installation-scheduling.js",
+      "bytes": 60703,
+      "sha256": "f2b1c45f5a93aa8b6aa0775069f6d8459e61dc252d2d8c049b40b756df90c7d5",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/installation-execution.js",
+      "bytes": 35492,
+      "sha256": "fccf11de9e11108756de4669891348941a0aca8bab8c34fd5f4da547d5754fa7",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/js/attachment-management.js",
+      "bytes": 17470,
+      "sha256": "9501a86457512a64b2d41f9be4d4f754d29ec05e41fc34b3006cb3f0b71cb13f",
+      "owner": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip"
+    },
+    {
+      "file": "assets/js/attachment-upload.js",
+      "bytes": 4750,
+      "sha256": "801dc4acdd24733f0576ae1c64dba7cc5ab7b9bfdde67ff2b06d90d137d0a0fe",
+      "owner": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "bytes": 25085,
+      "sha256": "d51769eab774e9d9017557b68548104574988c541f995eb4eaaff7ddfa0fed33",
+      "owner": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip"
+    },
+    {
+      "file": "assets/js/pwa.js",
+      "bytes": 17485,
+      "sha256": "41ee5aa1cf8da267b5d1d847efd72578e6a0ea0ad46a7eeb33865dfd210c7c45",
+      "owner": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip"
+    },
+    {
+      "file": "assets/css/style.css",
+      "bytes": 349009,
+      "sha256": "4a2087a86b742cb87e8344b2c1323b98248eab344ed7786e7ecad4001227eb4c",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/css/petatoe-navigation-shell.css",
+      "bytes": 68914,
+      "sha256": "6d1844b3977c6c29cea32c423312c3b6cb494bdf21bd81ab09addd84c5a71aa3",
+      "owner": "petatoe-pet-care-main(1).zip"
+    },
+    {
+      "file": "assets/css/mobile-theme-canonical.css",
+      "bytes": 58857,
+      "sha256": "e9dca673442183e1a3c0aec6be1c10e9ca32cf2d484943dfa2ef8665f17849e4",
+      "owner": "petatoe-pet-care-main(1).zip"
+    }
+  ],
+  "localization": {
+    "catalog_rows": 6377,
+    "incomplete_rows": 0,
+    "obligations_rows": 0
+  },
+  "scope": "Offline archive/source reconstruction only; does not attest to current Production schema or deployed file bytes."
+}

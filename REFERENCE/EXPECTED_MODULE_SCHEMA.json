@@ -1,0 +1,1027 @@
+{
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "return": "boolean",
+      "identity": "obligations_can(text)",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "p_action text",
+      "source_md5": "3a130cdf125d1518ecb69ba54bba0357",
+      "volatility": "s",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "return": "jsonb",
+      "identity": "obligations_command(text,jsonb,uuid)",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "p_action text, p_payload jsonb, p_request_id uuid",
+      "source_md5": "f35554ce05b85859dcf454c0f8d243bd",
+      "volatility": "v",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "return": "date",
+      "identity": "obligations_due_date(date,integer,integer)",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "arguments": "p_anchor date, p_months integer, p_cycle integer",
+      "source_md5": "9dfc1b73782942ca25f0af12d9482f5c",
+      "volatility": "i",
+      "security_definer": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "return": "void",
+      "identity": "obligations_materialize(uuid,date)",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "p_id uuid, p_until date",
+      "source_md5": "dd98707ccfcc3a6be30332ab6486fcde",
+      "volatility": "v",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "return": "jsonb",
+      "identity": "obligations_snapshot(jsonb)",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "p_filter jsonb",
+      "source_md5": "f112234d1c7cd21a7ce7d6b5a805dceb",
+      "volatility": "s",
+      "security_definer": true
+    }
+  ],
+  "relations": [
+    {
+      "acl": "{postgres=arwdDxtm/postgres,authenticated=r/postgres,service_role=r/postgres}",
+      "rls": true,
+      "kind": "r",
+      "name": "obligation_due_cycles",
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "obligation_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(14,2)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'open'::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "default": "1",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligation_due_cycles_date_status_idx ON public.obligation_due_cycles USING btree (due_date, status, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_due_cycles_obligation_id_cycle_no_key ON public.obligation_due_cycles USING btree (obligation_id, cycle_no)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_due_cycles_obligation_id_due_date_key ON public.obligation_due_cycles USING btree (obligation_id, due_date)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_due_cycles_pkey ON public.obligation_due_cycles USING btree (id)"
+        }
+      ],
+      "options": null,
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "qual": "( SELECT obligations_can('view'::text) AS obligations_can)",
+          "roles": [
+            "authenticated"
+          ],
+          "tablename": "obligation_due_cycles",
+          "permissive": "PERMISSIVE",
+          "policyname": "obligations_read",
+          "schemaname": "public",
+          "with_check": null
+        }
+      ],
+      "sequence": null,
+      "triggers": [],
+      "force_rls": false,
+      "constraints": [
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_amount_check",
+          "definition": "CHECK (amount >= 0::numeric)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_cycle_no_check",
+          "definition": "CHECK (cycle_no >= 0)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_due_date_check",
+          "definition": "CHECK (isfinite(due_date))"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_note_check",
+          "definition": "CHECK (length(note) <= 2000)"
+        },
+        {
+          "kind": "u",
+          "name": "obligation_due_cycles_obligation_id_cycle_no_key",
+          "definition": "UNIQUE (obligation_id, cycle_no)"
+        },
+        {
+          "kind": "u",
+          "name": "obligation_due_cycles_obligation_id_due_date_key",
+          "definition": "UNIQUE (obligation_id, due_date)"
+        },
+        {
+          "kind": "f",
+          "name": "obligation_due_cycles_obligation_id_fkey",
+          "definition": "FOREIGN KEY (obligation_id) REFERENCES obligations(id) ON DELETE RESTRICT"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_paid_state",
+          "definition": "CHECK (status = 'paid'::text AND paid_at IS NOT NULL OR status = 'open'::text AND paid_at IS NULL)"
+        },
+        {
+          "kind": "p",
+          "name": "obligation_due_cycles_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_status_check",
+          "definition": "CHECK (status = ANY (ARRAY['open'::text, 'paid'::text]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_due_cycles_version_check",
+          "definition": "CHECK (version > 0)"
+        }
+      ],
+      "view_definition": null
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,authenticated=r/postgres,service_role=r/postgres}",
+      "rls": true,
+      "kind": "r",
+      "name": "obligation_events",
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "request_hash",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "obligation_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "due_cycle_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "before_state",
+          "type": "jsonb",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "after_state",
+          "type": "jsonb",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "result_jsonb",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligation_events_cycle_idx ON public.obligation_events USING btree (due_cycle_id, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligation_events_obligation_time_idx ON public.obligation_events USING btree (obligation_id, occurred_at, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_events_pkey ON public.obligation_events USING btree (id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_events_request_id_key ON public.obligation_events USING btree (request_id)"
+        }
+      ],
+      "options": null,
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "qual": "( SELECT obligations_can('view'::text) AS obligations_can)",
+          "roles": [
+            "authenticated"
+          ],
+          "tablename": "obligation_events",
+          "permissive": "PERMISSIVE",
+          "policyname": "obligations_read",
+          "schemaname": "public",
+          "with_check": null
+        }
+      ],
+      "sequence": null,
+      "triggers": [],
+      "force_rls": false,
+      "constraints": [
+        {
+          "kind": "c",
+          "name": "obligation_events_action_check",
+          "definition": "CHECK (action = ANY (ARRAY['create'::text, 'update'::text, 'pause'::text, 'resume'::text, 'archive'::text, 'restore'::text, 'amend_due'::text, 'pay'::text, 'reverse'::text, 'generate_cycles'::text]))"
+        },
+        {
+          "kind": "f",
+          "name": "obligation_events_due_cycle_id_fkey",
+          "definition": "FOREIGN KEY (due_cycle_id) REFERENCES obligation_due_cycles(id) ON DELETE RESTRICT"
+        },
+        {
+          "kind": "f",
+          "name": "obligation_events_obligation_id_fkey",
+          "definition": "FOREIGN KEY (obligation_id) REFERENCES obligations(id) ON DELETE RESTRICT"
+        },
+        {
+          "kind": "p",
+          "name": "obligation_events_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_events_request_hash_check",
+          "definition": "CHECK (request_hash ~ '^[0-9a-f]{32}$'::text)"
+        },
+        {
+          "kind": "u",
+          "name": "obligation_events_request_id_key",
+          "definition": "UNIQUE (request_id)"
+        }
+      ],
+      "view_definition": null
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,authenticated=r/postgres,service_role=r/postgres}",
+      "rls": true,
+      "kind": "r",
+      "name": "obligation_payments",
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "due_cycle_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "entry_type",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(14,2)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "business_date",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "reverses_payment_id",
+          "type": "uuid",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "is_reversed",
+          "type": "boolean",
+          "default": "false",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "reversed_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligation_payments_cycle_date_idx ON public.obligation_payments USING btree (due_cycle_id, business_date, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligation_payments_date_idx ON public.obligation_payments USING btree (business_date, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_payments_one_active_idx ON public.obligation_payments USING btree (due_cycle_id) WHERE ((entry_type = 'payment'::text) AND (NOT is_reversed))"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_payments_pkey ON public.obligation_payments USING btree (id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_payments_request_id_key ON public.obligation_payments USING btree (request_id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligation_payments_reverses_payment_id_key ON public.obligation_payments USING btree (reverses_payment_id)"
+        }
+      ],
+      "options": null,
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "qual": "( SELECT obligations_can('view'::text) AS obligations_can)",
+          "roles": [
+            "authenticated"
+          ],
+          "tablename": "obligation_payments",
+          "permissive": "PERMISSIVE",
+          "policyname": "obligations_read",
+          "schemaname": "public",
+          "with_check": null
+        }
+      ],
+      "sequence": null,
+      "triggers": [],
+      "force_rls": false,
+      "constraints": [
+        {
+          "kind": "c",
+          "name": "obligation_payments_business_date_check",
+          "definition": "CHECK (isfinite(business_date))"
+        },
+        {
+          "kind": "f",
+          "name": "obligation_payments_due_cycle_id_fkey",
+          "definition": "FOREIGN KEY (due_cycle_id) REFERENCES obligation_due_cycles(id) ON DELETE RESTRICT"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_entry",
+          "definition": "CHECK (entry_type = 'payment'::text AND amount > 0::numeric AND reverses_payment_id IS NULL OR entry_type = 'reversal'::text AND amount < 0::numeric AND reverses_payment_id IS NOT NULL AND NOT is_reversed AND length(btrim(reason)) > 0)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_entry_type_check",
+          "definition": "CHECK (entry_type = ANY (ARRAY['payment'::text, 'reversal'::text]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_not_self_reversal",
+          "definition": "CHECK (reverses_payment_id IS DISTINCT FROM id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_note_check",
+          "definition": "CHECK (length(note) <= 2000)"
+        },
+        {
+          "kind": "p",
+          "name": "obligation_payments_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_reason_check",
+          "definition": "CHECK (length(reason) <= 1000)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_reference_check",
+          "definition": "CHECK (length(reference) <= 200)"
+        },
+        {
+          "kind": "u",
+          "name": "obligation_payments_request_id_key",
+          "definition": "UNIQUE (request_id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligation_payments_reversed_state",
+          "definition": "CHECK (is_reversed AND entry_type = 'payment'::text AND reversed_at IS NOT NULL OR NOT is_reversed AND reversed_at IS NULL)"
+        },
+        {
+          "kind": "f",
+          "name": "obligation_payments_reverses_payment_id_fkey",
+          "definition": "FOREIGN KEY (reverses_payment_id) REFERENCES obligation_payments(id) ON DELETE RESTRICT"
+        },
+        {
+          "kind": "u",
+          "name": "obligation_payments_reverses_payment_id_key",
+          "definition": "UNIQUE (reverses_payment_id)"
+        }
+      ],
+      "view_definition": null
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres,authenticated=r/postgres,service_role=r/postgres}",
+      "rls": true,
+      "kind": "r",
+      "name": "obligations",
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "obligation_no",
+          "type": "bigint",
+          "default": null,
+          "identity": "a",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "party",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "responsible",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "expected_amount",
+          "type": "numeric(14,2)",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": "'SAR'::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "first_due_date",
+          "type": "date",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "recurrence_months",
+          "type": "smallint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'active'::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "archived_from_status",
+          "type": "text",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "identity": "",
+          "not_null": false,
+          "generated": ""
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": "''::text",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "default": "1",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": "auth.uid()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        }
+      ],
+      "indexes": [
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligations_obligation_no_key ON public.obligations USING btree (obligation_no)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE UNIQUE INDEX obligations_pkey ON public.obligations USING btree (id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligations_responsible_idx ON public.obligations USING btree (responsible, id)"
+        },
+        {
+          "ready": true,
+          "valid": true,
+          "definition": "CREATE INDEX obligations_status_due_idx ON public.obligations USING btree (status, first_due_date, id)"
+        }
+      ],
+      "options": null,
+      "policies": [
+        {
+          "cmd": "SELECT",
+          "qual": "( SELECT obligations_can('view'::text) AS obligations_can)",
+          "roles": [
+            "authenticated"
+          ],
+          "tablename": "obligations",
+          "permissive": "PERMISSIVE",
+          "policyname": "obligations_read",
+          "schemaname": "public",
+          "with_check": null
+        }
+      ],
+      "sequence": null,
+      "triggers": [],
+      "force_rls": false,
+      "constraints": [
+        {
+          "kind": "c",
+          "name": "obligations_archive_state",
+          "definition": "CHECK (status = 'archived'::text AND archived_at IS NOT NULL AND archived_from_status IS NOT NULL OR status <> 'archived'::text AND archived_at IS NULL AND archived_from_status IS NULL)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_archived_from_status_check",
+          "definition": "CHECK (archived_from_status = ANY (ARRAY['active'::text, 'paused'::text]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_category_check",
+          "definition": "CHECK (category = ANY (ARRAY['bills'::text, 'gov'::text, 'annual'::text]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_currency_check",
+          "definition": "CHECK (currency = 'SAR'::text)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_expected_amount_check",
+          "definition": "CHECK (expected_amount >= 0::numeric)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_first_due_date_check",
+          "definition": "CHECK (isfinite(first_due_date))"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_note_check",
+          "definition": "CHECK (length(note) <= 2000)"
+        },
+        {
+          "kind": "u",
+          "name": "obligations_obligation_no_key",
+          "definition": "UNIQUE (obligation_no)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_party_check",
+          "definition": "CHECK (length(party) <= 200)"
+        },
+        {
+          "kind": "p",
+          "name": "obligations_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_recurrence_months_check",
+          "definition": "CHECK (recurrence_months = ANY (ARRAY[1, 3, 6, 9, 12]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_responsible_check",
+          "definition": "CHECK (length(responsible) <= 200)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_status_check",
+          "definition": "CHECK (status = ANY (ARRAY['active'::text, 'paused'::text, 'archived'::text]))"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_title_check",
+          "definition": "CHECK (length(btrim(title)) >= 1 AND length(btrim(title)) <= 200)"
+        },
+        {
+          "kind": "c",
+          "name": "obligations_version_check",
+          "definition": "CHECK (version > 0)"
+        }
+      ],
+      "view_definition": null
+    },
+    {
+      "acl": "{postgres=rwU/postgres}",
+      "rls": false,
+      "kind": "S",
+      "name": "obligations_obligation_no_seq",
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "last_value",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "log_cnt",
+          "type": "bigint",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        },
+        {
+          "name": "is_called",
+          "type": "boolean",
+          "default": null,
+          "identity": "",
+          "not_null": true,
+          "generated": ""
+        }
+      ],
+      "indexes": [],
+      "options": null,
+      "policies": [],
+      "sequence": {
+        "seqmax": 9223372036854776000,
+        "seqmin": 1,
+        "seqcache": 1,
+        "seqcycle": false,
+        "seqstart": 1,
+        "seqtypid": "20",
+        "seqincrement": 1
+      },
+      "triggers": [],
+      "force_rls": false,
+      "constraints": [],
+      "view_definition": null
+    }
+  ]
+}

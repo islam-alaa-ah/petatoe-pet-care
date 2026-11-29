@@ -170,6 +170,7 @@ let editingFollowupId = null;
 let editingQuotationId = null;
 
 const views = {
+  obligations: document.getElementById("obligationsView"),
   dailyOperations: document.getElementById("dailyOperationsView"),
   dashboard: document.getElementById("dashboardView"),
   customers: document.getElementById("customersView"),
@@ -245,6 +246,7 @@ const SEA_VIBE_PAYROLL_VIEWS = Object.freeze([
 ]);
 
 const pageMeta = {
+  obligations: ["إدارة الالتزامات", "متابعة الاستحقاقات والسداد والتجديد الدوري"],
   dailyOperations: ["إدارة المهام اليومية", "مركز التشغيل اليومي للمندوبين"],
   dashboard: ["لوحة التحكم", "ملخص بيانات العملاء والمتابعة"],
   customers: ["العملاء", "إدارة بيانات العملاء والبحث والتصفية"],
@@ -326,6 +328,7 @@ const PAGE_META_I18N_KEYS = Object.freeze({
   salesReports: ["salesReports.page.title", "salesReports.page.subtitle"],
   carsTeamsReports: ["carsTeamsReports.title", "carsTeamsReports.subtitle"],
   customerReports: ["customerReports.page.title", "customerReports.page.subtitle"],
+  obligations: ["obligations.page.title", "obligations.page.subtitle"],
   dailyOperations: ["dailyOperations.page.title", "dailyOperations.page.subtitle"],
   dailyPerformanceReport: ["dailyPerformance.page.title", "dailyPerformance.page.subtitle"],
   dashboard: ["dashboard.page.title", "dashboard.page.subtitle"],

@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "name": "All 181 module defaults are complete in AR and EN and match seeded values",
+      "pass": true
+    },
+    {
+      "name": "Every preexisting translation default and owner is retained",
+      "pass": true
+    },
+    {
+      "name": "Only 181 new keys are added to the existing translation owner",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: obligations.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: obligations-service.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: obligations-export.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: app.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: localization-center.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: translation-center.js",
+      "pass": true
+    },
+    {
+      "name": "JavaScript parses: pwa.js",
+      "pass": true
+    },
+    {
+      "name": "All literal module labels resolve through the central catalog",
+      "pass": true
+    },
+    {
+      "name": "Dynamic interpolation and English screen title use existing translator",
+      "pass": true
+    },
+    {
+      "name": "New keys can be customized through existing Translation Center service",
+      "pass": true
+    },
+    {
+      "name": "Navigation places Obligations between dashboard and daily tasks",
+      "pass": true
+    },
+    {
+      "name": "New view is registered once and inherits shared shell and route permissions",
+      "pass": true
+    },
+    {
+      "name": "Appointment service, execution, attachment lifecycle and global permissions are byte-identical",
+      "pass": true
+    },
+    {
+      "name": "Module has no treasury, journal, offline queue or notification send calls",
+      "pass": true
+    },
+    {
+      "name": "All new assets are versioned and included in PWA cache update",
+      "pass": true
+    },
+    {
+      "name": "Currency renderer preserves exact large totals and negative fractional amounts",
+      "pass": true
+    },
+    {
+      "name": "Client exports request the full permitted server result",
+      "pass": true
+    },
+    {
+      "name": "Client passes stable idempotency ID without money conversion",
+      "pass": true
+    },
+    {
+      "name": "Stale writes produce a translated definite conflict",
+      "pass": true
+    },
+    {
+      "name": "Timeout is treated as uncertain so UI retains original request",
+      "pass": true
+    },
+    {
+      "name": "Responses from previous signed-in account are rejected",
+      "pass": true
+    },
+    {
+      "name": "Offline writes stop before transport",
+      "pass": true
+    }
+  ],
+  "passed": 25,
+  "realBrowserExecuted": false,
+  "visualQAExecuted": false,
+  "reason": "Installed Chromium launcher points to absent /opt/codex/browsers/chromium; dynamic DOM, responsive screenshots, PDF/Excel rendering and actual account screens remain pending."
+}

@@ -1,0 +1,196 @@
+CREATE FUNCTION public.obligations_due_date(p_anchor date,p_months integer,p_cycle integer)
+RETURNS date LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS $fn$
+ SELECT ((date_trunc('month',p_anchor::timestamp)+make_interval(months=>p_months*p_cycle))::date
+ + (least(extract(day FROM p_anchor)::integer,extract(day FROM date_trunc('month',p_anchor::timestamp)+make_interval(months=>p_months*p_cycle+1)-interval '1 day')::integer)-1));
+$fn$;
+
+CREATE FUNCTION public.obligations_materialize(p_id uuid,p_until date)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
+DECLARE o public.obligations; n integer;
+BEGIN
+ SELECT * INTO STRICT o FROM public.obligations WHERE id=p_id FOR UPDATE;
+ n:=least(1212,greatest(-1,((extract(year FROM p_until)::int-extract(year FROM o.first_due_date)::int)*12+extract(month FROM p_until)::int-extract(month FROM o.first_due_date)::int)/o.recurrence_months));
+ INSERT INTO public.obligation_due_cycles(obligation_id,cycle_no,due_date,amount,created_by,updated_by)
+ SELECT o.id,g,public.obligations_due_date(o.first_due_date,o.recurrence_months,g),o.expected_amount,auth.uid(),auth.uid()
+ FROM generate_series(0,n) g WHERE public.obligations_due_date(o.first_due_date,o.recurrence_months,g)<=p_until
+ ON CONFLICT(obligation_id,cycle_no) DO NOTHING;
+END;
+$fn$;
+
+CREATE FUNCTION public.obligations_snapshot(p_filter jsonb DEFAULT '{}'::jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
+DECLARE
+ today date:=(statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date;
+ mode text:=coalesce(p_filter->>'mode','dues'); from_day date; to_day date;
+ pg integer:=coalesce((p_filter->>'page')::int,1); sz integer:=coalesce((p_filter->>'size')::int,25);
+ exporting boolean:=coalesce((p_filter->>'export')::boolean,false); result jsonb;
+BEGIN
+ IF NOT public.obligations_can('view') OR (exporting AND NOT public.obligations_can('export')) THEN RAISE EXCEPTION 'OBL_DENIED' USING ERRCODE='42501'; END IF;
+ IF jsonb_typeof(p_filter)<>'object' OR octet_length(p_filter::text)>5000 OR mode NOT IN('dues','payments','all','detail') OR pg<1 OR pg>100000 OR sz NOT IN(25,50,100) THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ IF mode='detail' THEN
+  SELECT jsonb_build_object('master',to_jsonb(o),'cycles',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY cycle_no DESC) FROM (SELECT * FROM public.obligation_due_cycles WHERE obligation_id=o.id ORDER BY cycle_no DESC LIMIT 100) x),'[]'::jsonb),
+   'payments',coalesce((SELECT jsonb_agg(x.v ORDER BY x.t DESC,x.i DESC) FROM (SELECT to_jsonb(p)||jsonb_build_object('due_date',c.due_date) v,p.created_at t,p.id i FROM public.obligation_payments p JOIN public.obligation_due_cycles c ON c.id=p.due_cycle_id WHERE c.obligation_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 100) x),'[]'::jsonb),
+   'latest_payment_id',(SELECT p.id FROM public.obligation_payments p JOIN public.obligation_due_cycles c ON c.id=p.due_cycle_id WHERE c.obligation_id=o.id AND p.entry_type='payment' AND NOT p.is_reversed ORDER BY p.created_at DESC,p.id DESC LIMIT 1),
+   'business_today',today) INTO result FROM public.obligations o WHERE o.id=(p_filter->>'id')::uuid;
+  IF result IS NULL THEN RAISE EXCEPTION 'OBL_NOT_FOUND'; END IF;
+  RETURN result;
+ END IF;
+ from_day:=coalesce(nullif(p_filter->>'from','')::date,date_trunc('month',today)::date);
+ to_day:=coalesce(nullif(p_filter->>'to','')::date,(date_trunc('month',today)+interval '1 month -1 day')::date);
+ IF NOT isfinite(from_day) OR NOT isfinite(to_day) OR from_day<date '2000-01-01' OR to_day>date '2100-12-31' OR to_day<from_day OR to_day-from_day>366
+ OR coalesce(p_filter->>'category','') NOT IN('','bills','gov','annual') OR coalesce(p_filter->>'status','active') NOT IN('all','active','paused','archived')
+ OR coalesce(p_filter->>'cycle_status','all') NOT IN('all','open','paid','overdue','soon','today') THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ WITH roots AS MATERIALIZED (
+  SELECT o.* FROM public.obligations o WHERE
+   (coalesce(p_filter->>'status','active')='all' OR o.status=coalesce(p_filter->>'status','active'))
+   AND (coalesce(p_filter->>'category','')='' OR o.category=p_filter->>'category')
+   AND (coalesce(p_filter->>'responsible','')='' OR o.responsible=p_filter->>'responsible')
+   AND (coalesce(p_filter->>'search','')='' OR strpos(lower(o.title||' '||o.party||' '||o.responsible||' '||o.obligation_no::text),lower(p_filter->>'search'))>0)
+ ), dues AS (
+  SELECT to_jsonb(o)||jsonb_build_object('obligation_id',o.id,'due_cycle_id',c.id,'cycle_version',coalesce(c.version,0),'cycle_no',g,
+   'due_date',d.dt,'amount',coalesce(c.amount,o.expected_amount),'cycle_status',coalesce(c.status,'open'),'paid_at',c.paid_at) v,
+   d.dt sort_date,o.id sort_id,g sub_id
+  FROM roots o CROSS JOIN LATERAL generate_series(
+   greatest(0,(((extract(year FROM from_day)::int-extract(year FROM o.first_due_date)::int)*12+extract(month FROM from_day)::int-extract(month FROM o.first_due_date)::int)/o.recurrence_months)-1),
+   least(1212,greatest(-1,((extract(year FROM to_day)::int-extract(year FROM o.first_due_date)::int)*12+extract(month FROM to_day)::int-extract(month FROM o.first_due_date)::int)/o.recurrence_months))) g
+  CROSS JOIN LATERAL (SELECT public.obligations_due_date(o.first_due_date,o.recurrence_months,g) dt) d
+  LEFT JOIN public.obligation_due_cycles c ON c.obligation_id=o.id AND c.cycle_no=g
+  WHERE mode='dues' AND d.dt BETWEEN from_day AND to_day AND (c.id IS NOT NULL OR o.status='active' OR (o.status='paused' AND d.dt<=today))
+ ), payment_rows AS (
+  SELECT to_jsonb(o)||to_jsonb(p)||jsonb_build_object('obligation_id',o.id,'version',o.version,'due_date',c.due_date,'cycle_no',c.cycle_no,'cycle_status',c.status) v,
+   p.business_date sort_date,p.id sort_id,0 sub_id
+  FROM roots o JOIN public.obligation_due_cycles c ON c.obligation_id=o.id JOIN public.obligation_payments p ON p.due_cycle_id=c.id
+  WHERE mode='payments' AND p.business_date BETWEEN from_day AND to_day
+ ), all_rows AS (
+  SELECT to_jsonb(o)||jsonb_build_object('obligation_id',o.id,'amount',o.expected_amount) v,o.first_due_date sort_date,o.id sort_id,0 sub_id FROM roots o WHERE mode='all'
+ ), combined AS (SELECT * FROM dues UNION ALL SELECT * FROM payment_rows UNION ALL SELECT * FROM all_rows),
+ filtered AS MATERIALIZED (
+  SELECT * FROM combined WHERE mode<>'dues' OR coalesce(p_filter->>'cycle_status','all')='all'
+  OR (p_filter->>'cycle_status'=v->>'cycle_status')
+  OR (v->>'cycle_status'='open' AND ((p_filter->>'cycle_status'='overdue' AND sort_date<today) OR (p_filter->>'cycle_status'='today' AND sort_date=today) OR (p_filter->>'cycle_status'='soon' AND sort_date BETWEEN today AND today+10)))
+ ), totals AS (
+  SELECT count(*) n,coalesce(sum((v->>'amount')::numeric),0) amount,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='paid'),0) paid,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open'),0) unpaid,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open' AND sort_date<today),0) overdue,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open' AND sort_date BETWEEN today AND today+10),0) soon
+  FROM filtered
+ ), page_rows AS (
+  SELECT * FROM filtered ORDER BY sort_date,sort_id,sub_id OFFSET CASE WHEN exporting THEN 0 ELSE (pg-1)*sz END LIMIT CASE WHEN exporting THEN 10001 ELSE sz END
+ )
+ SELECT jsonb_build_object('items',coalesce((SELECT jsonb_agg(v ORDER BY sort_date,sort_id,sub_id) FROM page_rows),'[]'::jsonb),'total',t.n,'kpis',to_jsonb(t)||jsonb_build_object('amount',t.amount::text,'paid',t.paid::text,'unpaid',t.unpaid::text,'overdue',t.overdue::text,'soon',t.soon::text),'business_today',today,'from',from_day,'to',to_day,
+  'responsibles',coalesce((SELECT jsonb_agg(responsible ORDER BY responsible) FROM (SELECT DISTINCT responsible FROM public.obligations WHERE responsible<>'') r),'[]'::jsonb)) INTO result FROM totals t;
+ IF exporting AND (result->>'total')::int>10000 THEN RAISE EXCEPTION 'OBL_EXPORT_LIMIT'; END IF;
+ RETURN result;
+END;
+$fn$;
+
+CREATE FUNCTION public.obligations_command(p_action text,p_payload jsonb,p_request_id uuid)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
+DECLARE
+ uid uuid:=auth.uid(); today date:=(statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date;
+ now_at timestamptz:=clock_timestamp(); act text; h text; eid uuid; old_event public.obligation_events;
+ o public.obligations; c public.obligation_due_cycles; pay public.obligation_payments;
+ oid uuid; cid uuid; n integer; amount_value numeric; day_value date; before_value jsonb; result jsonb;
+BEGIN
+ act:=CASE WHEN p_action='create' THEN 'add' WHEN p_action IN('archive','restore') THEN 'delete' WHEN p_action IN('update','pause','resume','amend_due','pay','reverse') THEN 'edit' END;
+ IF act IS NULL THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ IF NOT public.obligations_can(act) THEN RAISE EXCEPTION 'OBL_DENIED' USING ERRCODE='42501'; END IF;
+ IF p_request_id IS NULL OR p_payload IS NULL OR jsonb_typeof(p_payload)<>'object' OR octet_length(p_payload::text)>15000 THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ h:=md5(jsonb_build_object('action',p_action,'payload',p_payload)::text);
+ INSERT INTO public.obligation_events(request_id,request_hash,action,actor_id,occurred_at) VALUES(p_request_id,h,p_action,uid,now_at) ON CONFLICT(request_id) DO NOTHING RETURNING id INTO eid;
+ IF eid IS NULL THEN
+  SELECT * INTO old_event FROM public.obligation_events WHERE request_id=p_request_id FOR UPDATE;
+  IF old_event.actor_id<>uid OR old_event.request_hash<>h OR old_event.action<>p_action THEN RAISE EXCEPTION 'OBL_REQUEST_MISMATCH'; END IF;
+  RETURN old_event.result_jsonb;
+ END IF;
+ IF p_action<>'create' THEN
+  oid:=(p_payload->>'id')::uuid;
+  SELECT * INTO o FROM public.obligations WHERE id=oid FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OBL_NOT_FOUND'; END IF;
+  IF o.version IS DISTINCT FROM (p_payload->>'version')::bigint THEN RAISE EXCEPTION 'OBL_CONFLICT'; END IF;
+  before_value:=to_jsonb(o);
+  IF o.status='archived' AND p_action<>'restore' THEN RAISE EXCEPTION 'OBL_ARCHIVED'; END IF;
+ END IF;
+ IF p_action IN('create','update') THEN
+  IF nullif(btrim(p_payload->>'title'),'') IS NULL OR length(btrim(p_payload->>'title'))>200 OR coalesce(p_payload->>'category','') NOT IN('bills','gov','annual')
+   OR coalesce(p_payload->>'recurrence_months','') NOT IN('1','3','6','9','12') OR length(coalesce(p_payload->>'party',''))>200 OR length(coalesce(p_payload->>'responsible',''))>200 OR length(coalesce(p_payload->>'note',''))>2000 THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+  amount_value:=(p_payload->>'expected_amount')::numeric; day_value:=(p_payload->>'first_due_date')::date;
+  IF amount_value IS NULL OR amount_value<0 OR amount_value>999999999999.99 OR amount_value<>round(amount_value,2) OR amount_value::text IN('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'OBL_INVALID_AMOUNT'; END IF;
+  IF day_value IS NULL OR NOT isfinite(day_value) OR day_value NOT BETWEEN date '2000-01-01' AND date '2100-12-31' THEN RAISE EXCEPTION 'OBL_INVALID_DATE'; END IF;
+  IF p_action='create' THEN
+   INSERT INTO public.obligations(title,category,party,responsible,expected_amount,first_due_date,recurrence_months,note,created_by,updated_by,created_at,updated_at)
+   VALUES(btrim(p_payload->>'title'),p_payload->>'category',btrim(coalesce(p_payload->>'party','')),btrim(coalesce(p_payload->>'responsible','')),amount_value,day_value,(p_payload->>'recurrence_months')::smallint,coalesce(p_payload->>'note',''),uid,uid,now_at,now_at) RETURNING * INTO o;
+   oid:=o.id;
+  ELSE
+   IF o.first_due_date<>day_value OR o.recurrence_months<>(p_payload->>'recurrence_months')::smallint THEN
+    IF EXISTS(SELECT 1 FROM public.obligation_due_cycles WHERE obligation_id=oid) THEN RAISE EXCEPTION 'OBL_SCHEDULE_LOCKED'; END IF;
+   ELSIF o.expected_amount<>amount_value THEN
+    PERFORM public.obligations_materialize(oid,today);
+   END IF;
+   UPDATE public.obligations SET title=btrim(p_payload->>'title'),category=p_payload->>'category',party=btrim(coalesce(p_payload->>'party','')),responsible=btrim(coalesce(p_payload->>'responsible','')),expected_amount=amount_value,first_due_date=day_value,recurrence_months=(p_payload->>'recurrence_months')::smallint,note=coalesce(p_payload->>'note','') WHERE id=oid RETURNING * INTO o;
+  END IF;
+ ELSIF p_action IN('pause','resume','archive','restore') THEN
+  IF (p_action='pause' AND o.status<>'active') OR (p_action='resume' AND o.status<>'paused') OR (p_action='restore' AND o.status<>'archived') THEN RAISE EXCEPTION 'OBL_CONFLICT'; END IF;
+  IF p_action IN('pause','archive') THEN PERFORM public.obligations_materialize(oid,today); END IF;
+  UPDATE public.obligations SET
+   status=CASE p_action WHEN 'pause' THEN 'paused' WHEN 'resume' THEN 'active' WHEN 'archive' THEN 'archived' WHEN 'restore' THEN archived_from_status END,
+   archived_from_status=CASE WHEN p_action='archive' THEN o.status ELSE NULL END,
+   archived_at=CASE WHEN p_action='archive' THEN now_at ELSE NULL END,
+   paused_at=CASE WHEN p_action='pause' THEN now_at WHEN p_action='resume' THEN NULL ELSE paused_at END
+  WHERE id=oid RETURNING * INTO o;
+ ELSIF p_action IN('pay','amend_due') THEN
+  n:=(p_payload->>'cycle_no')::int;
+  IF n IS NULL OR n<0 OR n>1212 THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+  day_value:=public.obligations_due_date(o.first_due_date,o.recurrence_months,n);
+  IF day_value>date '2100-12-31' OR (o.status='paused' AND day_value>today) THEN RAISE EXCEPTION 'OBL_INVALID_DATE'; END IF;
+  SELECT * INTO c FROM public.obligation_due_cycles WHERE obligation_id=oid AND cycle_no=n FOR UPDATE;
+  IF NOT FOUND THEN
+   IF (p_payload->>'cycle_version')::bigint IS DISTINCT FROM 0::bigint THEN RAISE EXCEPTION 'OBL_CONFLICT'; END IF;
+   INSERT INTO public.obligation_due_cycles(obligation_id,cycle_no,due_date,amount,created_by,updated_by) VALUES(oid,n,day_value,o.expected_amount,uid,uid) RETURNING * INTO c;
+  ELSIF c.version IS DISTINCT FROM (p_payload->>'cycle_version')::bigint THEN RAISE EXCEPTION 'OBL_CONFLICT'; END IF;
+  cid:=c.id; before_value:=jsonb_build_object('master',o,'cycle',c);
+  IF c.status='paid' THEN RAISE EXCEPTION 'OBL_ALREADY_PAID'; END IF;
+  amount_value:=(p_payload->>'amount')::numeric;
+  IF amount_value IS NULL OR amount_value<0 OR amount_value>999999999999.99 OR amount_value<>round(amount_value,2) OR amount_value::text IN('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'OBL_INVALID_AMOUNT'; END IF;
+  IF p_action='amend_due' THEN
+   IF length(btrim(coalesce(p_payload->>'reason','')))=0 OR length(p_payload->>'reason')>1000 THEN RAISE EXCEPTION 'OBL_REQUIRED_REASON'; END IF;
+   UPDATE public.obligation_due_cycles SET amount=amount_value,version=version+1,updated_by=uid,updated_at=now_at WHERE id=cid RETURNING * INTO c;
+  ELSE
+   IF amount_value<=0 THEN RAISE EXCEPTION 'OBL_POSITIVE_PAYMENT'; END IF;
+   IF amount_value<>c.amount THEN RAISE EXCEPTION 'OBL_CONFLICT'; END IF;
+   day_value:=(p_payload->>'business_date')::date;
+   IF day_value IS NULL OR NOT isfinite(day_value) OR day_value NOT BETWEEN date '2000-01-01' AND today THEN RAISE EXCEPTION 'OBL_INVALID_DATE'; END IF;
+   IF length(coalesce(p_payload->>'reference',''))>200 OR length(coalesce(p_payload->>'note',''))>2000 THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+   INSERT INTO public.obligation_payments(due_cycle_id,request_id,entry_type,amount,business_date,reference,note,created_by,created_at)
+   VALUES(cid,p_request_id,'payment',amount_value,day_value,coalesce(p_payload->>'reference',''),coalesce(p_payload->>'note',''),uid,now_at) RETURNING * INTO pay;
+   UPDATE public.obligation_due_cycles SET status='paid',paid_at=now_at,version=version+1,updated_by=uid,updated_at=now_at WHERE id=cid RETURNING * INTO c;
+  END IF;
+ ELSIF p_action='reverse' THEN
+  SELECT p.* INTO pay FROM public.obligation_payments p JOIN public.obligation_due_cycles d ON d.id=p.due_cycle_id WHERE d.obligation_id=oid AND p.entry_type='payment' AND NOT p.is_reversed ORDER BY p.created_at DESC,p.id DESC LIMIT 1 FOR UPDATE OF p;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OBL_NOT_FOUND'; END IF;
+  IF pay.id IS DISTINCT FROM (p_payload->>'payment_id')::uuid THEN RAISE EXCEPTION 'OBL_NOT_LATEST_PAYMENT'; END IF;
+  IF length(btrim(coalesce(p_payload->>'reason','')))=0 OR length(p_payload->>'reason')>1000 THEN RAISE EXCEPTION 'OBL_REQUIRED_REASON'; END IF;
+  cid:=pay.due_cycle_id; before_value:=jsonb_build_object('master',o,'payment',pay);
+  UPDATE public.obligation_payments SET is_reversed=true,reversed_at=now_at WHERE id=pay.id;
+  INSERT INTO public.obligation_payments(due_cycle_id,request_id,entry_type,amount,business_date,reverses_payment_id,reason,created_by,created_at)
+   VALUES(cid,p_request_id,'reversal',-pay.amount,today,pay.id,btrim(p_payload->>'reason'),uid,now_at);
+  UPDATE public.obligation_due_cycles SET status='open',paid_at=NULL,version=version+1,updated_by=uid,updated_at=now_at WHERE id=cid RETURNING * INTO c;
+ END IF;
+ IF p_action<>'create' THEN UPDATE public.obligations SET version=version+1,updated_by=uid,updated_at=now_at WHERE id=oid RETURNING * INTO o; END IF;
+ result:=jsonb_build_object('ok',true,'id',oid,'version',o.version,'due_cycle_id',cid,'cycle_version',c.version,'payment_id',pay.id,'request_id',p_request_id);
+ UPDATE public.obligation_events SET obligation_id=oid,due_cycle_id=cid,before_state=before_value,after_state=jsonb_build_object('master',o,'cycle',c,'amendment_reason',CASE WHEN p_action='amend_due' THEN btrim(p_payload->>'reason') END),result_jsonb=result WHERE id=eid;
+ RETURN result;
+END;
+$fn$;
+
+ALTER FUNCTION public.obligations_due_date(date,integer,integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.obligations_due_date(date,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+ALTER FUNCTION public.obligations_materialize(uuid,date) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.obligations_materialize(uuid,date) FROM PUBLIC,anon,authenticated,service_role;
+ALTER FUNCTION public.obligations_snapshot(jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.obligations_snapshot(jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.obligations_snapshot(jsonb) TO authenticated,service_role;
+ALTER FUNCTION public.obligations_command(text,jsonb,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.obligations_command(text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.obligations_command(text,jsonb,uuid) TO authenticated,service_role;

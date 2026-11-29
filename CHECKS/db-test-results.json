@@ -1,0 +1,197 @@
+{
+  "date": "2026-11-29T21:01:23.994Z",
+  "engine": "PGlite 0.5.16 PostgreSQL 18.6; Production 17.6 not exercised",
+  "checks": [
+    {
+      "name": "Verified OBL-02 foundation is accepted without reapplying it",
+      "pass": true
+    },
+    {
+      "name": "Unrelated configuration drift is reported before installation",
+      "pass": true
+    },
+    {
+      "name": "Baseline drift refuses installation without overwriting other configuration",
+      "pass": true
+    },
+    {
+      "name": "Changed decoded function text fails postcheck and rolls back every new API",
+      "pass": true
+    },
+    {
+      "name": "CRLF clipboard deployment installs exact reviewed function sources",
+      "pass": true
+    },
+    {
+      "name": "Separate metadata verification requires frontend activation",
+      "pass": true
+    },
+    {
+      "name": "Repeated deployment makes no business writes",
+      "pass": true
+    },
+    {
+      "name": "Inactive prepared screen denies Super Admin reads",
+      "pass": true
+    },
+    {
+      "name": "Explicit activation enables all 181 translations without ordinary-role assignments",
+      "pass": true
+    },
+    {
+      "name": "Create denied for reader",
+      "pass": true
+    },
+    {
+      "name": "Create denied for inactive",
+      "pass": true
+    },
+    {
+      "name": "Create denied for noview",
+      "pass": true
+    },
+    {
+      "name": "Create denied for 00000000-0000-4000-8000-000000000099",
+      "pass": true
+    },
+    {
+      "name": "Create denied for missing JWT",
+      "pass": true
+    },
+    {
+      "name": "Lost-response retry returns the original result and identity",
+      "pass": true
+    },
+    {
+      "name": "Request ID cannot be reused for a changed payload",
+      "pass": true
+    },
+    {
+      "name": "Request ID cannot be replayed by another permitted user",
+      "pass": true
+    },
+    {
+      "name": "Month-end recurrence preserves January 31 anchor through February and March",
+      "pass": true
+    },
+    {
+      "name": "Leap years and 9-month recurrence retain original calendar anchors",
+      "pass": true
+    },
+    {
+      "name": "Partial payment cannot silently settle a full due cycle",
+      "pass": true
+    },
+    {
+      "name": "Invalid future payment date rolls back cycle creation and event reservation",
+      "pass": true
+    },
+    {
+      "name": "Payment replay records exactly one payment",
+      "pass": true
+    },
+    {
+      "name": "Stale concurrent payment quote is rejected",
+      "pass": true
+    },
+    {
+      "name": "Payment settles only its cycle and keeps recurring obligation active",
+      "pass": true
+    },
+    {
+      "name": "Default amount change snapshots past dues and retains paid amounts",
+      "pass": true
+    },
+    {
+      "name": "Recorded history prevents rewriting recurrence anchors",
+      "pass": true
+    },
+    {
+      "name": "Final due amount amendment retains its actual reason in audit history",
+      "pass": true
+    },
+    {
+      "name": "Reversal is restricted to latest active payment for the obligation",
+      "pass": true
+    },
+    {
+      "name": "Reversal reason is required",
+      "pass": true
+    },
+    {
+      "name": "Reversal retains original entry, creates signed counter-entry and reopens due",
+      "pass": true
+    },
+    {
+      "name": "A reversed cycle can be repaid without deleting history",
+      "pass": true
+    },
+    {
+      "name": "Pause preserves history and is discoverable with status filter",
+      "pass": true
+    },
+    {
+      "name": "Archived obligation cannot be edited before restoration",
+      "pass": true
+    },
+    {
+      "name": "Archived payment history remains available",
+      "pass": true
+    },
+    {
+      "name": "Read permission does not grant export permission",
+      "pass": true
+    },
+    {
+      "name": "Export returns all filtered rows rather than current page",
+      "pass": true
+    },
+    {
+      "name": "KPIs use exactly the same full filters as displayed data",
+      "pass": true
+    },
+    {
+      "name": "Read ranges are bounded before recurrence generation",
+      "pass": true
+    },
+    {
+      "name": "Nonfinite monetary amounts are rejected",
+      "pass": true
+    },
+    {
+      "name": "Fractional cents are rejected",
+      "pass": true
+    },
+    {
+      "name": "Broad defaults cannot expose new helpers, anonymous commands or direct writes",
+      "pass": true
+    },
+    {
+      "name": "Even root JWT must use validated write API",
+      "pass": true
+    },
+    {
+      "name": "Financial KPI totals retain exact cents beyond JavaScript safe numeric precision",
+      "pass": true
+    },
+    {
+      "name": "Idempotent redeployment preserves populated business history",
+      "pass": true
+    },
+    {
+      "name": "Recovery disables access and preserves every business row",
+      "pass": true
+    },
+    {
+      "name": "Reactivation retains complete history",
+      "pass": true
+    },
+    {
+      "name": "Unreviewed API metadata drift blocks redeployment",
+      "pass": true
+    }
+  ],
+  "passed": 47,
+  "productionExecuted": false,
+  "concurrentProductionSessionsTested": false
+}

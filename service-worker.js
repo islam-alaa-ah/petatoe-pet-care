@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-148-appt-schedule-context-batches";
+const CACHE_VERSION = "petatoe-pwa-18-56-149-obligations";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -12,6 +12,10 @@ const CORE_APP_SHELL = [
   "./offline.html",
   "./site.webmanifest",
   "./version.json",
+  "./assets/css/obligations.css",
+  "./assets/js/obligations-service.js",
+  "./assets/js/obligations-export.js",
+  "./assets/js/obligations.js",
   "./assets/css/style.css",
   "./assets/css/mobile.css",
   "./assets/css/responsive-foundation.css",

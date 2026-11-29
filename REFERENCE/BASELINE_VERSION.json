@@ -1,0 +1,17 @@
+{
+  "version": "18.56.148",
+  "build": 185748,
+  "forceUpdate": false,
+  "releaseDate": "2026-11-29",
+  "title": "إصلاح تحميل جدول المواعيد",
+  "titleEn": "Appointment schedule loading fix",
+  "notes": [
+    "تحسين تحميل جدول المواعيد عند زيادة عدد الطلبات.",
+    "عرض تفاصيل المواعيد المسموح بها بصورة مستقرة."
+  ],
+  "notesEn": [
+    "Improve appointment schedule loading as request volume grows.",
+    "Reliably display permitted appointment details."
+  ],
+  "cacheToken": "petatoe-pwa-18-56-148-appt-schedule-context-batches"
+}

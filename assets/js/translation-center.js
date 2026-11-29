@@ -4,7 +4,7 @@
   const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
   const tr=key=>{const value=window.PetatoeLocalization?.t?.(key);return value&&value!==`[${key}]`?value:key;};
   const SCREEN_LABEL_KEYS=Object.freeze({
-    dashboard:'sidebar.dashboard',customers:'sidebar.customers',followups:'sidebar.followups',quotations:'sidebar.quotations',salesInvoices:'sidebar.salesInvoices',users:'sidebar.users',
+    obligations:'sidebar.obligations',dashboard:'sidebar.dashboard',customers:'sidebar.customers',followups:'sidebar.followups',quotations:'sidebar.quotations',salesInvoices:'sidebar.salesInvoices',users:'sidebar.users',
     installationsOverview:'sidebar.appointmentsOverview',installationRequestNew:'sidebar.appointmentNew',installationRequests:'sidebar.appointments',installationSchedule:'sidebar.appointmentSchedule',installationExecution:'sidebar.appointmentExecution',installationCompletion:'sidebar.appointmentCompletion',
     vehicleTreasury:'sidebar.vehicleTreasury',payrollManagement:'sidebar.payrollManagement',salaryStatement:'sidebar.salaryStatement',commissionManagement:'sidebar.commissionManagement',commissionStatement:'sidebar.commissionStatement',payrollReference:'sidebar.payrollReference',
     seaVibeTrips:'sidebar.seaVibeTrips',seaVibeCustomers:'sidebar.seaVibeCustomers',seaVibeExpenseNew:'sidebar.seaVibeExpenseNew',seaVibeGeneralExpenses:'sidebar.seaVibeGeneralExpenses',seaVibeAssets:'sidebar.seaVibeAssets',seaVibeReference:'sidebar.seaVibeReference',seaVibeTreasury:'sidebar.seaVibeTreasury',seaVibeJournals:'sidebar.seaVibeJournals',seaVibeZawel:'sidebar.seaVibeZawel',seaVibeFuel:'sidebar.seaVibeFuel',seaVibeReports:'sidebar.seaVibeReports',

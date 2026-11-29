@@ -68,6 +68,7 @@
   <link rel="stylesheet" href="assets/css/translation-center.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/attachment-management.css?v=18.56.145-AM1R1" />
   <link rel="stylesheet" href="assets/css/petatoe-navigation-shell.css?v=18.56.141" />
+  <link rel="stylesheet" href="assets/css/obligations.css?v=18.56.149-OBL03">
 </head>
 <body>
   <div id="authLoadingOverlay" class="auth-loading-overlay">
@@ -125,6 +126,7 @@
           </button>
           <div class="nav-group-content">
             <button class="nav-item active" data-view="dashboard" type="button" data-petatoe-i18n="sidebar.dashboard">لوحة التحكم</button>
+            <button id="obligationsNavButton" class="nav-item" data-view="obligations" type="button" data-petatoe-i18n="sidebar.obligations" hidden>إدارة الالتزامات</button>
             <button id="dailyOperationsNavButton" class="nav-item" data-view="dailyOperations" type="button" data-petatoe-i18n="sidebar.dailyOperations">إدارة المهام اليومية</button>
           </div>
         </section>
@@ -577,6 +579,7 @@
 
       </section>
 
+      <section id="obligationsView" class="view-section hidden" aria-hidden="true" inert></section>
       <section id="dashboardView" class="view-section">
         <div class="dashboard-filter-bar">
           <div>
@@ -4999,8 +5002,8 @@
   <script src="assets/js/permissions.js?v=18.56.141"></script>
   <script src="assets/js/permission-engine.js?v=18.56.141"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=18.56.147-AM2"></script>
-  <script src="assets/js/translation-center.js?v=18.56.141"></script>
+  <script src="assets/js/localization-center.js?v=18.56.149-OBL03"></script>
+  <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.141"></script>
   <script src="assets/js/smart-cache.js?v=18.56.144"></script>
   <script src="assets/js/sync-engine.js?v=18.56.141"></script>
@@ -5047,7 +5050,10 @@
   <script src="assets/js/daily-activity-service.js?v=18.56.141"></script>
   <script src="assets/js/notification-center-service.js?v=18.56.141"></script>
   <script src="assets/js/attachment-management.js?v=18.56.147-AM2"></script>
-  <script src="assets/js/app.js?v=18.56.145-AM1R1"></script>
+  <script src="assets/js/app.js?v=18.56.149-OBL03"></script>
+  <script src="assets/js/obligations-service.js?v=18.56.149-OBL03"></script>
+  <script src="assets/js/obligations-export.js?v=18.56.149-OBL03"></script>
+  <script src="assets/js/obligations.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/customer-reports-overview.js?v=A14_FIN_REC_1"></script>
   <script src="assets/js/cars-teams-reports.js?v=A15_2_9"></script>
   <script src="assets/js/advanced-analytics.js?v=A17_3_6"></script>
@@ -5077,7 +5083,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.148-SCHEDULE02"></script>
+  <script src="assets/js/pwa.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>
