@@ -1,13 +1,15 @@
 {
-  "localChecksPassed": 72,
+  "localChecksPassed": 80,
   "databaseSimulation": true,
+  "clientVmWithMinimalDomSurface": true,
   "realBrowserDomExecuted": false,
   "visualQaExecuted": false,
-  "pdfExcelRenderedInBrowser": false,
+  "actualPdfExcelRenderingExecuted": false,
   "productionSqlExecutedHere": false,
-  "productionUiOrWriteFlowsTestedHere": false,
-  "priorAppointmentAndAttachmentSourcesBytePreserved": true,
-  "noTreasuryIntegration": true,
-  "noApplicationWritesInDeployment": true,
-  "financialKpiCentsPreservedBeyondJsNumberPrecision": true
+  "productionAccountsOrScreensTestedHere": false,
+  "onlyReadApiUpdated": true,
+  "applicationWriteHandlersPreserved": true,
+  "permissionRowsModified": false,
+  "businessRowsModifiedDuringDeployment": false,
+  "treasuryIntegration": false
 }

@@ -1,0 +1,194 @@
+[
+  {
+    "key": "obligations.filter.year",
+    "type": "label",
+    "ar": "السنة",
+    "en": "Year",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.filter.month",
+    "type": "label",
+    "ar": "الشهر",
+    "en": "Month",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.kpi.next30",
+    "type": "label",
+    "ar": "خلال 30 يوم",
+    "en": "Within 30 Days",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.kpi.currentMonth",
+    "type": "label",
+    "ar": "التزامات الشهر الحالي",
+    "en": "Current Month Obligations",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.kpi.nextMonth",
+    "type": "label",
+    "ar": "التزامات الشهر القادم",
+    "en": "Next Month Obligations",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.kpi.monthLabel",
+    "type": "format",
+    "ar": "{month} {year}",
+    "en": "{month} {year}",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.help.calendarKpis",
+    "type": "note",
+    "ar": "الكروت الزمنية مستقلة عن السنة والشهر وحالة الاستحقاق المختارة. مبالغ 10 و30 يوم لغير المسدد، ومبالغ الشهرين تشمل المسدد. باقي فلاتر البحث والنوع والحالة والمسؤول تظل مطبقة.",
+    "en": "Calendar cards are independent of the selected year, month and due status. The 10- and 30-day amounts are unpaid; monthly totals include paid dues. Search, category, obligation status and responsible filters still apply.",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.help.monthTable",
+    "type": "note",
+    "ar": "نتائج الجدول ومؤشرات المستحق والمسدد والمتبقي والمتأخر تخص السنة والشهر المحددين.",
+    "en": "The table and its due, paid, remaining and overdue indicators use the selected year and month.",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.error.invalidPeriod",
+    "type": "error",
+    "ar": "اختر سنة من 2000 إلى 2100 وشهرًا صحيحًا.",
+    "en": "Choose a year from 2000 to 2100 and a valid month.",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.release.calendarTitle",
+    "type": "label",
+    "ar": "مؤشرات الالتزامات وفلتر الشهور",
+    "en": "Obligation Calendar Indicators and Month Filter",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.release.calendarNote1",
+    "type": "note",
+    "ar": "كروت مستقلة للمستحقات خلال 10 و30 يوم والتزامات الشهر الحالي والقادم.",
+    "en": "Independent cards for unpaid dues within 10 and 30 days and current and next month obligations.",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.release.calendarNote2",
+    "type": "note",
+    "ar": "اختيار السنة والشهر افتراضيًا حسب التاريخ الحالي.",
+    "en": "Year and month selectors default to the current date.",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.1",
+    "type": "option",
+    "ar": "يناير",
+    "en": "January",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.2",
+    "type": "option",
+    "ar": "فبراير",
+    "en": "February",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.3",
+    "type": "option",
+    "ar": "مارس",
+    "en": "March",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.4",
+    "type": "option",
+    "ar": "أبريل",
+    "en": "April",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.5",
+    "type": "option",
+    "ar": "مايو",
+    "en": "May",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.6",
+    "type": "option",
+    "ar": "يونيو",
+    "en": "June",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.7",
+    "type": "option",
+    "ar": "يوليو",
+    "en": "July",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.8",
+    "type": "option",
+    "ar": "أغسطس",
+    "en": "August",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.9",
+    "type": "option",
+    "ar": "سبتمبر",
+    "en": "September",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.10",
+    "type": "option",
+    "ar": "أكتوبر",
+    "en": "October",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.11",
+    "type": "option",
+    "ar": "نوفمبر",
+    "en": "November",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  },
+  {
+    "key": "obligations.month.12",
+    "type": "option",
+    "ar": "ديسمبر",
+    "en": "December",
+    "screenKey": "obligations",
+    "moduleName": "obligations"
+  }
+]

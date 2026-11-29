@@ -1,0 +1,67 @@
+CREATE OR REPLACE FUNCTION public.obligations_snapshot(p_filter jsonb DEFAULT '{}'::jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
+DECLARE
+ today date:=(statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date;
+ mode text:=coalesce(p_filter->>'mode','dues'); from_day date; to_day date;
+ pg integer:=coalesce((p_filter->>'page')::int,1); sz integer:=coalesce((p_filter->>'size')::int,25);
+ exporting boolean:=coalesce((p_filter->>'export')::boolean,false); result jsonb;
+BEGIN
+ IF NOT public.obligations_can('view') OR (exporting AND NOT public.obligations_can('export')) THEN RAISE EXCEPTION 'OBL_DENIED' USING ERRCODE='42501'; END IF;
+ IF jsonb_typeof(p_filter)<>'object' OR octet_length(p_filter::text)>5000 OR mode NOT IN('dues','payments','all','detail') OR pg<1 OR pg>100000 OR sz NOT IN(25,50,100) THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ IF mode='detail' THEN
+  SELECT jsonb_build_object('master',to_jsonb(o),'cycles',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY cycle_no DESC) FROM (SELECT * FROM public.obligation_due_cycles WHERE obligation_id=o.id ORDER BY cycle_no DESC LIMIT 100) x),'[]'::jsonb),
+   'payments',coalesce((SELECT jsonb_agg(x.v ORDER BY x.t DESC,x.i DESC) FROM (SELECT to_jsonb(p)||jsonb_build_object('due_date',c.due_date) v,p.created_at t,p.id i FROM public.obligation_payments p JOIN public.obligation_due_cycles c ON c.id=p.due_cycle_id WHERE c.obligation_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 100) x),'[]'::jsonb),
+   'latest_payment_id',(SELECT p.id FROM public.obligation_payments p JOIN public.obligation_due_cycles c ON c.id=p.due_cycle_id WHERE c.obligation_id=o.id AND p.entry_type='payment' AND NOT p.is_reversed ORDER BY p.created_at DESC,p.id DESC LIMIT 1),
+   'business_today',today) INTO result FROM public.obligations o WHERE o.id=(p_filter->>'id')::uuid;
+  IF result IS NULL THEN RAISE EXCEPTION 'OBL_NOT_FOUND'; END IF;
+  RETURN result;
+ END IF;
+ from_day:=coalesce(nullif(p_filter->>'from','')::date,date_trunc('month',today)::date);
+ to_day:=coalesce(nullif(p_filter->>'to','')::date,(date_trunc('month',today)+interval '1 month -1 day')::date);
+ IF NOT isfinite(from_day) OR NOT isfinite(to_day) OR from_day<date '2000-01-01' OR to_day>date '2100-12-31' OR to_day<from_day OR to_day-from_day>366
+ OR coalesce(p_filter->>'category','') NOT IN('','bills','gov','annual') OR coalesce(p_filter->>'status','active') NOT IN('all','active','paused','archived')
+ OR coalesce(p_filter->>'cycle_status','all') NOT IN('all','open','paid','overdue','soon','today') THEN RAISE EXCEPTION 'OBL_INVALID_INPUT'; END IF;
+ WITH roots AS MATERIALIZED (
+  SELECT o.* FROM public.obligations o WHERE
+   (coalesce(p_filter->>'status','active')='all' OR o.status=coalesce(p_filter->>'status','active'))
+   AND (coalesce(p_filter->>'category','')='' OR o.category=p_filter->>'category')
+   AND (coalesce(p_filter->>'responsible','')='' OR o.responsible=p_filter->>'responsible')
+   AND (coalesce(p_filter->>'search','')='' OR strpos(lower(o.title||' '||o.party||' '||o.responsible||' '||o.obligation_no::text),lower(p_filter->>'search'))>0)
+ ), dues AS (
+  SELECT to_jsonb(o)||jsonb_build_object('obligation_id',o.id,'due_cycle_id',c.id,'cycle_version',coalesce(c.version,0),'cycle_no',g,
+   'due_date',d.dt,'amount',coalesce(c.amount,o.expected_amount),'cycle_status',coalesce(c.status,'open'),'paid_at',c.paid_at) v,
+   d.dt sort_date,o.id sort_id,g sub_id
+  FROM roots o CROSS JOIN LATERAL generate_series(
+   greatest(0,(((extract(year FROM from_day)::int-extract(year FROM o.first_due_date)::int)*12+extract(month FROM from_day)::int-extract(month FROM o.first_due_date)::int)/o.recurrence_months)-1),
+   least(1212,greatest(-1,((extract(year FROM to_day)::int-extract(year FROM o.first_due_date)::int)*12+extract(month FROM to_day)::int-extract(month FROM o.first_due_date)::int)/o.recurrence_months))) g
+  CROSS JOIN LATERAL (SELECT public.obligations_due_date(o.first_due_date,o.recurrence_months,g) dt) d
+  LEFT JOIN public.obligation_due_cycles c ON c.obligation_id=o.id AND c.cycle_no=g
+  WHERE mode='dues' AND d.dt BETWEEN from_day AND to_day AND (c.id IS NOT NULL OR o.status='active' OR (o.status='paused' AND d.dt<=today))
+ ), payment_rows AS (
+  SELECT to_jsonb(o)||to_jsonb(p)||jsonb_build_object('obligation_id',o.id,'version',o.version,'due_date',c.due_date,'cycle_no',c.cycle_no,'cycle_status',c.status) v,
+   p.business_date sort_date,p.id sort_id,0 sub_id
+  FROM roots o JOIN public.obligation_due_cycles c ON c.obligation_id=o.id JOIN public.obligation_payments p ON p.due_cycle_id=c.id
+  WHERE mode='payments' AND p.business_date BETWEEN from_day AND to_day
+ ), all_rows AS (
+  SELECT to_jsonb(o)||jsonb_build_object('obligation_id',o.id,'amount',o.expected_amount) v,o.first_due_date sort_date,o.id sort_id,0 sub_id FROM roots o WHERE mode='all'
+ ), combined AS (SELECT * FROM dues UNION ALL SELECT * FROM payment_rows UNION ALL SELECT * FROM all_rows),
+ filtered AS MATERIALIZED (
+  SELECT * FROM combined WHERE mode<>'dues' OR coalesce(p_filter->>'cycle_status','all')='all'
+  OR (p_filter->>'cycle_status'=v->>'cycle_status')
+  OR (v->>'cycle_status'='open' AND ((p_filter->>'cycle_status'='overdue' AND sort_date<today) OR (p_filter->>'cycle_status'='today' AND sort_date=today) OR (p_filter->>'cycle_status'='soon' AND sort_date BETWEEN today AND today+10)))
+ ), totals AS (
+  SELECT count(*) n,coalesce(sum((v->>'amount')::numeric),0) amount,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='paid'),0) paid,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open'),0) unpaid,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open' AND sort_date<today),0) overdue,
+   coalesce(sum((v->>'amount')::numeric) FILTER(WHERE v->>'cycle_status'='open' AND sort_date BETWEEN today AND today+10),0) soon
+  FROM filtered
+ ), page_rows AS (
+  SELECT * FROM filtered ORDER BY sort_date,sort_id,sub_id OFFSET CASE WHEN exporting THEN 0 ELSE (pg-1)*sz END LIMIT CASE WHEN exporting THEN 10001 ELSE sz END
+ )
+ SELECT jsonb_build_object('items',coalesce((SELECT jsonb_agg(v ORDER BY sort_date,sort_id,sub_id) FROM page_rows),'[]'::jsonb),'total',t.n,'kpis',to_jsonb(t)||jsonb_build_object('amount',t.amount::text,'paid',t.paid::text,'unpaid',t.unpaid::text,'overdue',t.overdue::text,'soon',t.soon::text),'business_today',today,'from',from_day,'to',to_day,
+  'responsibles',coalesce((SELECT jsonb_agg(responsible ORDER BY responsible) FROM (SELECT DISTINCT responsible FROM public.obligations WHERE responsible<>'') r),'[]'::jsonb)) INTO result FROM totals t;
+ IF exporting AND (result->>'total')::int>10000 THEN RAISE EXCEPTION 'OBL_EXPORT_LIMIT'; END IF;
+ RETURN result;
+END;
+$fn$;

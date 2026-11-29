@@ -1,0 +1,223 @@
+{
+  "passed": 52,
+  "checks": [
+    {
+      "name": "Exact deployed 18.56.149 reader and module schema are recognized",
+      "pass": true
+    },
+    {
+      "name": "Incomplete/inactive OBL-03 setup is reported before upgrade",
+      "pass": true
+    },
+    {
+      "name": "Clipboard-safe encoding retains strict source verification and atomic failure",
+      "pass": true
+    },
+    {
+      "name": "CRLF deployment replaces only the reader and adds 24 translations",
+      "pass": true
+    },
+    {
+      "name": "All business rows, permissions, grants and unrelated metadata/configuration stay equivalent",
+      "pass": true
+    },
+    {
+      "name": "Independent verification explicitly leaves frontend/live checks pending",
+      "pass": true
+    },
+    {
+      "name": "Empty results provide explicit zero calendar totals in exact strings",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: noview / authenticated",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: inactive / authenticated",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: no JWT / authenticated",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: 00000000-0000-4000-8000-000000000099 / authenticated",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: no JWT / anon",
+      "pass": true
+    },
+    {
+      "name": "Calendar access remains denied: no JWT / service_role",
+      "pass": true
+    },
+    {
+      "name": "View permission still does not grant export",
+      "pass": true
+    },
+    {
+      "name": "Invalid or incomplete year/month filters are rejected before date construction",
+      "pass": true
+    },
+    {
+      "name": "Calendar selectors calculate leap February and December boundaries",
+      "pass": true
+    },
+    {
+      "name": "Year/month selection overrides stale legacy from/to values",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: 10/30 and month totals match independent calendar/cents oracle",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: forecasts stay unchanged across year, month and due-status selection",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: next month name source crosses year/month boundaries correctly",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: category/responsible/search filters still scope calendar amounts",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: paused/archived projection rules and recorded amounts are preserved",
+      "pass": true
+    },
+    {
+      "name": "2026-11-30: same independent forecast is available on all three tabs",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: 10/30 and month totals match independent calendar/cents oracle",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: forecasts stay unchanged across year, month and due-status selection",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: next month name source crosses year/month boundaries correctly",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: category/responsible/search filters still scope calendar amounts",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: paused/archived projection rules and recorded amounts are preserved",
+      "pass": true
+    },
+    {
+      "name": "2026-01-31: same independent forecast is available on all three tabs",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: 10/30 and month totals match independent calendar/cents oracle",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: forecasts stay unchanged across year, month and due-status selection",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: next month name source crosses year/month boundaries correctly",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: category/responsible/search filters still scope calendar amounts",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: paused/archived projection rules and recorded amounts are preserved",
+      "pass": true
+    },
+    {
+      "name": "2026-12-31: same independent forecast is available on all three tabs",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: 10/30 and month totals match independent calendar/cents oracle",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: forecasts stay unchanged across year, month and due-status selection",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: next month name source crosses year/month boundaries correctly",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: category/responsible/search filters still scope calendar amounts",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: paused/archived projection rules and recorded amounts are preserved",
+      "pass": true
+    },
+    {
+      "name": "2028-02-29: same independent forecast is available on all three tabs",
+      "pass": true
+    },
+    {
+      "name": "Reading/projecting cycles never generates business records or audit writes",
+      "pass": true
+    },
+    {
+      "name": "Real command payment still works once; monthly total includes paid dues",
+      "pass": true
+    },
+    {
+      "name": "Reversal restores unpaid forecast while monthly obligation total stays unchanged",
+      "pass": true
+    },
+    {
+      "name": "Filtered export retains all rows and calendar totals independently of pagination",
+      "pass": true
+    },
+    {
+      "name": "Existing 149 date-range clients retain identical rows and filtered KPI results",
+      "pass": true
+    },
+    {
+      "name": "Independent month totals preserve cents beyond safe JS Number precision",
+      "pass": true
+    },
+    {
+      "name": "Repeated deployment preserves populated financial history",
+      "pass": true
+    },
+    {
+      "name": "Repeated deployment retains new-key Translation Center overrides",
+      "pass": true
+    },
+    {
+      "name": "Recovery restores only the previous reader without losing data or translations",
+      "pass": true
+    },
+    {
+      "name": "Recovery and reapplication are idempotent",
+      "pass": true
+    },
+    {
+      "name": "Final own schema hash and grants match reviewed 150 image",
+      "pass": true
+    }
+  ],
+  "engine": "PGlite 0.5.16 PostgreSQL 18.6; production 17.6 not executed here",
+  "fixtureClockCases": [
+    "2026-11-30",
+    "2026-01-31",
+    "2026-12-31",
+    "2028-02-29"
+  ],
+  "fixedClockAppliedOnlyToLocalReadFunction": true,
+  "productionExecuted": false,
+  "browserExecuted": false
+}

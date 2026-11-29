@@ -1,12 +1,9 @@
 [
   "assets/css/obligations.css",
-  "assets/js/app.js",
   "assets/js/localization-center.js",
-  "assets/js/obligations-export.js",
   "assets/js/obligations-service.js",
   "assets/js/obligations.js",
   "assets/js/pwa.js",
-  "assets/js/translation-center.js",
   "index.html",
   "package.json",
   "service-worker.js",

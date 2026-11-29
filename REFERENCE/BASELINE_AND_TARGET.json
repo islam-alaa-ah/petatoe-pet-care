@@ -1,0 +1,55 @@
+{
+  "baselineRelease": "18.56.149",
+  "targetRelease": "18.56.150",
+  "baselineArchive": "PETATOE-OBL-03-Obligation-Management-18.56.149.zip",
+  "baselineArchiveSha256": "538d3367d3a7f01b731895737f3a74402021dc43a5bd64c37fb7b364b3dbc4d4",
+  "baselineModuleSchemaMd5": "54c01d944441923a763b83d7de3c3f78",
+  "targetModuleSchemaMd5": "55585e6f9b6abf9ebc1d15205a2e0725",
+  "changedFrontendFiles": [
+    {
+      "path": "assets/css/obligations.css",
+      "beforeSha256": "8acc3c6b3a54e36ff3b6c280245e6d224223251ff7db96b9bbd663288aa79ed3",
+      "afterSha256": "5c0dc084f1c22be8510ebb2d1dbe8923f5716016070af778a23e809e1eb807ce"
+    },
+    {
+      "path": "assets/js/localization-center.js",
+      "beforeSha256": "3dc1f12e110343951b40323d7fdb30c3eb364eec1755865dd5bd36a10e3beaad",
+      "afterSha256": "dccff038eb84d12fd4b951cafbdc91a4b8649baaa5b87899b5b3c07e7e824c9a"
+    },
+    {
+      "path": "assets/js/obligations-service.js",
+      "beforeSha256": "3781ef795b3bdbf31a1bb3f6d3e5d4ec1d7ff5de0ae889b6556427968f036c57",
+      "afterSha256": "07e7342bd3ea6a95e75457dc97664e107df7858bd1c189d02e3efc5d5de365e3"
+    },
+    {
+      "path": "assets/js/obligations.js",
+      "beforeSha256": "015c76e19606594061496f1c867ebd693df115524c648a31f9133a12a2a935ff",
+      "afterSha256": "5f0df113b957c1d0d212ebeddeefe81e552ba72b1ac7dcf44e732937077c29b7"
+    },
+    {
+      "path": "assets/js/pwa.js",
+      "beforeSha256": "43a9ba49db6629e6bdb1ce6da57b5de04aebdf82c91b64a74926ce0c0400ecd3",
+      "afterSha256": "50e9ef97b93d0645d76933f7f6d7c30eea0e0ed13feb91e8224fb1302e62bb4b"
+    },
+    {
+      "path": "index.html",
+      "beforeSha256": "842a499a238a4155220d0077f53fd3381d084b4f879b2196f6e28c8f58b7dd42",
+      "afterSha256": "bc23159084b285bd0d9b90bf96c32dc487b8a8b746374dcde4ff510d98c652ca"
+    },
+    {
+      "path": "package.json",
+      "beforeSha256": "0046f8bc211d54a71999e89195cc90ec186a1a6f6265a55a29d67efd463dc9f3",
+      "afterSha256": "32fbb0768fe9d006ecb0b287b750c53fcf7fba8aecfbb9e964df031c4204d536"
+    },
+    {
+      "path": "service-worker.js",
+      "beforeSha256": "3b7d7cf56fb2d500dae5af7c220a1bd655427a369859c32e9fd457a1254a1739",
+      "afterSha256": "a4a97f4171d3c7dc908402b08b348b5bc25a926e7982f2171b6a2775e1d78c11"
+    },
+    {
+      "path": "version.json",
+      "beforeSha256": "7bb2614ad4bde15230ee41131ef7fc175fadee84b253650a4d56663c83aa3290",
+      "afterSha256": "3ec1cb4d9d5b1288a7451c7195f7354d0b1dc7cc25742170b1d206090b52c1c5"
+    }
+  ]
+}

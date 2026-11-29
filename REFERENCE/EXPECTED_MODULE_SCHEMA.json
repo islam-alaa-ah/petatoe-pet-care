@@ -61,7 +61,7 @@
         "search_path=pg_catalog, public"
       ],
       "arguments": "p_filter jsonb",
-      "source_md5": "f112234d1c7cd21a7ce7d6b5a805dceb",
+      "source_md5": "a23b83586be7f7133fea3baac72b5822",
       "volatility": "s",
       "security_definer": true
     }

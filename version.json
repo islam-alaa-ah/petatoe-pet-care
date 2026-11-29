@@ -1,22 +1,22 @@
 {
-  "version": "18.56.149",
-  "build": 185749,
+  "version": "18.56.150",
+  "build": 185750,
   "forceUpdate": false,
-  "releaseDate": "2026-11-29",
-  "title": "إدارة الالتزامات",
-  "titleEn": "Obligation Management",
+  "releaseDate": "2026-11-30",
+  "title": "مؤشرات الالتزامات وفلتر الشهور",
+  "titleEn": "Obligation Calendar Indicators and Month Filter",
   "notes": [
-    "متابعة الالتزامات الدورية والاستحقاقات والسداد والإلغاء.",
-    "واجهة عربية وإنجليزية وصلاحيات مستقلة وتقارير مفلترة."
+    "كروت مستقلة للمستحقات خلال 10 و30 يوم والتزامات الشهر الحالي والقادم.",
+    "اختيار السنة والشهر افتراضيًا حسب التاريخ الحالي."
   ],
   "notesEn": [
-    "Track recurring obligations, dues, payments and reversals.",
-    "Arabic and English interface, separate permissions and filtered reports."
+    "Independent cards for unpaid dues within 10 and 30 days and current and next month obligations.",
+    "Year and month selectors default to the current date."
   ],
-  "cacheToken": "petatoe-pwa-18-56-149-obligations",
-  "titleI18nKey": "obligations.release.title",
+  "cacheToken": "petatoe-pwa-18-56-150-obligation-calendar",
+  "titleI18nKey": "obligations.release.calendarTitle",
   "notesI18nKeys": [
-    "obligations.release.note1",
-    "obligations.release.note2"
+    "obligations.release.calendarNote1",
+    "obligations.release.calendarNote2"
   ]
 }

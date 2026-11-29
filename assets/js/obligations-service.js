@@ -1,8 +1,8 @@
 (function(){
  'use strict';
- const VERSION='18.56.149-OBL03';
+ const VERSION='18.56.150-OBL04';
  const currentUser=()=>window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id||null;
- const errors=Object.freeze({DENIED:'denied',INVALID_INPUT:'invalidInput',INVALID_AMOUNT:'invalidAmount',INVALID_DATE:'invalidDate',NOT_FOUND:'notFound',CONFLICT:'conflict',ARCHIVED:'archived',SCHEDULE_LOCKED:'scheduleLocked',REQUIRED_REASON:'requiredReason',POSITIVE_PAYMENT:'positivePayment',ALREADY_PAID:'alreadyPaid',NOT_LATEST_PAYMENT:'notLatestPayment',REQUEST_MISMATCH:'requestMismatch',EXPORT_LIMIT:'exportLimit'});
+ const errors=Object.freeze({DENIED:'denied',INVALID_INPUT:'invalidInput',INVALID_AMOUNT:'invalidAmount',INVALID_DATE:'invalidDate',NOT_FOUND:'notFound',CONFLICT:'conflict',ARCHIVED:'archived',SCHEDULE_LOCKED:'scheduleLocked',REQUIRED_REASON:'requiredReason',POSITIVE_PAYMENT:'positivePayment',ALREADY_PAID:'alreadyPaid',NOT_LATEST_PAYMENT:'notLatestPayment',REQUEST_MISMATCH:'requestMismatch',EXPORT_LIMIT:'exportLimit',INVALID_PERIOD:'invalidPeriod'});
  async function rpc(name,args){
   if(navigator.onLine===false)throw Object.assign(new Error('offline'),{translationKey:'obligations.error.offline',definite:true});
   if(!window.customerSupabase)throw Object.assign(new Error('setup'),{translationKey:'obligations.error.backendUnavailable',definite:true});

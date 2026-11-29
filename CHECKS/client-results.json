@@ -1,0 +1,123 @@
+{
+  "passed": 28,
+  "checks": [
+    {
+      "name": "All 24 added strings are complete and belong to Obligations in existing translator",
+      "pass": true
+    },
+    {
+      "name": "Every existing translation, owner and default remains identical",
+      "pass": true
+    },
+    {
+      "name": "Syntax: assets/js/obligations.js",
+      "pass": true
+    },
+    {
+      "name": "Syntax: assets/js/obligations-service.js",
+      "pass": true
+    },
+    {
+      "name": "Syntax: assets/js/localization-center.js",
+      "pass": true
+    },
+    {
+      "name": "Syntax: assets/js/pwa.js",
+      "pass": true
+    },
+    {
+      "name": "Syntax: service-worker.js",
+      "pass": true
+    },
+    {
+      "name": "Literal additions resolve through central translation catalog",
+      "pass": true
+    },
+    {
+      "name": "Calendar dropdowns replace only table from/to controls, with year before month",
+      "pass": true
+    },
+    {
+      "name": "Initial year and month default to today in Riyadh",
+      "pass": true
+    },
+    {
+      "name": "Year/month conversion handles leap years, February and December",
+      "pass": true
+    },
+    {
+      "name": "Invalid client period is rejected before RPC",
+      "pass": true
+    },
+    {
+      "name": "One normal snapshot request loads table and all forecast cards",
+      "pass": true
+    },
+    {
+      "name": "Due tab renders eight cards and uses independent 10/30-day values",
+      "pass": true
+    },
+    {
+      "name": "Current/next month names come from server calendar dates",
+      "pass": true
+    },
+    {
+      "name": "Changing year/month updates table period without changing the calendar cards",
+      "pass": true
+    },
+    {
+      "name": "Language change translates card month names and preserves selections without another read/write",
+      "pass": true
+    },
+    {
+      "name": "New labels accept overrides through current Translation Center",
+      "pass": true
+    },
+    {
+      "name": "Calendar cards remain available in payment and register tabs",
+      "pass": true
+    },
+    {
+      "name": "Switching to register keeps selected year/month even while disabled",
+      "pass": true
+    },
+    {
+      "name": "Excel receives all filtered rows and selected year/month labels",
+      "pass": true
+    },
+    {
+      "name": "PDF receives identical selected-month filter metadata and all rows",
+      "pass": true
+    },
+    {
+      "name": "Reset restores current year/month and active/default filters",
+      "pass": true
+    },
+    {
+      "name": "Server business date corrects a stale device default and labels January of next year",
+      "pass": true
+    },
+    {
+      "name": "Unupgraded reader reports unavailable data instead of false zero forecast values",
+      "pass": true
+    },
+    {
+      "name": "Financial form, payment, reversal and unsaved-input handlers stay identical",
+      "pass": true
+    },
+    {
+      "name": "Export renderer, application routing and all permission owners remain unchanged",
+      "pass": true
+    },
+    {
+      "name": "Only expected changed assets receive new index cache versions",
+      "pass": true
+    }
+  ],
+  "realBrowserExecuted": false,
+  "visualQaExecuted": false,
+  "domRenderingExecuted": false,
+  "clientVmWithMinimalDomSurface": true,
+  "actualPdfExcelRenderingExecuted": false,
+  "reason": "Chromium executable is absent in this workspace. Unit rendering/transport configuration was exercised; actual browser/device checks remain pending."
+}
