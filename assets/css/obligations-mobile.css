@@ -1,0 +1,296 @@
+/* OBL-06: the complete layer is restricted to phone widths and owned surfaces. */
+@media (max-width: 767px) {
+  #obligationsView,
+  #oblDialog {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #obligationsView *,
+  #oblDialog * { box-sizing: border-box; }
+
+  #obligationsView {
+    width: 100%;
+    gap: 12px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #obligationsView .obl-intro {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 16px;
+  }
+  #obligationsView .obl-intro h2 { font-size: 19px; line-height: 1.5; }
+  #obligationsView .obl-intro p { font-size: 12px; }
+  #obligationsView .obl-intro .obl-toolbar,
+  #obligationsView .obl-results-head > .obl-toolbar,
+  #obligationsView .obl-pagination > .obl-toolbar,
+  #obligationsView .obl-filters > .obl-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  #obligationsView .obl-button,
+  #oblDialog .obl-button {
+    min-height: 44px;
+    min-width: 0;
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: normal;
+    touch-action: manipulation;
+  }
+  #obligationsView .obl-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #obligationsView .obl-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 10px;
+    border-radius: 15px;
+  }
+  #obligationsView .obl-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #obligationsView .obl-kpi span { font-size: 12px; line-height: 1.6; }
+  #obligationsView .obl-kpi-period { font-size: 11px; line-height: 1.6; margin: 0; }
+  #obligationsView .obl-kpi strong {
+    font-size: clamp(16px, 4.6vw, 21px);
+    line-height: 1.5;
+    margin-top: auto;
+    padding-top: 4px;
+    white-space: normal;
+  }
+  #obligationsView .obl-help,
+  #oblDialog .obl-help { font-size: 12px; line-height: 1.8; }
+  #obligationsView .obl-panel { padding: 12px; border-radius: 16px; }
+  #obligationsView .obl-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+  }
+  #obligationsView .obl-tabs .obl-button { padding: 9px 4px; font-size: 12px; }
+  #obligationsView .obl-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  #obligationsView .obl-filters > .obl-field:has([name="search"]),
+  #obligationsView .obl-filters > .obl-field:has([name="responsible"]),
+  #obligationsView .obl-filters > .obl-field:has([name="cycle_status"]),
+  #obligationsView .obl-filters > .obl-toolbar { grid-column: 1 / -1; }
+  #obligationsView .obl-field,
+  #oblDialog .obl-field { gap: 6px; font-size: 12px; }
+  #obligationsView .obl-field :is(input, select, textarea),
+  #oblDialog .obl-field :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 46px;
+    font-size: 16px;
+    padding: 10px;
+  }
+  #obligationsView .obl-mobile-filters { min-width: 0; }
+  #obligationsView .obl-mobile-filters > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--obl-line);
+    border-radius: 11px;
+    background: var(--obl-soft);
+    color: var(--obl-ink);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    touch-action: manipulation;
+  }
+  #obligationsView .obl-mobile-filters > summary::-webkit-details-marker { display: none; }
+  #obligationsView .obl-mobile-filters > summary::after {
+    content: "⌄";
+    color: var(--obl-blue);
+    font-size: 20px;
+  }
+  #obligationsView .obl-mobile-filters[open] > summary { margin-bottom: 12px; }
+  #obligationsView .obl-mobile-filters[open] > summary::after { transform: rotate(180deg); }
+  #obligationsView .obl-mobile-filters > summary:focus-visible {
+    outline: 3px solid #5b9fff80;
+    outline-offset: 2px;
+  }
+  #obligationsView .obl-results-head { align-items: stretch; gap: 12px; margin-bottom: 12px; }
+  #obligationsView .obl-results-head h3,
+  #oblDialog .obl-results-head h3 { font-size: 17px; }
+  #obligationsView .obl-status,
+  #oblDialog .obl-status { padding: 12px; font-size: 13px; }
+
+  /* Keep the native table/header structure. Card layout starts after labels exist. */
+  #obligationsView .obl-table-wrap:has(> [data-obl-mobile-cards]),
+  #oblDialog .obl-table-wrap:has(> [data-obl-mobile-cards]) {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  #obligationsView .obl-table[data-obl-mobile-cards],
+  #oblDialog .obl-table[data-obl-mobile-cards] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+  #obligationsView [data-obl-mobile-cards] > thead,
+  #oblDialog [data-obl-mobile-cards] > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  #obligationsView [data-obl-mobile-cards] > tbody,
+  #oblDialog [data-obl-mobile-cards] > tbody { display: grid; gap: 12px; }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr,
+  #oblDialog [data-obl-mobile-cards] > tbody > tr {
+    display: block;
+    min-width: 0;
+    border: 1px solid var(--obl-line);
+    border-radius: 15px;
+    background: var(--obl-card);
+  }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td,
+  #oblDialog [data-obl-mobile-cards] > tbody > tr > td {
+    display: grid;
+    grid-template-columns: minmax(76px, 30%) minmax(0, 1fr);
+    gap: 4px 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 0;
+    text-align: start;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    background: transparent;
+  }
+  #obligationsView [data-obl-mobile-label]::before,
+  #oblDialog [data-obl-mobile-label]::before {
+    content: attr(data-obl-mobile-label);
+    color: var(--obl-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  #obligationsView [data-obl-mobile-cards] td small,
+  #oblDialog [data-obl-mobile-cards] td small { grid-column: 2; margin-top: 0; }
+  #obligationsView [data-obl-mobile-cards] .amount,
+  #obligationsView [data-obl-mobile-cards] tfoot strong,
+  #oblDialog [data-obl-mobile-cards] .amount { white-space: normal; overflow-wrap: anywhere; }
+  #obligationsView [data-obl-mobile-cards] .amount { font-size: 17px; font-weight: 700; }
+  #obligationsView [data-obl-mobile-cards] .obl-badge { white-space: normal; justify-self: start; }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td[data-obl-mobile-label]:first-child {
+    display: block;
+    padding: 12px;
+    border-bottom: 1px solid var(--obl-line);
+    border-radius: 15px 15px 0 0;
+    background: var(--obl-soft);
+  }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td[data-obl-mobile-label]:first-child::before,
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td[data-obl-mobile-label]:last-child::before { display: none; }
+  #obligationsView [data-obl-mobile-cards] td strong { max-width: none; font-size: 16px; }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td[data-obl-mobile-label]:first-child small { margin-top: 4px; }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td[data-obl-mobile-label]:last-child {
+    display: block;
+    border-top: 1px solid var(--obl-line);
+    margin-top: 4px;
+    padding: 12px;
+  }
+  #obligationsView .obl-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: 8px;
+  }
+  #obligationsView .obl-row-actions > .obl-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #obligationsView [data-obl-mobile-cards] > tbody > tr > td.obl-empty,
+  #oblDialog [data-obl-mobile-cards] > tbody > tr > td.obl-empty {
+    display: block;
+    padding: 28px 12px !important;
+    text-align: center;
+  }
+  #obligationsView [data-obl-mobile-cards] > tfoot { display: block; margin-top: 12px; }
+  #obligationsView [data-obl-mobile-cards] > tfoot > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px;
+    border: 1px solid var(--obl-line);
+    border-top: 3px solid var(--obl-blue);
+    border-radius: 13px;
+    background: var(--obl-soft);
+  }
+  #obligationsView [data-obl-mobile-cards] > tfoot :is(th, td) {
+    padding: 0;
+    min-width: 0;
+    border: 0;
+    white-space: normal;
+  }
+  #obligationsView [data-obl-mobile-cards] > tfoot .amount { text-align: end; padding-inline-start: 10px; }
+  #obligationsView [data-obl-mobile-cards] > tfoot td[colspan] { grid-column: 1 / -1; margin-top: 7px; }
+  #obligationsView [data-obl-mobile-cards] > tfoot small { display: block; }
+  #obligationsView .obl-pagination { gap: 10px; margin-top: 14px; }
+  #obligationsView .obl-pagination > #oblPage { width: 100%; text-align: center; margin: 0; }
+
+  #oblDialog {
+    position: fixed;
+    inset: auto 0 var(--obl-mobile-keyboard-inset, 0px);
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(var(--obl-mobile-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 12px);
+    padding: 0;
+    border-radius: 20px 20px 0 0;
+    overflow: hidden;
+  }
+  #oblDialog > form { display: flex; flex-direction: column; max-height: inherit; min-height: 0; }
+  #oblDialog .obl-dialog-header {
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 12px max(14px, env(safe-area-inset-right, 0px)) 12px max(14px, env(safe-area-inset-left, 0px));
+    background: var(--obl-card);
+  }
+  #oblDialog .obl-dialog-header h3 { min-width: 0; font-size: 18px; line-height: 1.6; }
+  #oblDialog .obl-dialog-header .obl-button { min-width: 44px; flex-shrink: 0; font-size: 20px; }
+  #oblDialog .obl-dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 14px max(14px, env(safe-area-inset-right, 0px)) 14px max(14px, env(safe-area-inset-left, 0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #oblDialog .obl-form-grid,
+  #oblDialog .obl-detail { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #oblDialog .obl-field textarea { min-height: 100px; }
+  #oblDialog .petatoe-temporal-field { min-width: 0; max-width: 100%; }
+  #oblDialog .petatoe-temporal-picker-button { min-width: 44px; min-height: 44px; }
+  #oblDialog .obl-dialog-footer {
+    position: static;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  }
+  #oblDialog .obl-dialog-footer > .obl-button:only-child { grid-column: 1 / -1; }
+  #oblDialog .obl-detail p { padding: 12px; }
+  #oblDialog .obl-detail-history { margin-top: 18px; }
+  #oblDialog .obl-detail-history .obl-results-head { gap: 10px; }
+  #oblDialog .obl-detail-history .obl-results-head > .obl-button { width: 100%; }
+}

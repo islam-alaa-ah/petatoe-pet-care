@@ -1,22 +1,17 @@
 {
-  "version": "18.56.151",
-  "build": 185751,
+  "version": "18.56.152",
+  "build": 185752,
   "forceUpdate": false,
   "releaseDate": "2026-11-30",
-  "title": "سنوات البيانات وإجمالي الاستحقاقات",
-  "titleEn": "Data Years and Due Total",
+  "title": "إدارة الالتزامات على الموبايل",
+  "titleEn": "Obligations on Mobile",
   "notes": [
-    "عرض السنوات المرتبطة ببيانات الالتزامات والسداد فقط.",
-    "صف إجمالي لجميع الاستحقاقات المطابقة للفلاتر في الجدول والتصدير."
+    "تحسين عرض الكروت والفلاتر والسجلات على الموبايل بالعربية والإنجليزية.",
+    "تحسين نوافذ الإضافة والسداد والتفاصيل مع دعم الوضع الفاتح والداكن."
   ],
   "notesEn": [
-    "Show only years related to obligation and payment data.",
-    "A total row for every matching due in the table and exports."
+    "Refined mobile cards, filters and records in Arabic and English.",
+    "Mobile add, payment and detail dialogs, with light and dark themes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-151-obligation-years-totals",
-  "titleI18nKey": "obligations.release.yearsTitle",
-  "notesI18nKeys": [
-    "obligations.release.yearsNote1",
-    "obligations.release.yearsNote2"
-  ]
+  "cacheToken": "petatoe-pwa-18-56-152-obligations-mobile"
 }

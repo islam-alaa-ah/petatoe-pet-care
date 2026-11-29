@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-151-obligation-years-totals";
+const CACHE_VERSION = "petatoe-pwa-18-56-152-obligations-mobile";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -13,9 +13,11 @@ const CORE_APP_SHELL = [
   "./site.webmanifest",
   "./version.json",
   "./assets/css/obligations.css",
+  "./assets/css/obligations-mobile.css",
   "./assets/js/obligations-service.js",
   "./assets/js/obligations-export.js",
   "./assets/js/obligations.js",
+  "./assets/js/obligations-mobile.js",
   "./assets/css/style.css",
   "./assets/css/mobile.css",
   "./assets/css/responsive-foundation.css",
