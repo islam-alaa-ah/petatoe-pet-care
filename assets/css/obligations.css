@@ -15,3 +15,5 @@ html[data-theme="dark"] :is(#obligationsView,.obl-dialog){--obl-card:#0d1b2e;--o
 @media(prefers-reduced-motion:reduce){#obligationsView *,.obl-dialog *{scroll-behavior:auto!important;transition:none!important}}
 
 .obl-kpi-period{display:block;color:var(--obl-muted);font-size:12px;line-height:1.7;margin-top:6px}.obl-kpi.forecast,.obl-kpi.month{border-block-end-color:var(--obl-blue)}
+
+.obl-table tfoot :is(th,td){background:var(--obl-soft);border-top:2px solid var(--obl-blue);border-bottom:0;padding-block:17px;color:var(--obl-ink);font-weight:700}.obl-table tfoot strong{white-space:nowrap}.obl-table tfoot small{font-weight:400;color:var(--obl-muted)}

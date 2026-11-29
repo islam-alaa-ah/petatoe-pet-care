@@ -5,6 +5,13 @@
   const SCREEN_KEY='installationExecution';
   const desktopPilot=()=>window.matchMedia?.('(min-width:1024px) and (hover:hover) and (pointer:fine)')?.matches===true&&Number(window.screen?.width||0)>1024;
   const rows=[
+    ["obligations.filter.yearsLoading", "label", "جاري تحميل السنوات...", "Loading years..."],
+    ["obligations.filter.noYears", "label", "لا توجد سنوات بها بيانات", "No years with data"],
+    ["obligations.table.totalNote", "format", "كل النتائج المطابقة للفلاتر ({count} سجل)", "All matching results ({count} records)"],
+    ["obligations.release.yearsTitle", "label", "سنوات البيانات وإجمالي الاستحقاقات", "Data Years and Due Total"],
+    ["obligations.release.yearsNote1", "note", "عرض السنوات المرتبطة ببيانات الالتزامات والسداد فقط.", "Show only years related to obligation and payment data."],
+    ["obligations.release.yearsNote2", "note", "صف إجمالي لجميع الاستحقاقات المطابقة للفلاتر في الجدول والتصدير.", "A total row for every matching due in the table and exports."],
+
     ["obligations.filter.year", "label", "السنة", "Year"],
     ["obligations.filter.month", "label", "الشهر", "Month"],
     ["obligations.kpi.next30", "label", "خلال 30 يوم", "Within 30 Days"],

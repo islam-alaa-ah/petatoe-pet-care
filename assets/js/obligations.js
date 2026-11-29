@@ -13,14 +13,20 @@
  const opts=(keys,prefix,all)=>`${all?`<option value="" data-obl-i18n="${all}">${esc(t(all))}</option>`:''}`+keys.map(k=>`<option value="${k}" data-obl-i18n="${prefix}.${k}">${esc(t(prefix+'.'+k))}</option>`).join('');
  const field=(key,control,wide=false)=>`<label class="obl-field ${wide?'wide':''}">${label(key)}${control}</label>`;
  const textInput=(name,value='',extra='')=>`<input name="${name}" value="${esc(value)}" ${extra}>`;
- let state={mode:'dues',page:1,data:null,busy:false,seq:0,filter:{status:'active'}},dialogState=null,account=null,exportBusy=false,availabilitySeq=0,periodTouched=false;
+ let state={mode:'dues',page:1,data:null,busy:false,seq:0,filter:{status:'active'}},dialogState=null,account=null,exportBusy=false,availabilitySeq=0,periodTouched=false,availableYears=null,lastBusinessDate=null;
  function status(key,kind='',vars){const el=$('#oblStatus');if(!el)return;el.textContent=key?t(key,vars):'';el.className='obl-status '+kind;el.dataset.key=key||'';el.dataset.vars=JSON.stringify(vars||{});}
- function businessToday(){return state.data?.business_today||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+ function businessToday(){return state.data?.business_today||lastBusinessDate||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
  function monthPeriod(year,month){const y=Number(year),m=Number(month);if(!Number.isInteger(y)||y<2000||y>2100||!Number.isInteger(m)||m<1||m>12)throw {translationKey:'obligations.error.invalidPeriod'};return {year:String(y),month:String(m),from:`${y}-${String(m).padStart(2,'0')}-01`,to:new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)};}
  function defaultPeriod(today=businessToday()){return monthPeriod(today.slice(0,4),today.slice(5,7));}
  function monthLabel(day){return day?t('kpi.monthLabel',{month:t('month.'+Number(day.slice(5,7))),year:day.slice(0,4)}):'—';}
- function syncPeriodControls(){const form=$('#oblFilterForm');if(form){form.elements.year.value=state.filter.year;form.elements.month.value=state.filter.month;}}
- function collectFilters(form){return {...Object.fromEntries(new FormData(form)),...monthPeriod(form.elements.year.value,form.elements.month.value)};}
+ function resolvedPeriod(today=businessToday()){
+  const current=defaultPeriod(today),years=availableYears;
+  const year=years?.length?(periodTouched&&years.includes(Number(state.filter.year))?state.filter.year:years.includes(Number(current.year))?current.year:years[0]):periodTouched?(state.filter.year||current.year):current.year;
+  return monthPeriod(year,periodTouched?(state.filter.month||current.month):current.month);
+ }
+ function syncPeriodControls(){const form=$('#oblFilterForm');if(form){form.elements.year.value=availableYears?.includes(Number(state.filter.year))?state.filter.year:'';form.elements.month.value=state.filter.month;}}
+ function renderYears(){const el=$('#oblFilterForm')?.elements?.year;if(!el)return;el.innerHTML=availableYears===null?`<option value="" data-obl-i18n="filter.yearsLoading">${esc(t('filter.yearsLoading'))}</option>`:availableYears.length?availableYears.map(year=>`<option value="${year}">${year}</option>`).join(''):`<option value="" data-obl-i18n="filter.noYears">${esc(t('filter.noYears'))}</option>`;syncPeriodControls();}
+ function collectFilters(form){return {...Object.fromEntries(new FormData(form)),...monthPeriod(form.elements.year.value||state.filter.year,form.elements.month.value||state.filter.month)};}
  function filter(){return {...state.filter,...monthPeriod(state.filter.year,state.filter.month),mode:state.mode,page:state.page,size:25};}
  function applyLanguage(){
   const surfaces=[root(),$('#oblDialog')].filter(Boolean);
@@ -41,14 +47,14 @@
   ${field('filter.category',`<select name="category">${opts(['bills','gov','annual'],'category','filter.allCategories')}</select>`)}
   ${field('filter.status',`<select name="status"><option value="all" data-obl-i18n="filter.allStatuses">${esc(t('filter.allStatuses'))}</option>${opts(['active','paused','archived'],'status')}</select>`)}
   ${field('filter.responsible',`<select name="responsible"><option value="" data-obl-i18n="filter.allResponsible">${esc(t('filter.allResponsible'))}</option></select>`)}
-  ${field('filter.year',`<select name="year" required data-obl-period>${Array.from({length:101},(_,i)=>2000+i).map(year=>`<option value="${year}">${year}</option>`).join('')}</select>`)}
+  ${field('filter.year',`<select name="year" required data-obl-period><option value="" data-obl-i18n="filter.yearsLoading">${esc(t('filter.yearsLoading'))}</option></select>`)}
   ${field('filter.month',`<select name="month" required data-obl-period>${opts(Array.from({length:12},(_,i)=>i+1),'month')}</select>`)}
   ${field('filter.cycleStatus',`<select name="cycle_status" data-obl-cycle><option value="all" data-obl-i18n="filter.allStatuses">${esc(t('filter.allStatuses'))}</option>${opts(['open','paid','overdue','today','soon'],'status')}</select>`)}
   <div class="obl-toolbar"><button type="submit" class="obl-button primary">${label('filter.apply')}</button>${btn('action.reset','reset')}</div></form>
   <p id="oblPeriodNote" class="obl-help obl-period-note"></p></section>
-  <section id="oblResults" class="obl-panel" role="tabpanel"><div class="obl-results-head"><div><h3 id="oblTableTitle"></h3><span id="oblCount" class="obl-result-count"></span></div><div class="obl-toolbar">${btn('action.exportExcel','excel','','data-obl-permission="export"')}${btn('action.exportPdf','pdf','','data-obl-permission="export"')}</div></div><div class="obl-table-wrap" tabindex="0" data-obl-aria="page.title"><table class="obl-table"><thead id="oblHead"></thead><tbody id="oblBody"></tbody></table></div><div class="obl-pagination"><span id="oblPage" class="obl-help"></span><div class="obl-toolbar">${btn('action.previous','previous')}${btn('action.next','next')}</div></div></section>`;
+  <section id="oblResults" class="obl-panel" role="tabpanel"><div class="obl-results-head"><div><h3 id="oblTableTitle"></h3><span id="oblCount" class="obl-result-count"></span></div><div class="obl-toolbar">${btn('action.exportExcel','excel','','data-obl-permission="export"')}${btn('action.exportPdf','pdf','','data-obl-permission="export"')}</div></div><div class="obl-table-wrap" tabindex="0" data-obl-aria="page.title"><table class="obl-table"><thead id="oblHead"></thead><tbody id="oblBody"></tbody><tfoot id="oblFoot"></tfoot></table></div><div class="obl-pagination"><span id="oblPage" class="obl-help"></span><div class="obl-toolbar">${btn('action.previous','previous')}${btn('action.next','next')}</div></div></section>`;
   state.filter={status:'active',...defaultPeriod()};
-  const form=$('#oblFilterForm');form.elements.status.value='active';syncPeriodControls();
+  const form=$('#oblFilterForm');form.elements.status.value='active';renderYears();
   form.querySelectorAll('[data-obl-period]').forEach(el=>el.addEventListener('change',()=>{periodTouched=true;}));
   form.addEventListener('submit',e=>{e.preventDefault();try{state.filter=collectFilters(form);state.page=1;load();}catch(error){status(error.translationKey||'error.invalidPeriod','error');}});
   root().addEventListener('click',e=>{const tab=e.target.closest('[data-obl-tab]');if(tab){state.mode=tab.dataset.oblTab;state.page=1;load();return;}const b=e.target.closest('[data-obl-action]');if(b&&!b.disabled)action(b.dataset.oblAction,b.dataset.row);});
@@ -67,7 +73,7 @@
  function renderData(){
   if(!$('#oblBody'))return;
   root().querySelectorAll('[data-obl-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.oblTab===state.mode)));
-  $('#oblFilterForm').querySelectorAll('[data-obl-period]').forEach(e=>e.disabled=state.mode==='all');$('#oblFilterForm [data-obl-cycle]').disabled=state.mode!=='dues';
+  $('#oblFilterForm').querySelectorAll('[data-obl-period]').forEach(e=>e.disabled=state.mode==='all'||state.busy||availableYears===null||availableYears.length===0);$('#oblFilterForm [data-obl-cycle]').disabled=state.mode!=='dues';
   $('#oblPeriodNote').textContent=t(state.mode==='all'?'help.allPeriod':state.mode==='payments'?'filter.paymentPeriod':'help.monthTable');
   $('#oblTableTitle').textContent=t('tabs.'+state.mode);$('#oblHead').innerHTML='<tr>'+columnKeys().map(k=>`<th scope="col">${esc(t(k))}</th>`).join('')+'</tr>';
   const d=state.data,k=d?.kpis,cal=d?.calendar_kpis;
@@ -81,6 +87,7 @@
    else if(state.mode==='payments')cells.push(esc(date(r.business_date)),esc(date(r.due_date)),`<span class="amount">${esc(money(r.amount))}</span>`,esc(t('entry.'+r.entry_type))+(r.is_reversed?`<small>${esc(t('status.reversed'))}</small>`:''),esc(r.reference||r.reason||'—'));
    else cells.push(esc(t('category.'+r.category)),`<span class="amount">${esc(money(r.expected_amount))}</span>`,esc(t('frequency.'+r.recurrence_months)),`<span class="obl-badge">${esc(t('status.'+r.status))}</span>`,esc(r.responsible||'—'));
    cells.push(rowButtons(r,i));return '<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';}).join('');
+  $('#oblFoot').innerHTML=state.mode==='dues'&&d&&!state.busy?`<tr><th scope="row" colspan="3">${esc(t('export.total'))}</th><td class="amount"><strong>${esc(money(k.amount))}</strong></td><td colspan="3"><small>${esc(t('table.totalNote',{count:d.total}))}</small></td></tr>`:'';
   const pages=Math.max(1,Math.ceil((d?.total||0)/25));$('#oblPage').textContent=d?t('message.page',{page:state.page,pages}):'';
   root().querySelector('[data-obl-action="previous"]').disabled=state.busy||state.page<=1;
   root().querySelector('[data-obl-action="next"]').disabled=state.busy||state.page>=pages;
@@ -88,8 +95,8 @@
   permissions();
  }
  async function load(){
-  mount();if(!periodTouched){state.filter={...state.filter,...defaultPeriod(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))};syncPeriodControls();}const seq=++state.seq;state.busy=true;state.data=null;status('');renderData();
-  try{const d=await S().list(filter());if(seq!==state.seq)return;if(d.api_version!=='18.56.150-OBL04'||!d.calendar_kpis)throw {translationKey:'obligations.error.backendUnavailable'};if(!periodTouched){const period=defaultPeriod(d.business_today);if(state.filter.year!==period.year||state.filter.month!==period.month){state.filter={...state.filter,...period};syncPeriodControls();periodTouched=true;return load();}}state.data=d;const selected=$('#oblFilterForm').elements.responsible.value;const sel=$('#oblFilterForm').elements.responsible;sel.innerHTML=`<option value="" data-obl-i18n="filter.allResponsible">${esc(t('filter.allResponsible'))}</option>`+d.responsibles.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');sel.value=selected;if(state.page>1&&!d.items.length&&d.total){state.page=Math.max(1,Math.ceil(d.total/25));return load();}}
+  mount();if(!periodTouched){state.filter={...state.filter,...resolvedPeriod()};syncPeriodControls();}const seq=++state.seq;state.busy=true;state.data=null;status('');renderData();
+  try{const d=await S().list(filter());if(seq!==state.seq)return;if(d.api_version!=='18.56.150-OBL04'||!d.calendar_kpis||d.year_options_version!=='18.56.151-OBL05'||!Array.isArray(d.available_years)||d.available_years.some(y=>!Number.isInteger(y)||y<2000||y>2100))throw {translationKey:'obligations.error.backendUnavailable'};availableYears=[...new Set(d.available_years)].sort((a,b)=>b-a);lastBusinessDate=d.business_today;const period=resolvedPeriod(d.business_today);const changed=state.filter.year!==period.year||state.filter.month!==period.month;state.filter={...state.filter,...period};renderYears();if(changed){state.page=1;return load();}state.data=d;const selected=$('#oblFilterForm').elements.responsible.value;const sel=$('#oblFilterForm').elements.responsible;sel.innerHTML=`<option value="" data-obl-i18n="filter.allResponsible">${esc(t('filter.allResponsible'))}</option>`+d.responsibles.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');sel.value=selected;if(state.page>1&&!d.items.length&&d.total){state.page=Math.max(1,Math.ceil(d.total/25));return load();}}
   catch(e){if(seq===state.seq)status(e.translationKey||'error.loadFailed','error');}
   finally{if(seq===state.seq){state.busy=false;renderData();}}
  }
@@ -125,15 +132,16 @@
  async function exportRows(kind){if(exportBusy||!can('export'))return;exportBusy=true;renderData();status('message.exporting');const mode=state.mode,captured=filter(),language=lang(),exportAccount=S().currentUser();
   try{const data=await S().list({...captured,export:true});if(!data.total)throw {translationKey:'obligations.error.emptyExport'};if(language!==lang())throw {translationKey:'obligations.error.exportFailed'};const rawColumns=exportColumns(mode,data.business_today),exportData=data.items.map(r=>rawColumns.map(([,fn])=>fn(r))),columns=rawColumns.map(([key],i)=>[key,r=>r[i]]),title=t('export.'+(mode==='dues'?'duesTitle':mode==='payments'?'paymentsTitle':'allTitle')),file=t('export.'+(mode==='dues'?'fileDues':mode==='payments'?'filePayments':'fileAll'))+'_'+new Date().toISOString().slice(0,10);
    const filters=[['filter.search',captured.search||t('filter.all')],['filter.category',captured.category?t('category.'+captured.category):t('filter.allCategories')],['filter.status',captured.status==='all'?t('filter.allStatuses'):t('status.'+captured.status)],['filter.responsible',captured.responsible||t('filter.allResponsible')],...(mode!=='all'?[['filter.year',captured.year],['filter.month',t('month.'+Number(captured.month))]]:[]),...(mode==='dues'?[['filter.cycleStatus',captured.cycle_status&&captured.cycle_status!=='all'?t('status.'+captured.cycle_status):t('filter.allStatuses')]]:[])].map(([k,v])=>[t(k),v]);
-   if(kind==='excel'){if(!window.XLSX)throw Error('XLSX');const wb=XLSX.utils.book_new(),rows=[[title],...filters,[t('export.rows',{count:data.total})],[],columns.map(([k])=>t(k)),...exportData];const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=columns.map(()=>({wch:24}));wb.Workbook={Views:[{RTL:language==='ar'}]};XLSX.utils.book_append_sheet(wb,ws,'PETATOE');XLSX.writeFile(wb,file+'.xlsx');}
-   else{const output=await window.ObligationsExport.pdf({title,subtitle:t('page.subtitle'),fileName:file,filters,rows:exportData,shouldContinue:()=>S().currentUser()===exportAccount&&!root().classList.contains('hidden'),columns:columns.map(([k,fn])=>({label:t(k),value:fn})),language,countLabel:t('export.rows',{count:data.total}),generatedLabel:t('export.generatedAt'),generatedAt:new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date())});if(S().currentUser()!==exportAccount)throw {translationKey:'obligations.error.sessionChanged'};window.downloadDailyPerformancePdfFile(output);}
+   const summary=mode==='dues'?{label:t('export.total'),amount:money(data.kpis.amount),note:t('table.totalNote',{count:data.total}),amountIndex:rawColumns.findIndex(([key])=>key==='field.amount')}:null;
+   if(kind==='excel'){if(!window.XLSX)throw Error('XLSX');const wb=XLSX.utils.book_new(),rows=[[title],...filters,[t('export.rows',{count:data.total})],[],columns.map(([k])=>t(k)),...exportData];if(summary){const totalRow=Array(columns.length).fill('');totalRow[0]=summary.label;const exact=String(data.kpis.amount);totalRow[summary.amountIndex]=exact.replace(/[-.]/g,'').replace(/^0+/,'').length<=15?Number(exact):exact;rows.push(totalRow);}const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=columns.map(()=>({wch:24}));wb.Workbook={Views:[{RTL:language==='ar'}]};XLSX.utils.book_append_sheet(wb,ws,'PETATOE');XLSX.writeFile(wb,file+'.xlsx');}
+   else{if(window.ObligationsExport?.version!=='18.56.151-OBL05')throw {translationKey:'obligations.error.exportFailed'};const output=await window.ObligationsExport.pdf({title,subtitle:t('page.subtitle'),fileName:file,filters,rows:exportData,summary,shouldContinue:()=>S().currentUser()===exportAccount&&!root().classList.contains('hidden'),columns:columns.map(([k,fn])=>({label:t(k),value:fn})),language,countLabel:t('export.rows',{count:data.total}),generatedLabel:t('export.generatedAt'),generatedAt:new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Riyadh'}).format(new Date())});if(S().currentUser()!==exportAccount)throw {translationKey:'obligations.error.sessionChanged'};window.downloadDailyPerformancePdfFile(output);}
    status('');
   }catch(e){status(e.translationKey||'error.exportFailed','error');}finally{exportBusy=false;renderData();}
  }
  window.addEventListener('kyum-view-changed',e=>{if(e.detail?.view==='obligations')load();});
  ['petatoe-language-changed','petatoe-localization-updated'].forEach(e=>window.addEventListener(e,applyLanguage));
  window.addEventListener('kyum-permissions-refreshed',()=>{permissions();availability();if(root()&&!root().classList.contains('hidden'))load();});
- window.addEventListener('customer-auth-ready',()=>{availability();const next=S().currentUser();if(account!==next){account=next;state.seq++;state.data=null;if($('#oblDialog')?.open){$('#oblDialog').close();dialogState=null;}renderData();}});
- window.ObligationsUI=Object.freeze({version:'18.56.150-OBL04',refresh:load});
+ window.addEventListener('customer-auth-ready',()=>{availability();const next=S().currentUser();if(account!==next){account=next;state.seq++;state.data=null;availableYears=null;lastBusinessDate=null;periodTouched=false;state.filter={status:'active',...defaultPeriod()};renderYears();if($('#oblDialog')?.open){$('#oblDialog').close();dialogState=null;}renderData();}});
+ window.ObligationsUI=Object.freeze({version:'18.56.151-OBL05',refresh:load});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
