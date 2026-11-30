@@ -1,17 +1,17 @@
 {
-  "version": "18.56.152",
-  "build": 185752,
+  "version": "18.56.153",
+  "build": 185753,
   "forceUpdate": false,
   "releaseDate": "2026-11-30",
-  "title": "إدارة الالتزامات على الموبايل",
-  "titleEn": "Obligations on Mobile",
+  "title": "إصلاح تحميل تأكيد انتهاء المواعيد",
+  "titleEn": "Appointment Completion Loading Fix",
   "notes": [
-    "تحسين عرض الكروت والفلاتر والسجلات على الموبايل بالعربية والإنجليزية.",
-    "تحسين نوافذ الإضافة والسداد والتفاصيل مع دعم الوضع الفاتح والداكن."
+    "تقسيم قراءة بيانات طلبات زيارات التأكيد إلى دفعات صغيرة لتجنب روابط التحميل الطويلة.",
+    "الحفاظ على بيانات التأكيد والفواتير والمرفقات والتخزين المحلي وتعديلات الالتزامات."
   ],
   "notesEn": [
-    "Refined mobile cards, filters and records in Arabic and English.",
-    "Mobile add, payment and detail dialogs, with light and dark themes."
+    "Read completion request context in bounded batches to avoid oversized request URLs.",
+    "Retain confirmation, invoice, attachment and local-cache behavior and the Obligations updates."
   ],
-  "cacheToken": "petatoe-pwa-18-56-152-obligations-mobile"
+  "cacheToken": "petatoe-pwa-18-56-153-completion-request-batches"
 }
