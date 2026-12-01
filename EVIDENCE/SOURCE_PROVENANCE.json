@@ -66,5 +66,10 @@
       "sha256": "03667dc32267c32e5540a7b579fa421d774552584fde76abfd0ef009c0fe8512",
       "overlaidFiles": 7
     }
-  ]
+  ],
+  "finalOverlay": {
+    "file": "PETATOE-READSYNC-01-18.56.154.zip",
+    "library_file_id": "libfile_15decf9c9d848191b7494c36f3244e75",
+    "sha256": "2b61b0d0edc9b2ec128dea4a4426e9a4c5cec4e9a628490a3d8a335ab5e3b31c"
+  }
 }

@@ -1,0 +1,34 @@
+✔ the annual snapshot covers exactly twelve months with at most two concurrent read requests (7.424095ms)
+✔ invalid years and hidden/current/dashboard/denied contexts never make a report request (16.171598ms)
+✔ Arabic and Persian year digits normalize without changing the requested Gregorian year (1.186696ms)
+✔ same-year cached/forced readers coalesce into one complete refresh (7.567567ms)
+✔ a middle-month failure does not publish or persist a partial year (2.634678ms)
+✔ a failed refresh retains the last complete year as visibly stale cached data (4.29109ms)
+✔ permission errors preserve their backend code for the shared retry policy (1.791791ms)
+✔ incomplete month DTOs, duplicate statement IDs and invalid net amounts are rejected (10.064101ms)
+✔ switching years cancels retired results while keeping a global limit of two requests (6.046026ms)
+✔ late account A data cannot enter account B cache or its report (2.725913ms)
+✔ navigation or permission revocation during a read stops subsequent months (3.300434ms)
+✔ offline reads require a complete cached year and do not issue requests (1.996023ms)
+✔ matrix totals use stored net amounts, exact cents and employee IDs rather than names (7.607356ms)
+✔ negative and zero stored net values remain visible rather than being recalculated or clamped (1.607418ms)
+✔ monthly rows display genuine item names, notes and values beneath the correct totals with HTML escaped (46.074361ms)
+✔ all existing financial command bodies and salary transition controls are byte-identical to release 154 (40.196795ms)
+✔ new translations are in the central catalog with complete Arabic and English defaults (16.583056ms)
+✔ real UI functions switch between monthly breakdowns and annual matrix and apply filters (96.936076ms)
+✔ actual central translation runtime switches the new UI and month names between Arabic and English (46.416087ms)
+✔ UI failure and empty states do not leave a previous year displayed as current data (64.027594ms)
+✔ paid-only annual filters do not hide the monthly current salaries when returning to that tab (80.050275ms)
+✔ an interrupted annual read stops dispatching offline and clears the UI error after recovery (35.853171ms)
+✔ recent complete network reports avoid redundant foreground/view reads while manual refresh remains effective (2.683891ms)
+✔ explicit permission revocation clears the displayed annual salary data without another request (64.177039ms)
+✔ the delivered live capture is passive and omits salary amounts, employee names and account IDs (1.981983ms)
+✔ source cache invalidation refreshes an open annual report without new financial commands (64.831017ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 775.747888

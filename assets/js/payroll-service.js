@@ -21,6 +21,7 @@
     const auth=window.CustomerAuth?.getState?.()||{},id=auth.user?.id;
     if(!id||auth.profile?.id!==id||auth.profile?.is_active===false||context.namespace!==`user:${id}`)return false;
     if(activeContexts.get(context.kind)!==context)return false;
+    if(context.kind==='management'&&view.dataset?.payrollTab==='reports')return false;
     if(context.kind==='adjustmentCatalog'&&document.getElementById('payrollAdjustmentDialog')?.open!==true)return false;
     return (window.PermissionEngine?.can?.(context.screen,'view')
       ??window.CustomerPermissions?.canScreen?.(context.screen,'view'))===true;
@@ -201,6 +202,7 @@
     Object.keys(cache).forEach(key=>{cache[key]=null;});
     Object.keys(readStatus).forEach(key=>{delete readStatus[key];});
     activeContexts.clear();
+    if(ns)window.dispatchEvent?.(new CustomEvent('payroll-source-invalidated',{detail:{namespace:ns}}));
   }
 
   async function loadManagement(month){

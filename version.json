@@ -1,21 +1,19 @@
 {
-  "version": "18.56.154",
-  "build": 185754,
+  "version": "18.56.155",
+  "build": 185755,
   "forceUpdate": false,
-  "releaseDate": "2026-12-01",
-  "title": "إصلاح قراءة البيانات واستعادة المزامنة",
-  "titleEn": "Reliable Data Reads and Sync Recovery",
+  "releaseDate": "2026-12-02",
+  "title": "تفاصيل بنود الرواتب والتقرير السنوي",
+  "titleEn": "Payroll Item Details and Annual Report",
   "notes": [
-    "تقسيم قراءات البيانات المرتبطة إلى دفعات وصفحات لاستيعاب السجلات الكبيرة في الفواتير والمواعيد والتقارير وإدارة المستخدمين.",
-    "إعادة محاولة القراءات المؤقتة عند عودة الاتصال والتنقل، وتحديث حالة المزامنة بعد حفظ البيانات بنجاح.",
-    "استئناف العمليات المؤجلة في مواعيد المحاولة مع إبقاء مفاتيح منع التكرار والتعارضات وحدود إعادة الإرسال.",
-    "الحفاظ على صلاحيات الحسابات ومسارات الحفظ والمرفقات وتعديلات إدارة الالتزامات."
+    "عرض بنود الإضافي والخصومات أسفل إجمالياتها في إدارة الرواتب.",
+    "تقرير سنوي بالشهور والموظفين والإجماليات مع فلاتر الحالة وطريقة الدفع والبحث.",
+    "قراءة محدودة ومكتملة للسنة مع الحفاظ على حالات الصرف والصلاحيات وإصلاحات المزامنة."
   ],
   "notesEn": [
-    "Bound related-data reads and paginate growing datasets in invoices, appointments, reports and user management.",
-    "Recover transient read failures after connectivity and navigation events; record sync success after the cache commits.",
-    "Wake queued retries when due while preserving idempotency keys, conflict handling and replay limits.",
-    "Retain account permissions, business write flows, attachments and Obligations updates."
+    "Show addition and deduction items below their totals in Payroll Management.",
+    "Annual month-by-employee payroll matrix with totals, status and payment filters, and search.",
+    "Bounded complete-year reads retain payment states, permissions and sync fixes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-154-bounded-reads-sync-recovery"
+  "cacheToken": "petatoe-pwa-18-56-155-payroll-details-annual-report"
 }

@@ -1,0 +1,104 @@
+[
+  [
+    "payroll.adjustment.noSavedDetails",
+    "help",
+    "لا توجد تفاصيل محفوظة لهذا المبلغ.",
+    "No saved breakdown is available for this amount."
+  ],
+  [
+    "payroll.annual.title",
+    "label",
+    "تقرير الرواتب السنوي",
+    "Annual payroll report"
+  ],
+  [
+    "payroll.annual.year",
+    "label",
+    "السنة",
+    "Year"
+  ],
+  [
+    "payroll.annual.scopeHint",
+    "help",
+    "يعرض صافي الرواتب المسجلة حسب شهر الراتب. اختر «تم الصرف» من الحالة لعرض المصروف فقط.",
+    "Shows recorded net salaries by payroll month. Select Paid in the status filter to show paid salaries only."
+  ],
+  [
+    "payroll.annual.caption",
+    "format",
+    "صافي الرواتب المسجلة — {year} — المبالغ بالريال السعودي.",
+    "Recorded net salaries — {year} — amounts in SAR."
+  ],
+  [
+    "payroll.annual.invalidYear",
+    "error",
+    "أدخل سنة صحيحة من أربعة أرقام.",
+    "Enter a valid four-digit year."
+  ],
+  [
+    "payroll.annual.cancelled",
+    "error",
+    "تغير سياق التقرير. أعد فتح التقرير المطلوب.",
+    "The report context changed. Reopen the required report."
+  ],
+  [
+    "payroll.annual.loadFailed",
+    "error",
+    "تعذر تحميل التقرير السنوي كاملًا.",
+    "Unable to load the complete annual report."
+  ],
+  [
+    "payroll.annual.incomplete",
+    "error",
+    "استجابة الرواتب غير مكتملة. لم يتم اعتماد تقرير جزئي.",
+    "The payroll response is incomplete. A partial annual report was not accepted."
+  ],
+  [
+    "payroll.annual.invalidAmount",
+    "error",
+    "توجد قيمة راتب غير صالحة في التقرير.",
+    "The report contains an invalid salary amount."
+  ],
+  [
+    "payroll.annual.refreshFailed",
+    "error",
+    "تعذر تحديث التقرير.",
+    "Unable to refresh the report."
+  ],
+  [
+    "payroll.annual.savedComplete",
+    "help",
+    "يتم عرض آخر تقرير سنوي كامل محفوظ.",
+    "Showing the last complete saved annual report."
+  ],
+  [
+    "payroll.annual.loading",
+    "format",
+    "جاري تحميل التقرير السنوي: {count} من 12 شهرًا.",
+    "Loading the annual report: {count} of 12 months."
+  ],
+  [
+    "payroll.annual.cached",
+    "help",
+    "يتم عرض تقرير سنوي محفوظ محليًا.",
+    "Showing a locally saved annual report."
+  ],
+  [
+    "payroll.annual.unavailable",
+    "help",
+    "التقرير غير متاح. أعد المحاولة.",
+    "The report is unavailable. Try again."
+  ],
+  [
+    "payroll.annual.empty",
+    "help",
+    "لا توجد بيانات رواتب مسجلة لهذه السنة.",
+    "No payroll records exist for this year."
+  ],
+  [
+    "payroll.annual.noMatches",
+    "help",
+    "لا توجد رواتب مطابقة للفلاتر الحالية.",
+    "No payroll records match the current filters."
+  ]
+]

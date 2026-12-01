@@ -25,8 +25,9 @@
   const currentMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
   const monthBounds=value=>{const raw=/^\d{4}-\d{2}$/.test(String(value||''))?String(value):currentMonth();const [year,month]=raw.split('-').map(Number);return{from:`${raw}-01`,to:`${raw}-${String(new Date(year,month,0).getDate()).padStart(2,'0')}`};};
   const roleOrder={representative:1,driver:2,groomer:3};
-  const state={management:null,managementTab:'current',salary:null,salaryTab:'current',commissions:null,commissionStatement:null,commissionTab:'current',reference:null,referenceType:'employees',adjustmentCatalog:[]};
+  const state={management:null,managementTab:'current',reports:null,reportLoading:false,reportError:'',reportRequest:0,managementFilters:{current:{search:'',payment:'',status:''},reports:{search:'',payment:'',status:''}},salary:null,salaryTab:'current',commissions:null,commissionStatement:null,commissionTab:'current',reference:null,referenceType:'employees',adjustmentCatalog:[]};
 
+  let reportUserId=window.CustomerAuth?.getState?.().user?.id||null;
   function setStatus(id,message='',type='info'){
     const el=$(id);if(!el)return;el.textContent=message||'';el.classList.toggle('hidden',!message);el.classList.toggle('error',type==='error');el.classList.toggle('success',type==='success');
   }
@@ -155,18 +156,20 @@
     const search=String($('payrollManagementSearch')?.value||'').trim().toLowerCase();
     const payment=$('payrollPaymentFilter')?.value||'';const status=$('payrollStatusFilter')?.value||'';
     return rows.filter(row=>{
-      const tabOk=state.managementTab==='reports'?row.status==='paid':row.status!=='paid';
+      const tabOk=row.status!=='paid';
       const searchOk=!search||String(row.employeeName||'').toLowerCase().includes(search);
       return tabOk&&searchOk&&(!payment||row.paymentMethod===payment)&&(!status||row.status===status);
     });
   }
   function syncPaymentFilter(){
     const select=$('payrollPaymentFilter');if(!select)return;const current=select.value;
-    const methods=[...new Set((state.management?.rows||[]).map(x=>String(x.paymentMethod||'').trim()).filter(Boolean))].sort();
+    const methods=[...new Set((state.managementTab==='reports'?(state.reports?.rows||[]):(state.management?.rows||[])).map(x=>String(x.paymentMethod||'').trim()).filter(Boolean))].sort();
     select.innerHTML=`<option value="">${esc(t('payroll.common.all','الكل'))}</option>`+methods.map(x=>`<option value="${esc(x)}">${esc(paymentMethodLabel(x))}</option>`).join('');
     if(methods.includes(current))select.value=current;
   }
   function renderManagement(){
+    syncManagementMode();
+    if(state.managementTab==='reports'){if(state.reports)syncPaymentFilter();renderAnnualReport();return;}
     const summary=state.management?.summary||{};
     renderPayrollMonthDisplay();payrollCommissionPeriod(false);
     $('payrollKpiEmployees').textContent=number(summary.employees);$('payrollKpiBase').textContent=money(summary.baseSalary);$('payrollKpiAllowances').textContent=money(summary.allowances);$('payrollKpiCommissions').textContent=money(summary.commissions);$('payrollKpiDeductions').textContent=money(summary.deductions);$('payrollKpiNet').textContent=money(summary.netSalary);
@@ -178,7 +181,86 @@
     window.CustomerPermissions?.applyActionVisibility?.($('payrollManagementView'));
   }
   function renderSalaryRow(row){
-    return `<tr data-salary-id="${esc(row.id)}"><td data-label="${esc(t('payroll.col.employee','الموظف'))}"><strong>${esc(row.employeeName)}</strong></td><td data-label="${esc(t('payroll.employee.paymentMethod','طريقة الدفع'))}">${esc(paymentMethodLabel(row.paymentMethod))}</td><td data-label="${esc(t('payroll.col.base','الأساسي'))}" class="money">${money(row.baseSalary)}</td><td data-label="${esc(t('payroll.col.allowances','البدلات'))}" class="money">${money(row.allowances)}</td><td data-label="${esc(t('payroll.col.commissions','العمولات'))}" class="money">${money(row.commissions)}</td><td data-label="${esc(t('payroll.col.overtime','الإضافي'))}" class="money">${money(row.overtime)}</td><td data-label="${esc(t('payroll.col.deductions','الخصومات'))}" class="money">${money(row.deductions)}</td><td data-label="${esc(t('payroll.col.net','الصافي'))}" class="money net">${money(row.netSalary)}</td><td data-label="${esc(t('payroll.common.status','الحالة'))}">${statusBadge(row.status)}</td><td data-label="${esc(t('payroll.common.actions','الإجراءات'))}"><div class="payroll-row-actions">${salaryActions(row)}</div></td></tr>`;
+    return `<tr data-salary-id="${esc(row.id)}"><td data-label="${esc(t('payroll.col.employee','الموظف'))}"><strong>${esc(row.employeeName)}</strong></td><td data-label="${esc(t('payroll.employee.paymentMethod','طريقة الدفع'))}">${esc(paymentMethodLabel(row.paymentMethod))}</td><td data-label="${esc(t('payroll.col.base','الأساسي'))}" class="money">${money(row.baseSalary)}</td><td data-label="${esc(t('payroll.col.allowances','البدلات'))}" class="money">${money(row.allowances)}</td><td data-label="${esc(t('payroll.col.commissions','العمولات'))}" class="money">${money(row.commissions)}</td><td data-label="${esc(t('payroll.col.overtime','الإضافي'))}" class="money"><div class="payroll-adjustment-cell"><div class="payroll-adjustment-total">${money(row.overtime)}</div>${managementAdjustmentDetails(row,'addition')}</div></td><td data-label="${esc(t('payroll.col.deductions','الخصومات'))}" class="money"><div class="payroll-adjustment-cell"><div class="payroll-adjustment-total">${money(row.deductions)}</div>${managementAdjustmentDetails(row,'deduction')}</div></td><td data-label="${esc(t('payroll.col.net','الصافي'))}" class="money net">${money(row.netSalary)}</td><td data-label="${esc(t('payroll.common.status','الحالة'))}">${statusBadge(row.status)}</td><td data-label="${esc(t('payroll.common.actions','الإجراءات'))}"><div class="payroll-row-actions">${salaryActions(row)}</div></td></tr>`;
+  }
+  function managementAdjustmentDetails(row,type){
+    const items=(Array.isArray(row?.adjustmentItems)?row.adjustmentItems:[]).filter(item=>item.type===type);
+    if(items.length)return salaryAdjustmentList(items,type,true);
+    const total=Number(type==='addition'?row.overtime:row.deductions);
+    return total?`<small class="payroll-adjustment-legacy">${esc(t('payroll.adjustment.noSavedDetails','لا توجد تفاصيل محفوظة لهذا المبلغ.'))}</small>`:'';
+  }
+  function syncManagementMode(){
+    const reporting=state.managementTab==='reports',view=$('payrollManagementView');
+    if(view)view.dataset.payrollTab=state.managementTab;
+    $('payrollCurrentTable')?.classList.toggle('hidden',reporting);
+    $('payrollReportControls')?.classList.toggle('hidden',!reporting);
+    $('payrollAnnualReport')?.classList.toggle('hidden',!reporting);
+    $('payrollManagementTabs')?.querySelectorAll('[data-payroll-tab]').forEach(button=>button.classList.toggle('active',button.dataset.payrollTab===state.managementTab));
+  }
+  function reportYear(){
+    const input=$('payrollReportYear');if(input&&!input.value)input.value=String(($('payrollManagementMonth')?.value||currentMonth()).slice(0,4));
+    const year=window.PayrollReportsService.normalizeYear(input?.value||new Date().getFullYear());if(input)input.value=String(year);return year;
+  }
+  function reportFilters(){return {search:$('payrollManagementSearch')?.value||'',payment:$('payrollPaymentFilter')?.value||'',status:$('payrollStatusFilter')?.value||'',language:lang()};}
+  function reportStatus(){
+    const read=window.PayrollReportsService?.getReadStatus?.();let message='',type='info';
+    if(state.reportError){message=state.reportError;type='error';}
+    else if(read?.error){message=t('payroll.annual.refreshFailed','تعذر تحديث التقرير.');if(read.source==='cache')message+=' '+t('payroll.annual.savedComplete','يتم عرض آخر تقرير سنوي كامل محفوظ.');message+=' '+uiMessage(read.error);type='error';}
+    else if(read?.refreshing||state.reportLoading)message=t('payroll.annual.loading','جاري تحميل التقرير السنوي: {count} من 12 شهرًا.',{count:number(read?.loadedMonths||0)});
+    else if(read?.source==='cache')message=t('payroll.annual.cached','يتم عرض تقرير سنوي محفوظ محليًا.');
+    else if(state.reportError){message=state.reportError;type='error';}
+    setStatus('payrollManagementStatus',message,type);
+  }
+  function annualSummary(matrix){
+    const totals=matrix?.totals||{},count=matrix?.employees?.length;
+    $('payrollKpiEmployees').textContent=matrix?number(count):'—';
+    for(const [id,field]of [['payrollKpiBase','baseSalary'],['payrollKpiAllowances','allowances'],['payrollKpiCommissions','commissions'],['payrollKpiDeductions','deductions'],['payrollKpiNet','netSalary']])$(id).textContent=matrix?money(totals[field]/100):'—';
+  }
+  function renderAnnualReport(){
+    const service=window.PayrollReportsService,available=service?.getData?.();
+    if(available&&String(available.year)===String($('payrollReportYear')?.value))state.reports=available;
+    const data=state.reports&&state.reports===available&&String(available.year)===String($('payrollReportYear')?.value)?state.reports:null;
+    const title=$('payrollAnnualTitle');if(title)title.textContent=t('payroll.annual.title','تقرير الرواتب السنوي');
+    $('payrollAnnualScroll')?.setAttribute('aria-label',t('payroll.annual.title','تقرير الرواتب السنوي'));
+    if($('payrollAnnualCaption'))$('payrollAnnualCaption').textContent=t('payroll.annual.caption','صافي الرواتب المسجلة — {year} — المبالغ بالريال السعودي.',{year:String($('payrollReportYear')?.value||'—')});
+    const amount=value=>new Intl.NumberFormat(lang()==='en'?'en-US':'ar-SA-u-nu-latn',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value/100);
+    const totalLabel=t('payroll.table.total','الإجمالي'),monthLabelText=t('payroll.common.month','الشهر');
+    const head=$('payrollAnnualHead'),body=$('payrollAnnualBody'),foot=$('payrollAnnualTotals');if(!head||!body||!foot)return;
+    if(!data){
+      annualSummary(null);head.innerHTML=`<tr><th scope="col">${esc(monthLabelText)}</th><th scope="col">${esc(totalLabel)}</th></tr>`;
+      body.innerHTML=`<tr><td colspan="2" class="payroll-empty">${esc(state.reportLoading?t('payroll.loading','جاري تحميل الرواتب...'):state.reportError?t('payroll.annual.unavailable','التقرير غير متاح. أعد المحاولة.'):t('payroll.annual.empty','لا توجد بيانات رواتب مسجلة لهذه السنة.'))}</td></tr>`;foot.innerHTML='';reportStatus();return;
+    }
+    const matrix=service.buildMatrix(data,reportFilters());annualSummary(matrix);
+    if($('payrollAnnualCaption'))$('payrollAnnualCaption').textContent=t('payroll.annual.caption','صافي الرواتب المسجلة — {year} — المبالغ بالريال السعودي.',{year:String(matrix.year)});
+    head.innerHTML=`<tr><th scope="col" class="payroll-annual-month">${esc(monthLabelText)}</th>${matrix.employees.map(employee=>`<th scope="col">${esc(employee.name)}</th>`).join('')}<th scope="col" class="payroll-annual-total">${esc(totalLabel)}</th></tr>`;
+    body.innerHTML=matrix.employees.length?matrix.months.map(month=>{
+      const label=new Intl.DateTimeFormat(lang()==='en'?'en-US':'ar-SA-u-ca-gregory-nu-latn',{month:'long'}).format(new Date(`${month.month}-01T12:00:00`));
+      return `<tr><th scope="row" class="payroll-annual-month">${esc(label)}</th>${matrix.employees.map(employee=>`<td${employee.counts[month.index]?'':' class="is-empty"'}><bdi dir="ltr">${amount(employee.amounts[month.index])}</bdi></td>`).join('')}<td class="payroll-annual-total"><bdi dir="ltr">${amount(month.total)}</bdi></td></tr>`;
+    }).join(''):`<tr><td colspan="2" class="payroll-empty">${esc(matrix.sourceRecordCount?t('payroll.annual.noMatches','لا توجد رواتب مطابقة للفلاتر الحالية.'):t('payroll.annual.empty','لا توجد بيانات رواتب مسجلة لهذه السنة.'))}</td></tr>`;
+    foot.innerHTML=`<tr><th scope="row" class="payroll-annual-month">${esc(totalLabel)}</th>${matrix.employees.map(employee=>`<td><bdi dir="ltr">${amount(employee.total)}</bdi></td>`).join('')}<td class="payroll-annual-total"><bdi dir="ltr">${amount(matrix.grandTotal)}</bdi></td></tr>`;reportStatus();
+  }
+  async function loadAnnualReport(force=false){
+    const request=++state.reportRequest;state.reportLoading=true;state.reportError='';
+    try{
+      const year=reportYear();renderManagement();
+      const data=await window.PayrollReportsService.load(year,{force});
+      if(request!==state.reportRequest||state.managementTab!=='reports')return;
+      state.reports=data;
+    }catch(error){
+      if(request!==state.reportRequest||state.managementTab!=='reports'||error?.code==='READ_SESSION_CHANGED')return;
+      state.reportError=uiMessage(error?.message);state.reports=window.PayrollReportsService?.getData?.()||null;
+    }finally{if(request===state.reportRequest&&state.managementTab==='reports'){state.reportLoading=false;renderManagement();}}
+  }
+  async function selectManagementTab(tab){
+    if(!['current','reports'].includes(tab))return;
+    if(tab===state.managementTab){renderManagement();return;}
+    state.managementFilters[state.managementTab]=reportFilters();
+    state.managementTab=tab;syncPaymentFilter();
+    const filters=state.managementFilters[tab];
+    for(const [id,key]of [['payrollManagementSearch','search'],['payrollPaymentFilter','payment'],['payrollStatusFilter','status']])$(id).value=filters[key]||'';
+    syncManagementMode();
+    if(tab==='reports')await loadAnnualReport(false);
+    else{state.reportRequest++;window.PayrollReportsService?.deactivate?.();await loadManagement();}
   }
   function renderManagementTotals(rows){
     const el=$('payrollManagementTotals');if(!el)return;
@@ -413,7 +495,7 @@
     syncReferenceHeaderMode(view);
     if(!['payrollManagement','salaryStatement','commissionManagement','commissionStatement','payrollReference'].includes(view))return;
     updateStatic();
-    if(view==='payrollManagement'){if(!$('payrollManagementMonth').value)$('payrollManagementMonth').value=currentMonth();await loadManagement(true,true);}
+    if(view==='payrollManagement'){if(!$('payrollManagementMonth').value)$('payrollManagementMonth').value=currentMonth();syncManagementMode();if(state.managementTab==='reports')await loadAnnualReport(false);else await loadManagement(true,true);}
     if(view==='salaryStatement')await loadSalaryStatement();
     if(view==='commissionManagement'){if(!$('commissionManagementMonth').value)$('commissionManagementMonth').value=currentMonth();commissionRange(true);await loadCommissions();}
     if(view==='commissionStatement')await loadCommissionStatement();
@@ -421,19 +503,26 @@
   }
   function bind(){
     if(document.documentElement.dataset.payrollBound==='true')return;document.documentElement.dataset.payrollBound='true';
-    $('payrollManagementMonth')?.addEventListener('change',()=>loadManagement(true,true));$('payrollManagementRefresh')?.addEventListener('click',()=>loadManagement());['payrollCommissionFrom','payrollCommissionTo'].forEach(id=>$(id)?.addEventListener('change',()=>{const range=payrollCommissionPeriod(false);validPayrollCommissionPeriod(range,false);}));$('payrollPrepareMonth')?.addEventListener('click',async()=>{const range=payrollCommissionPeriod(false);if(!validPayrollCommissionPeriod(range))return;const warnings=payrollCommissionPeriodWarnings(range);const warningText=warnings.length?`\n\n${warnings.join('\n')}`:'';if(!confirm(`${t('payroll.prepare.confirm','سيتم تجهيز أو تحديث مسودات رواتب الشهر من البيانات المرجعية وفترة العمولات المحددة. هل تريد المتابعة؟')}${warningText}`))return;setStatus('payrollManagementStatus',t('payroll.preparing','جاري تجهيز رواتب الشهر...'));try{state.management=await svc().prepareMonth($('payrollManagementMonth').value,range.from,range.to);payrollCommissionPeriod(true);renderManagement();setStatus('payrollManagementStatus',t('payroll.prepared','تم تجهيز رواتب الشهر بنجاح.'),'success');}catch(error){setStatus('payrollManagementStatus',uiMessage(error?.message),'error');}});
-    ['payrollManagementSearch','payrollPaymentFilter','payrollStatusFilter'].forEach(id=>$(id)?.addEventListener(id==='payrollManagementSearch'?'input':'change',renderManagement));$('payrollClearFilters')?.addEventListener('click',()=>{$('payrollManagementSearch').value='';$('payrollPaymentFilter').value='';$('payrollStatusFilter').value='';renderManagement();});$('payrollManagementTabs')?.addEventListener('click',e=>{const btn=e.target.closest('[data-payroll-tab]');if(!btn)return;state.managementTab=btn.dataset.payrollTab;renderManagement();});$('payrollManagementBody')?.addEventListener('click',e=>{const btn=e.target.closest('[data-salary-action]');if(!btn)return;handleSalaryAction(btn.closest('tr')?.dataset.salaryId,btn.dataset.salaryAction);});
+    $('payrollManagementMonth')?.addEventListener('change',()=>loadManagement(true,true));$('payrollManagementRefresh')?.addEventListener('click',()=>state.managementTab==='reports'?loadAnnualReport(true):loadManagement());['payrollCommissionFrom','payrollCommissionTo'].forEach(id=>$(id)?.addEventListener('change',()=>{const range=payrollCommissionPeriod(false);validPayrollCommissionPeriod(range,false);}));$('payrollPrepareMonth')?.addEventListener('click',async()=>{const range=payrollCommissionPeriod(false);if(!validPayrollCommissionPeriod(range))return;const warnings=payrollCommissionPeriodWarnings(range);const warningText=warnings.length?`\n\n${warnings.join('\n')}`:'';if(!confirm(`${t('payroll.prepare.confirm','سيتم تجهيز أو تحديث مسودات رواتب الشهر من البيانات المرجعية وفترة العمولات المحددة. هل تريد المتابعة؟')}${warningText}`))return;setStatus('payrollManagementStatus',t('payroll.preparing','جاري تجهيز رواتب الشهر...'));try{state.management=await svc().prepareMonth($('payrollManagementMonth').value,range.from,range.to);payrollCommissionPeriod(true);renderManagement();setStatus('payrollManagementStatus',t('payroll.prepared','تم تجهيز رواتب الشهر بنجاح.'),'success');}catch(error){setStatus('payrollManagementStatus',uiMessage(error?.message),'error');}});
+    ['payrollManagementSearch','payrollPaymentFilter','payrollStatusFilter'].forEach(id=>$(id)?.addEventListener(id==='payrollManagementSearch'?'input':'change',renderManagement));$('payrollClearFilters')?.addEventListener('click',()=>{$('payrollManagementSearch').value='';$('payrollPaymentFilter').value='';$('payrollStatusFilter').value='';renderManagement();});$('payrollManagementTabs')?.addEventListener('click',e=>{const btn=e.target.closest('[data-payroll-tab]');if(!btn)return;selectManagementTab(btn.dataset.payrollTab);});$('payrollManagementBody')?.addEventListener('click',e=>{const btn=e.target.closest('[data-salary-action]');if(!btn)return;handleSalaryAction(btn.closest('tr')?.dataset.salaryId,btn.dataset.salaryAction);});
     $('payrollAdjustmentClose')?.addEventListener('click',()=> $('payrollAdjustmentDialog')?.close());$('payrollAdjustmentCancel')?.addEventListener('click',()=> $('payrollAdjustmentDialog')?.close());$('payrollAddAdditionItem')?.addEventListener('click',()=>addAdjustmentItem('addition'));$('payrollAddDeductionItem')?.addEventListener('click',()=>addAdjustmentItem('deduction'));$('payrollAdjustmentDialog')?.addEventListener('click',e=>{const remove=e.target.closest('[data-adjustment-remove]');if(!remove)return;remove.closest('.salary-adjustment-item')?.remove();updateAdjustmentTotals();});$('payrollAdjustmentDialog')?.addEventListener('input',e=>{if(e.target.matches('.salary-adjustment-item-amount'))updateAdjustmentTotals();});$('payrollAdjustmentForm')?.addEventListener('submit',async e=>{e.preventDefault();const items=collectAdjustmentItems();if(items.some(item=>!item.name||item.amount<=0)){setStatus('payrollManagementStatus',t('payroll.adjustment.invalidItems','اكتب بيانًا وقيمة أكبر من صفر لكل بند.'),'error');return;}try{await svc().saveAdjustmentItems($('payrollAdjustmentId').value,items,$('payrollAdjustmentNotes').value);$('payrollAdjustmentDialog')?.close();await loadManagement(false);setStatus('payrollManagementStatus',t('payroll.adjustment.saved','تم حفظ بنود الإضافي والخصومات.'),'success');}catch(error){setStatus('payrollManagementStatus',uiMessage(error?.message),'error');}});
+    $('payrollReportYear')?.addEventListener('change',()=>{state.reports=null;loadAnnualReport(false);});
+    $('payrollReportRefresh')?.addEventListener('click',()=>loadAnnualReport(true));
+    window.addEventListener('payroll-reports-updated',()=>{if(state.managementTab==='reports'&&!$('payrollManagementView')?.classList.contains('hidden')){const read=window.PayrollReportsService?.getReadStatus?.();if(read?.source==='network'&&!read.error){state.reportError='';state.reportLoading=false;}if(read?.error)state.reportLoading=false;renderManagement();}});
+    window.addEventListener('payroll-source-invalidated',()=>{if(state.managementTab==='reports'&&window.KYUMNavigation?.current?.()==='payrollManagement'&&!$('payrollManagementView')?.classList.contains('hidden')){state.reportRequest++;state.reportLoading=true;state.reportError='';renderManagement();}});
+    window.addEventListener('payroll-reports-invalidated',()=>{state.reportRequest++;state.reports=null;state.reportLoading=false;state.reportError=t('payroll.annual.cancelled','تغير سياق التقرير. أعد فتح التقرير المطلوب.');if(state.managementTab==='reports')renderManagement();});
+    window.addEventListener('payroll-reports-progress',()=>{if(state.managementTab==='reports')reportStatus();});
+    window.addEventListener('customer-auth-ready',()=>{const id=window.CustomerAuth?.getState?.().user?.id||null;if(id===reportUserId&&(!state.reports||window.PayrollReportsService?.getData?.()))return;if(id!==reportUserId){state.managementFilters={current:{search:'',payment:'',status:''},reports:{search:'',payment:'',status:''}};if(state.managementTab==='reports')for(const key of ['payrollManagementSearch','payrollPaymentFilter','payrollStatusFilter'])$(key).value='';}reportUserId=id;state.reportRequest++;state.reports=null;state.reportError='';state.reportLoading=false;if(state.managementTab==='reports')renderManagement();});
     $('salaryStatementRefresh')?.addEventListener('click',loadSalaryStatement);$('salaryStatementTabs')?.addEventListener('click',e=>{const btn=e.target.closest('[data-salary-tab]');if(!btn)return;state.salaryTab=btn.dataset.salaryTab;renderSalaryStatement();});
     $('commissionManagementMonth')?.addEventListener('change',()=>loadCommissions({resetRange:true}));['commissionManagementFrom','commissionManagementTo'].forEach(id=>$(id)?.addEventListener('change',()=>loadCommissions()));$('commissionManagementRefresh')?.addEventListener('click',()=>loadCommissions());$('commissionRecalculate')?.addEventListener('click',async()=>{const range=commissionRange(false);if(!validCommissionRange(range))return;if(!isFullCommissionMonth(range)){setStatus('commissionManagementStatus',t('commission.recalculate.fullMonthOnly','إعادة احتساب العمولات وربطها بالرواتب متاحة عند اختيار الشهر كاملًا فقط.'),'error');return;}if(!confirm(t('commission.recalculate.confirm','سيتم إعادة احتساب عمولات الشهر من القيمة النهائية للفواتير بعد الخصم ÷ 1.15 والشرائح الحالية. هل تريد المتابعة؟')))return;setStatus('commissionManagementStatus',t('commission.recalculating','جاري إعادة احتساب العمولات...'));try{state.commissions=await svc().refreshCommissions(range.month,range.from,range.to);renderCommissions();setStatus('commissionManagementStatus',t('commission.recalculated','تم تحديث العمولات بنجاح.'),'success');}catch(error){setStatus('commissionManagementStatus',uiMessage(error?.message),'error');}});['commissionSearch','commissionCarFilter','commissionRoleFilter','commissionEligibilityFilter'].forEach(id=>$(id)?.addEventListener(id==='commissionSearch'?'input':'change',renderCommissions));
     $('commissionStatementRefresh')?.addEventListener('click',loadCommissionStatement);$('commissionStatementTabs')?.addEventListener('click',e=>{const btn=e.target.closest('[data-commission-tab]');if(!btn)return;state.commissionTab=btn.dataset.commissionTab;renderCommissionStatement();});
     $('payrollReferenceRefresh')?.addEventListener('click',loadReference);$('payrollReferenceType')?.addEventListener('change',renderReference);$('payrollEmployeeAdd')?.addEventListener('click',()=>openEmployeeDialog());$('payrollReferenceContent')?.addEventListener('click',e=>{const btn=e.target.closest('[data-payroll-employee-edit]');if(!btn)return;openEmployeeDialog((state.reference?.employees||[]).find(x=>x.id===btn.dataset.payrollEmployeeEdit));});$('payrollReferenceContent')?.addEventListener('input',e=>{const input=e.target.closest('[data-payroll-tier-latin-number]');if(!input||lang()!=='en')return;const normalized=normalizeTierNumberInput(input.value);if(normalized!==input.value)input.value=normalized;});$('payrollReferenceContent')?.addEventListener('submit',async e=>{const form=e.target.closest('[data-tier-form]');if(!form)return;e.preventDefault();const fromRaw=normalizeTierNumberInput(form.elements.from.value),toRaw=normalizeTierNumberInput(form.elements.to.value),rateRaw=normalizeTierNumberInput(form.elements.rate.value);const record={role:form.dataset.role,tierNo:Number(form.dataset.tierNo),fromAmount:Number(fromRaw||0),toAmount:toRaw===''?null:Number(toRaw),ratePercent:Number(rateRaw||0),isActive:form.elements.active.checked};setStatus('payrollReferenceStatus',t('payroll.saving','جاري الحفظ...'));try{state.reference=await svc().saveTier(record);renderReference();setStatus('payrollReferenceStatus',t('commission.tier.saved','تم حفظ الشريحة.'),'success');}catch(error){setStatus('payrollReferenceStatus',uiMessage(error?.message),'error');}});
     $('payrollEmployeeCommissionRole')?.addEventListener('change',syncEmployeeSourceFields);$('payrollEmployeeClose')?.addEventListener('click',()=> $('payrollEmployeeDialog')?.close());$('payrollEmployeeCancel')?.addEventListener('click',()=> $('payrollEmployeeDialog')?.close());$('payrollEmployeeForm')?.addEventListener('submit',async e=>{e.preventDefault();const role=$('payrollEmployeeCommissionRole').value;const record={id:$('payrollEmployeeId').value||null,fullName:$('payrollEmployeeName').value.trim(),userId:$('payrollEmployeeUser').value||null,baseSalary:Number($('payrollEmployeeBase').value||0),allowances:Number($('payrollEmployeeAllowances').value||0),paymentMethod:$('payrollEmployeePaymentMethod').value.trim(),commissionRole:role||null,appointmentEmployeeId:['driver','groomer'].includes(role)?$('payrollEmployeeAppointmentSource').value||null:null,representativeId:role==='representative'?$('payrollEmployeeRepresentative').value||null:null,commissionEligible:$('payrollEmployeeEligible').checked,isActive:$('payrollEmployeeActive').checked,notes:$('payrollEmployeeNotes').value.trim()};setStatus('payrollReferenceStatus',t('payroll.saving','جاري الحفظ...'));try{state.reference=await svc().saveEmployee(record);$('payrollEmployeeDialog')?.close();renderReference();setStatus('payrollReferenceStatus',t('payroll.employee.saved','تم حفظ بيانات الموظف.'),'success');}catch(error){setStatus('payrollReferenceStatus',uiMessage(error?.message),'error');}});
     window.addEventListener('kyum-view-changed',e=>syncReferenceHeaderMode(e.detail?.view));
-    window.addEventListener('payroll-data-updated',e=>{const kind=e.detail?.kind,current=svc()?.getCache?.()||{};if(kind==='management'&&!$('payrollManagementView')?.classList.contains('hidden')&&current.management){state.management=current.management;payrollCommissionPeriod(false);renderManagement();applyPayrollReadStatus('payrollManagementStatus','management');}if(kind==='salary'&&!$('salaryStatementView')?.classList.contains('hidden')&&current.salary){state.salary=current.salary;renderSalaryStatement();applyPayrollReadStatus('salaryStatementStatus','salary');}if(kind==='commissions'&&!$('commissionManagementView')?.classList.contains('hidden')&&current.commissions){state.commissions=current.commissions;renderCommissions();applyPayrollReadStatus('commissionManagementStatus','commissions');}if(kind==='commissionStatement'&&!$('commissionStatementView')?.classList.contains('hidden')&&current.commissionStatement){state.commissionStatement=current.commissionStatement;renderCommissionStatement();applyPayrollReadStatus('commissionStatementStatus','commissionStatement');}if(kind==='reference'&&!$('payrollReferenceView')?.classList.contains('hidden')&&current.reference){state.reference=current.reference;renderReference();applyPayrollReadStatus('payrollReferenceStatus','reference');}if(kind==='adjustmentCatalog'&&current.adjustmentCatalog){state.adjustmentCatalog=current.adjustmentCatalog;renderAdjustmentCatalog();}});
+    window.addEventListener('payroll-data-updated',e=>{const kind=e.detail?.kind,current=svc()?.getCache?.()||{};if(kind==='management'&&state.managementTab==='current'&&!$('payrollManagementView')?.classList.contains('hidden')&&current.management){state.management=current.management;payrollCommissionPeriod(false);renderManagement();applyPayrollReadStatus('payrollManagementStatus','management');}if(kind==='salary'&&!$('salaryStatementView')?.classList.contains('hidden')&&current.salary){state.salary=current.salary;renderSalaryStatement();applyPayrollReadStatus('salaryStatementStatus','salary');}if(kind==='commissions'&&!$('commissionManagementView')?.classList.contains('hidden')&&current.commissions){state.commissions=current.commissions;renderCommissions();applyPayrollReadStatus('commissionManagementStatus','commissions');}if(kind==='commissionStatement'&&!$('commissionStatementView')?.classList.contains('hidden')&&current.commissionStatement){state.commissionStatement=current.commissionStatement;renderCommissionStatement();applyPayrollReadStatus('commissionStatementStatus','commissionStatement');}if(kind==='reference'&&!$('payrollReferenceView')?.classList.contains('hidden')&&current.reference){state.reference=current.reference;renderReference();applyPayrollReadStatus('payrollReferenceStatus','reference');}if(kind==='adjustmentCatalog'&&current.adjustmentCatalog){state.adjustmentCatalog=current.adjustmentCatalog;renderAdjustmentCatalog();}});
     window.addEventListener('petatoe-language-changed',()=>{updateStatic();renderAdjustmentCatalog();if(state.management)renderManagement();if(state.salary)renderSalaryStatement();if(state.commissions)renderCommissions();if(state.commissionStatement)renderCommissionStatement();if(state.reference)renderReference();});
     syncReferenceHeaderMode(window.KYUMNavigation?.current?.());
   }
   bind();
-  window.PayrollUI=Object.freeze({activate,refreshManagement:loadManagement,refreshCommissions:loadCommissions,refreshReference:loadReference});
+  window.PayrollUI=Object.freeze({activate,refreshManagement:()=>state.managementTab==='reports'?loadAnnualReport(true):loadManagement(),refreshCommissions:loadCommissions,refreshReference:loadReference});
 })();

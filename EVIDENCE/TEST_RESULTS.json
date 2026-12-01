@@ -1,46 +1,33 @@
 {
-  "release": "18.56.154",
-  "date": "2026-12-01",
-  "status": "LOCAL_CHECKS_PASS_LIVE_INSTALLATION_AND_ACCOUNT_TESTS_PENDING",
-  "nodeTestRunner": {
-    "tests": 121,
+  "phase": "PAYROLL-01",
+  "date": "2026-12-02",
+  "status": "LOCAL_SOURCE_AND_MODEL_CHECKS_PASS_LIVE_AND_VISUAL_PENDING",
+  "payrollNewTests": {
+    "total": 26,
+    "pass": 26,
+    "fail": 0,
+    "kind": "VM, read transport model, and deterministic DOM adapter"
+  },
+  "priorRegressionTests": {
+    "total": 121,
     "pass": 121,
     "fail": 0,
-    "skip": 0
+    "kind": "READSYNC, financial P5, notification P3 and queue policy local tests"
   },
-  "breakdown": {
-    "readTransport": 10,
-    "syncEngine": 15,
-    "readDomains": 25,
-    "diagnosticTools": 4,
-    "queueRuntimeMemoryAdapter": 11,
-    "visibleFinanceP5": 39,
-    "notificationsP3": 17
-  },
-  "standaloneChecks": {
-    "schedule148Regression": 11,
-    "completion153Regression": 22
-  },
-  "automatedChecksExcludingQueueSource": 154,
-  "queueSourceChecks": {
-    "pass": 13,
-    "total": 13,
-    "kind": "source checks, not an actual IndexedDB replay"
-  },
+  "automatedPassedTotal": 147,
   "sourceAudit": {
-    "modulesParsed": 95,
-    "localRuntimeAssetReferences": 138,
-    "inFilterSites": 33,
-    "rpcSites": 128,
-    "namedCommandBodiesUnchanged": 159,
-    "unexpectedChangedCommandBodies": 0,
-    "unchangedQueuePolicyFunctionBodies": 13,
-    "htmlTemplatesUnchanged": true
+    "parsedModules": 96,
+    "protectedUnchangedFiles": 19,
+    "unchangedFinancialFunctionBodies": 12,
+    "newCentralTranslationKeys": 17
   },
-  "productionRequestsExecuted": false,
-  "liveAccountsTested": false,
-  "actualBrowserDeviceTestsExecuted": false,
-  "actualFinancialWritesExecuted": false,
-  "smartCacheFakeIndexedDbSuiteExecuted": false,
-  "smartCacheReason": "Test-only fake-indexeddb dependency unavailable; SmartCache source is unchanged and cache commit interfaces were exercised using local fixtures."
+  "browserVisualTests": {
+    "executed": false,
+    "passed": null,
+    "reason": "A local browser binary was unavailable and direct cloud preview could not reach loopback. Actual mobile/desktop light/dark geometry requires review after installation."
+  },
+  "actualProductionRequestsExecuted": false,
+  "realFinancialWritesExecuted": false,
+  "sqlApplied": false,
+  "liveAccountsTested": false
 }

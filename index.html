@@ -60,7 +60,7 @@
   <link rel="stylesheet" href="assets/css/advanced-analytics.css?v=A17_LAYOUT_A14MOVE" />
   <link rel="stylesheet" href="assets/css/services-reports.css?v=A16_2" />
   <link rel="stylesheet" href="assets/css/sales-reports.css?v=18.56.141" />
-  <link rel="stylesheet" href="assets/css/payroll.css?v=18.56.141" />
+  <link rel="stylesheet" href="assets/css/payroll.css?v=18.56.155-PAYROLL01" />
   <link rel="stylesheet" href="assets/css/sea-vibe.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/vehicle-treasury.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/global-typography-certification.css?v=18.56.141" />
@@ -2274,13 +2274,23 @@
           <div class="payroll-tabs" id="payrollManagementTabs"><button class="payroll-tab active" type="button" data-payroll-tab="current" data-petatoe-i18n="payroll.management.current">الرواتب الجارية</button><button class="payroll-tab" type="button" data-payroll-tab="reports" data-petatoe-i18n="payroll.management.reports">تقارير الرواتب</button></div>
         </div>
         <div id="payrollManagementStatus" class="data-status hidden" aria-live="polite"></div>
+        <div id="payrollReportControls" class="panel payroll-report-controls hidden">
+          <div><strong data-petatoe-i18n="payroll.annual.title">تقرير الرواتب السنوي</strong><p class="payroll-report-hint" data-petatoe-i18n="payroll.annual.scopeHint">يعرض صافي الرواتب المسجلة حسب شهر الراتب. اختر «تم الصرف» من الحالة لعرض المصروف فقط.</p></div>
+          <div class="payroll-report-year-controls"><label><span data-petatoe-i18n="payroll.annual.year">السنة</span><input id="payrollReportYear" type="number" min="1900" max="9999" step="1" inputmode="numeric"></label><button id="payrollReportRefresh" type="button" class="secondary-btn" data-petatoe-i18n="payroll.common.refresh">تحديث</button></div>
+        </div>
         <div class="panel payroll-filters">
           <label class="search-box"><span data-petatoe-i18n="payroll.common.search">بحث</span><input id="payrollManagementSearch" type="search" data-petatoe-i18n-placeholder="payroll.management.searchPlaceholder" placeholder="اسم الموظف..."></label>
           <label><span data-petatoe-i18n="payroll.employee.paymentMethod">طريقة الدفع</span><select id="payrollPaymentFilter"><option value="" data-petatoe-i18n="payroll.common.all">الكل</option></select></label>
           <label><span data-petatoe-i18n="payroll.common.status">الحالة</span><select id="payrollStatusFilter"><option value="" data-petatoe-i18n="payroll.common.all">الكل</option><option value="draft" data-petatoe-i18n="payroll.status.draft">قيد التجهيز</option><option value="pending_chairman" data-petatoe-i18n="payroll.status.pendingChairman">بانتظار رئيس مجلس الإدارة</option><option value="pending_employee" data-petatoe-i18n="payroll.status.pendingEmployee">بانتظار الموظف</option><option value="ready_for_payment" data-petatoe-i18n="payroll.status.ready">جاهز للصرف</option><option value="paid" data-petatoe-i18n="payroll.status.paid">تم الصرف</option></select></label>
           <button id="payrollClearFilters" class="secondary-btn" type="button" data-petatoe-i18n="payroll.common.reset">إعادة تعيين</button>
         </div>
-        <div class="panel payroll-table-wrap"><table class="data-table payroll-table"><thead><tr><th data-petatoe-i18n="payroll.col.employee">الموظف</th><th data-petatoe-i18n="payroll.employee.paymentMethod">طريقة الدفع</th><th data-petatoe-i18n="payroll.col.base">الأساسي</th><th data-petatoe-i18n="payroll.col.allowances">البدلات</th><th data-petatoe-i18n="payroll.col.commissions">العمولات</th><th data-petatoe-i18n="payroll.col.overtime">الإضافي</th><th data-petatoe-i18n="payroll.col.deductions">الخصومات</th><th data-petatoe-i18n="payroll.col.net">الصافي</th><th data-petatoe-i18n="payroll.common.status">الحالة</th><th data-petatoe-i18n="payroll.common.actions">الإجراءات</th></tr></thead><tbody id="payrollManagementBody"></tbody><tfoot id="payrollManagementTotals"></tfoot></table></div>
+        <div id="payrollCurrentTable" class="panel payroll-table-wrap"><table class="data-table payroll-table"><thead><tr><th data-petatoe-i18n="payroll.col.employee">الموظف</th><th data-petatoe-i18n="payroll.employee.paymentMethod">طريقة الدفع</th><th data-petatoe-i18n="payroll.col.base">الأساسي</th><th data-petatoe-i18n="payroll.col.allowances">البدلات</th><th data-petatoe-i18n="payroll.col.commissions">العمولات</th><th data-petatoe-i18n="payroll.col.overtime">الإضافي</th><th data-petatoe-i18n="payroll.col.deductions">الخصومات</th><th data-petatoe-i18n="payroll.col.net">الصافي</th><th data-petatoe-i18n="payroll.common.status">الحالة</th><th data-petatoe-i18n="payroll.common.actions">الإجراءات</th></tr></thead><tbody id="payrollManagementBody"></tbody><tfoot id="payrollManagementTotals"></tfoot></table></div>
+        <section id="payrollAnnualReport" class="panel payroll-annual-report hidden" aria-labelledby="payrollAnnualTitle">
+          <div class="panel-header"><h3 id="payrollAnnualTitle" data-petatoe-i18n="payroll.annual.title">تقرير الرواتب السنوي</h3></div>
+          <div id="payrollAnnualScroll" class="payroll-annual-scroll" tabindex="0" role="region" data-petatoe-i18n-aria-label="payroll.annual.title" aria-label="تقرير الرواتب السنوي">
+            <table class="data-table payroll-annual-table"><caption id="payrollAnnualCaption"></caption><thead id="payrollAnnualHead"></thead><tbody id="payrollAnnualBody"></tbody><tfoot id="payrollAnnualTotals"></tfoot></table>
+          </div>
+        </section>
       </section>
 
       <section id="salaryStatementView" class="view-section hidden payroll-view" aria-hidden="true">
@@ -5003,7 +5013,7 @@
   <script src="assets/js/permissions.js?v=18.56.141"></script>
   <script src="assets/js/permission-engine.js?v=18.56.141"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=18.56.151-OBL05"></script>
+  <script src="assets/js/localization-center.js?v=18.56.155-PAYROLL01"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/read-batches.js?v=18.56.154-READSYNC01"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.154-READSYNC01"></script>
@@ -5020,7 +5030,8 @@
   <script src="assets/js/attachment-upload.js?v=18.56.147-AM2"></script>
   <script src="assets/js/sales-invoices-service.js?v=18.56.154-READSYNC01"></script>
   <script src="assets/js/vehicle-treasury-service.js?v=18.56.154-READSYNC01"></script>
-  <script src="assets/js/payroll-service.js?v=18.56.154-READSYNC01"></script>
+  <script src="assets/js/payroll-service.js?v=18.56.155-PAYROLL01"></script>
+  <script src="assets/js/payroll-reports-service.js?v=18.56.155-PAYROLL01"></script>
   <script src="assets/js/sea-vibe-payroll-service.js?v=18.56.154-READSYNC01"></script>
   <script src="assets/js/sea-vibe-service.js?v=18.56.154-READSYNC01"></script>
   <script src="assets/js/users-service.js?v=18.56.154-READSYNC01"></script>
@@ -5075,7 +5086,7 @@
   <script src="assets/js/notification-center.js?v=18.56.141"></script>
   <script src="assets/js/sales-invoices.js?v=18.56.147-AM2"></script>
   <script src="assets/js/vehicle-treasury.js?v=18.56.141"></script>
-  <script src="assets/js/payroll.js?v=18.56.141"></script>
+  <script src="assets/js/payroll.js?v=18.56.155-PAYROLL01"></script>
   <script src="assets/js/sea-vibe-payroll.js?v=18.56.141"></script>
   <script src="assets/js/sea-vibe.js?v=18.56.141"></script>
   <script src="assets/js/installations-module.js?v=18.56.141"></script>
@@ -5086,7 +5097,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.154-READSYNC01"></script>
+  <script src="assets/js/pwa.js?v=18.56.155-PAYROLL01"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>

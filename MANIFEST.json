@@ -1,284 +1,142 @@
 {
-  "release": "18.56.154",
-  "baselineRelease": "18.56.153",
-  "phase": "READSYNC-01",
-  "runtimeFiles": 25,
+  "phase": "PAYROLL-01",
+  "release": "18.56.155",
+  "baselineRelease": "18.56.154",
+  "runtimeFiles": 10,
   "updateFiles": [
     {
-      "path": "assets/js/advanced-analytics-peaks.js",
-      "sha256": "2a5f80e8b644bf035ddd8cb7b1e5b13cf44235165a892946c325f1e675aad403",
-      "sizeBytes": 7495,
-      "baselineSha256": "e6f91a58487f8c7c4bd5a7a5de87c0116c711a1d69786d8bf4eae3b4277b904a",
+      "path": "assets/css/payroll.css",
+      "sha256": "0532fb60bb4d8b0c6eaca1b77b99b8cb71191fbc20cfbc99f17bda39df6d0551",
+      "sizeBytes": 40641,
+      "baselineSha256": "f177fdff68655727d42713247596093b98e0da2645c383158460d0043f672ea8",
       "runtimeFile": true
     },
     {
-      "path": "assets/js/customers-service.js",
-      "sha256": "00757ea06136003c5538fc08cc0a65fae1b8aeda3f82a0c3d9fb0469f880387c",
-      "sizeBytes": 30380,
-      "baselineSha256": "cd0c84bf7afa97249e51912ac15b6af8b7969d06a83ff722752fcd4db186d2bc",
+      "path": "assets/js/localization-center.js",
+      "sha256": "777437be042d7e84eaae7a67c69cbb6205078fdfc3fb1e9493fc9aec5a03d9d0",
+      "sizeBytes": 935504,
+      "baselineSha256": "f6a3904377cd255bed9e226ed69a2f1e948055af0807d739fbac22d89464b839",
       "runtimeFile": true
     },
     {
-      "path": "assets/js/daily-activity-service.js",
-      "sha256": "2c0c1bddee6ecccab6c8432c8f25a0f779d9bf6eef5f2e2515b24071165c4c78",
-      "sizeBytes": 16251,
-      "baselineSha256": "d307c61d8985ea1d0071870221101f534ccfa752a24ffb5b1b0add28c3a625e9",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/daily-alerts-service.js",
-      "sha256": "85d39135dd0a0729196d540b18e5d4e75d1d09f7dfb5fa9c9fcdcb57ab36852a",
-      "sizeBytes": 4215,
-      "baselineSha256": "2735367f51737a99235324dd29117e11974993628bc7f15af28bfcead4f24642",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/daily-operations-service.js",
-      "sha256": "7643a4b625df5af445e3462a9320ab0630911f14a3ac80376f9755cf7ec1478d",
-      "sizeBytes": 30126,
-      "baselineSha256": "e40a43345d1a0711dab58c829443735239a14093b676baba1ee5f1abcf05937d",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/daily-performance-service.js",
-      "sha256": "9aa5e91c30ae045ac96fe624961e1213ce3cab73abee0a8f67383c81acd787c8",
-      "sizeBytes": 14759,
-      "baselineSha256": "f82c2b3d29047ad8ddc941b20cf9188a05c6c6cea68b8863c7d36b8e55845f19",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/data-access-scope.js",
-      "sha256": "73c9754937cfdea09d1c8c0dc4e3506f82f325940250b63b2bd3a12a66bf534e",
-      "sizeBytes": 4640,
-      "baselineSha256": "7243438e8c5614ea3b3464920af0e18956914c48fcf54e3155de27f57eaf7956",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/followups-service.js",
-      "sha256": "b28aa716434dcdbac9bfedf8acf7c9194434b7b71fcc8be6bfcf95dae8377bbf",
-      "sizeBytes": 25059,
-      "baselineSha256": "8bfe4f02273802b1dd6721428240e1e46ba0dd03dd4984020dc02c7bd148bf16",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/installations-service.js",
-      "sha256": "285678a2faa8f5140c6668f8aafe8a08994e8b4f6b5aa3398749e84edf36b70e",
-      "sizeBytes": 203777,
-      "baselineSha256": "6f853a186bea61b29a4ff5b889415fd9ec3905a4dd845c9753706843082d8d8a",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/offline-queue.js",
-      "sha256": "23b8876335cfce562f09094412bf34727daa60b5815434af9906aade801523fd",
-      "sizeBytes": 29577,
-      "baselineSha256": "5d67b6107d46feef61710d61eef7a8d9bd73aa4cd531cabd6a43a9c6a80401c7",
+      "path": "assets/js/payroll-reports-service.js",
+      "sha256": "fd86f120299f108dae9adb0b0b8828a2b9bc9c41f88cf1ca8febfe893dda92ce",
+      "sizeBytes": 12944,
+      "baselineSha256": null,
       "runtimeFile": true
     },
     {
       "path": "assets/js/payroll-service.js",
-      "sha256": "f1a0a5c9d0995f34399b0ba3bf23ba1940f1d2c4656dfd628140cbdfe574c903",
-      "sizeBytes": 17815,
-      "baselineSha256": "27fcec08db4ff877ae05e25bc0f773fae1e314c8bd84c74147cd1e00ce49475b",
+      "sha256": "64b5f22f0971a85c184a47e362c0e6744bf3fb7a43f63ba50886650a722cfc2a",
+      "sizeBytes": 18007,
+      "baselineSha256": "f1a0a5c9d0995f34399b0ba3bf23ba1940f1d2c4656dfd628140cbdfe574c903",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/payroll.js",
+      "sha256": "7f5286574d665d50933d8548cac5c477acf1c1841a074bb6ef434628198cc50c",
+      "sizeBytes": 87125,
+      "baselineSha256": "668e50146aa90164d8d2aeddddb1725b41d41f4fed2c7deec9d6133b0729a2e1",
       "runtimeFile": true
     },
     {
       "path": "assets/js/pwa.js",
-      "sha256": "c59b577537e0b5190f6898558ce9bed67aefbc93149ee14b13d63f8d59b0c14d",
+      "sha256": "e3b7bc3f6b7345ee6c65c7bc6c398226aadd7a74648ead150d7c4b74554ebcff",
       "sizeBytes": 17485,
-      "baselineSha256": "79d1d888e6412aa4de1b4c4f8934e3e6ee7c9dc07bbd104c47a5d41d841d98aa",
+      "baselineSha256": "c59b577537e0b5190f6898558ce9bed67aefbc93149ee14b13d63f8d59b0c14d",
       "runtimeFile": true
     },
     {
-      "path": "assets/js/quotations-service.js",
-      "sha256": "926a363e590a1acf887542bdffcd8cce6594e48f44ea401460807c0c25479f8d",
-      "sizeBytes": 27045,
-      "baselineSha256": "33298f482a2da7a09db814b4fd73b2ffc42c0553dd4175a8924ced7774752d5b",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/read-batches.js",
-      "sha256": "a90fba77b5983ece79c7cd9427ac2ae735144dd0953dae3337526ee09ad6a10b",
-      "sizeBytes": 2825,
+      "path": "docs/PAYROLL01/translation-keys.json",
+      "sha256": "d0657fecfef933b73021960e88c27314f3f700d8c345118e31f5bd5cbf776a4f",
+      "sizeBytes": 3080,
       "baselineSha256": null,
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/reference-data-service.js",
-      "sha256": "ab7551f2703e5849259bd0f183983f14abb8f332bfaf7ae0214a6e0d2ba2e11c",
-      "sizeBytes": 10327,
-      "baselineSha256": "3670638b29a30b7790d750705537eb2f91899b3369d37a71e1981e3be7410a19",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/sales-invoices-service.js",
-      "sha256": "1c561e3b23e12878152a29c83f99e4e93b9a51289dc4b94c1030f370a7e4d5ed",
-      "sizeBytes": 26970,
-      "baselineSha256": "d51769eab774e9d9017557b68548104574988c541f995eb4eaaff7ddfa0fed33",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/sea-vibe-payroll-service.js",
-      "sha256": "257b8fcb57195d55df64d74579d256e0c05a4d0cc129f5e553346e183606e2da",
-      "sizeBytes": 15211,
-      "baselineSha256": "bca60ace20e9ad331e110a14713fa19b4a3f7c352bf86596f6963f6d67c8820e",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/sea-vibe-service.js",
-      "sha256": "95b1ca6a1319fe4ee54db0376948fb6b4ab832461b15eeed39801e67cc623c47",
-      "sizeBytes": 108154,
-      "baselineSha256": "0c9f1e355a62dda0bbb4e6ff0bce80d888710108a2c4ff6cd3be4eade23c3877",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/sync-engine.js",
-      "sha256": "f056d80997d41fb89a4b09a96dd73fdad4f108b2de4989c902f269264558ae3b",
-      "sizeBytes": 11548,
-      "baselineSha256": "e558e99357c39cb362b6de8f91a1d09f2b424d581c67942b518a57e3d8feede3",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/users-service.js",
-      "sha256": "18ce46c692ce3dbdd63f785bb26c906788649e723eeaec6bc88579cc1d874c4d",
-      "sizeBytes": 13870,
-      "baselineSha256": "c5d03971d7ee4db1c053529bdf3b490441532130a6dbef77e94dd57984702720",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/vehicle-treasury-service.js",
-      "sha256": "bcdd7837846c277ec07a96f25129047b787ffe3de51b7765829d7867d5b0e3b3",
-      "sizeBytes": 25421,
-      "baselineSha256": "8854a304f6a74c9ca1af3654511661fe46a206c12c580583f5d798a4a910b43d",
-      "runtimeFile": true
+      "runtimeFile": false
     },
     {
       "path": "index.html",
-      "sha256": "b4d031af3cf19ece6c338fc5750803ee18b9efc2325db28d75706296fe4ec61a",
-      "sizeBytes": 598522,
-      "baselineSha256": "33f86c1bc7d432a11c22d118f0a6f0a7f923d15e828c584a74812e1b06a21197",
+      "sha256": "5c30a801e5a28a32db1e15b4b8ce341e14428fca3c78fc0234f127593f883706",
+      "sizeBytes": 600216,
+      "baselineSha256": "b4d031af3cf19ece6c338fc5750803ee18b9efc2325db28d75706296fe4ec61a",
       "runtimeFile": true
     },
     {
       "path": "package.json",
-      "sha256": "e3f3b72c11f43cc2ec751f76d40afe99f935c9ce9e5ff15deb3f677dc43de8c1",
-      "sizeBytes": 9159,
-      "baselineSha256": "c0ef51f79073f2107ef906336a5b8a21b4377c6eb99b090efc3b247af58b1eaf",
+      "sha256": "f9fae0baecb965a20923dadef739b33d5a8365f3f750a00cf96ee21ae4eec5b9",
+      "sizeBytes": 9304,
+      "baselineSha256": "e3f3b72c11f43cc2ec751f76d40afe99f935c9ce9e5ff15deb3f677dc43de8c1",
       "runtimeFile": true
     },
     {
-      "path": "scripts/appt-completion-request-batches.test.mjs",
-      "sha256": "9af33e5b18c9dc15783971d1cac1d38d241e7e0acd99a89a7f11fcd59b85bea3",
-      "sizeBytes": 17392,
-      "baselineSha256": "0d490982e2dfb921a1131be4d87021df12abf9a3d823c47c60c959c83a7c9ca8",
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/appt-schedule-context-batches.test.mjs",
-      "sha256": "de752bd0ea1b5a915f0a453a7286aa8191421eaad4a2e555edc8609663d31b64",
-      "sizeBytes": 9316,
-      "baselineSha256": "327145fec47925431f89eb5edd980411a122f86189fa993e759a3d44e4c79205",
-      "runtimeFile": false
-    },
-    {
       "path": "scripts/p5-visible-finance-reads.test.mjs",
-      "sha256": "f28fc97f9d85e5d10e27794f8ff261036f9ec1e694e4edd0f28c70c106be1bd4",
-      "sizeBytes": 27342,
-      "baselineSha256": "d132c7c1807852b98594427446c502f3cb74e77b95ad58cebb5e1ef1215984ae",
+      "sha256": "7bfe3561ad8c05b306420e94cd91dafa0864620f26d15ef3a078207b33285837",
+      "sizeBytes": 27380,
+      "baselineSha256": "f28fc97f9d85e5d10e27794f8ff261036f9ec1e694e4edd0f28c70c106be1bd4",
       "runtimeFile": false
     },
     {
-      "path": "scripts/read-sync-audit.mjs",
-      "sha256": "9b2d7a989b55b6a0783f37f4c55a0defd240491ce191c20bd57aca130bf98073",
-      "sizeBytes": 9156,
+      "path": "scripts/payroll-browser-check.mjs",
+      "sha256": "559d7bbf1c976ebc672aa3233fe5719563bb15ad7be1642498e9172ce526e34d",
+      "sizeBytes": 14240,
       "baselineSha256": null,
       "runtimeFile": false
     },
     {
-      "path": "scripts/read-sync-diagnostics.test.mjs",
-      "sha256": "06feb75c86aaa4e78f6866ab8c6edea482c38dcdc0a68001dcbb6a14a3513fa0",
-      "sizeBytes": 2867,
+      "path": "scripts/payroll-dom-fixture.mjs",
+      "sha256": "37d9e36b8a107b76c7c78126e3ca275fc58a0f9aee2d4710982ddee1910225e4",
+      "sizeBytes": 3427,
       "baselineSha256": null,
       "runtimeFile": false
     },
     {
-      "path": "scripts/read-sync-domains.test.mjs",
-      "sha256": "9eceb9f0115c4fbabc1f38843ddd4d62fb0e7e6162ff2b6fe3dac2b3bf8bcf5a",
-      "sizeBytes": 15587,
+      "path": "scripts/payroll-live-readonly.js",
+      "sha256": "59a87834fc1516412235c7a299fda8920e9e7bd6c9d69424aab0220e7dee76a3",
+      "sizeBytes": 2254,
       "baselineSha256": null,
       "runtimeFile": false
     },
     {
-      "path": "scripts/read-sync-engine.test.mjs",
-      "sha256": "edbf3519817cacadd20865d63e3eff0e55c265c139fc61a35b5d0a0b4a5075be",
-      "sizeBytes": 11516,
+      "path": "scripts/payroll-reports.test.mjs",
+      "sha256": "315b796578127d7bd88c504d726996f4f44bcc70c4b4b2badaeb0053d50216b8",
+      "sizeBytes": 21343,
       "baselineSha256": null,
       "runtimeFile": false
     },
     {
-      "path": "scripts/read-sync-fixture.mjs",
-      "sha256": "20dc62cac5faf2e3d125ea42af3cc6b73f6bd02fa19fc8fb5c97f3db509ec25c",
-      "sizeBytes": 7329,
+      "path": "scripts/payroll-source-audit.mjs",
+      "sha256": "62b021793a4ec0b2784ef3f63dbd9ceeab46f1a7310e2f7f661f0b93cb88cadf",
+      "sizeBytes": 6949,
       "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/read-sync-passive.js",
-      "sha256": "e177c76792f0420f733ee86dbb72012bff228dd60b31f74333b573ea36ea70f7",
-      "sizeBytes": 1927,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/read-sync-queue-status.js",
-      "sha256": "8e0dfafec5ad0aa8d2e05c36025007c3e6611d0d6d98bd4f7dad6e79a9baed0f",
-      "sizeBytes": 1166,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/read-sync-queue.test.mjs",
-      "sha256": "37c85d2dd3c3dbbb43fcbe33d3b2cabf0bd2d9e51b7e12f67e504cf89a13e4b5",
-      "sizeBytes": 9629,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/read-sync-transport.test.mjs",
-      "sha256": "60714b180552a70498de496f7a105ef93dc9eb878d9db8fbd9c9ef3cb192ef93",
-      "sizeBytes": 7991,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/read-sync-visible-read.js",
-      "sha256": "545cd02a18732213b1b0f525d8e8ce1ce5f9daa340ca2dd4fe4880f06f6d5585",
-      "sizeBytes": 3151,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/sync-queue-recovery-check.mjs",
-      "sha256": "4414c4bafac4c94fd9444604c99e48bf20d2ed9f7f6c6977360d8d688efa6c57",
-      "sizeBytes": 1744,
-      "baselineSha256": "438979b16ef244ffcd823512f239a5f37cfe0560d99d2f9056d47c4dc7b9a2c1",
       "runtimeFile": false
     },
     {
       "path": "service-worker.js",
-      "sha256": "b361c8c2648f1c17e52a403f5a54ddfba3dc7a585c03b7828248c42fd62003a7",
-      "sizeBytes": 13961,
-      "baselineSha256": "345b54d6cb7212914d9ff6c8c709a54cc3dc26dfb329725fde7a492f5265e70f",
+      "sha256": "b3747d515f4dc20ee5513ba12e99932eaa9a5f4d0b36755f4b07fc74732a2321",
+      "sizeBytes": 14007,
+      "baselineSha256": "b361c8c2648f1c17e52a403f5a54ddfba3dc7a585c03b7828248c42fd62003a7",
       "runtimeFile": true
     },
     {
       "path": "version.json",
-      "sha256": "b8a2ada13e0dd1b72690b0313a3a884c53b165ad208190bda1434059c83e1a27",
-      "sizeBytes": 1579,
-      "baselineSha256": "7527b154e88deed5c7c58619e4af519a8bbd10e7cc66ce3954782d4a7c25935b",
+      "sha256": "5739006fff115bf1558bb8be016c88fbc6a6a6f6cca70f32d9a1ba3775ca7295",
+      "sizeBytes": 1045,
+      "baselineSha256": "b8a2ada13e0dd1b72690b0313a3a884c53b165ad208190bda1434059c83e1a27",
       "runtimeFile": true
     }
   ],
   "protectedUnchangedFiles": [
+    {
+      "path": "assets/js/read-batches.js",
+      "sha256": "a90fba77b5983ece79c7cd9427ac2ae735144dd0953dae3337526ee09ad6a10b"
+    },
+    {
+      "path": "assets/js/sync-engine.js",
+      "sha256": "f056d80997d41fb89a4b09a96dd73fdad4f108b2de4989c902f269264558ae3b"
+    },
+    {
+      "path": "assets/js/offline-queue.js",
+      "sha256": "23b8876335cfce562f09094412bf34727daa60b5815434af9906aade801523fd"
+    },
     {
       "path": "assets/js/smart-cache.js",
       "sha256": "380eaaee3475531ce5df7e940c010df8728e754c6c5b2db6a3530f24f6ba5aed"
@@ -288,32 +146,24 @@
       "sha256": "0b296376fa1ecfceb7bdf22faaf2ade153ddba6444be80881b18e5aa9e393ce6"
     },
     {
-      "path": "assets/js/supabase-client.js",
-      "sha256": "34cc429b1c11af202dbd80f5c932f0c977c24d72f673ece4d0e1451d13cd3539"
-    },
-    {
       "path": "assets/js/permission-engine.js",
       "sha256": "581d921650554a483b8774c6f9fb13f2d764833427bd36f7d009ed2a0df0c8b6"
-    },
-    {
-      "path": "assets/js/permissions.js",
-      "sha256": "433c463180df94420c706fe55a5a13b3b8d69c6d1c92b59c0ad4674946e91f34"
     },
     {
       "path": "assets/js/permissions-service.js",
       "sha256": "e214a971a0740da9cae7b82ed2956a7998ea0095e9575e59def664b47926372a"
     },
     {
-      "path": "assets/js/attachment-upload.js",
-      "sha256": "801dc4acdd24733f0576ae1c64dba7cc5ab7b9bfdde67ff2b06d90d137d0a0fe"
+      "path": "assets/js/data-access-scope.js",
+      "sha256": "73c9754937cfdea09d1c8c0dc4e3506f82f325940250b63b2bd3a12a66bf534e"
     },
     {
       "path": "assets/js/attachment-management.js",
       "sha256": "9501a86457512a64b2d41f9be4d4f754d29ec05e41fc34b3006cb3f0b71cb13f"
     },
     {
-      "path": "assets/js/notification-center-service.js",
-      "sha256": "274fbfecd28bf7318b817f6adbbea04ae94d01526e842d6ddb259f7a7941de2d"
+      "path": "assets/js/attachment-upload.js",
+      "sha256": "801dc4acdd24733f0576ae1c64dba7cc5ab7b9bfdde67ff2b06d90d137d0a0fe"
     },
     {
       "path": "assets/js/app.js",
@@ -330,10 +180,29 @@
     {
       "path": "assets/js/obligations-mobile.js",
       "sha256": "1705e3e894d10afdf102a5ffd0427e18985948a5e19e940580896c127161394a"
+    },
+    {
+      "path": "assets/js/sales-invoices-service.js",
+      "sha256": "1c561e3b23e12878152a29c83f99e4e93b9a51289dc4b94c1030f370a7e4d5ed"
+    },
+    {
+      "path": "assets/js/installations-service.js",
+      "sha256": "285678a2faa8f5140c6668f8aafe8a08994e8b4f6b5aa3398749e84edf36b70e"
+    },
+    {
+      "path": "assets/js/sea-vibe-payroll-service.js",
+      "sha256": "257b8fcb57195d55df64d74579d256e0c05a4d0cc129f5e553346e183606e2da"
+    },
+    {
+      "path": "assets/js/sea-vibe-payroll.js",
+      "sha256": "1ba9ad9b56ef7c6e66bff675891b73a7b2de070e65f898705c4e40d81a50b67d"
+    },
+    {
+      "path": "assets/js/vehicle-treasury-service.js",
+      "sha256": "bcdd7837846c277ec07a96f25129047b787ffe3de51b7765829d7867d5b0e3b3"
     }
   ],
   "databaseChanges": false,
-  "productionDeployed": false,
-  "noBrowserDataDeletion": true,
-  "treasuryIntegrationAdded": false
+  "permissionChanges": false,
+  "productionDeployed": false
 }
