@@ -28,7 +28,7 @@
   }
 
   async function loadTaskCompletions(workDate) {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("daily_task_completions")
       .select(`
         id, task_key, work_date, user_id, representative_id,
@@ -36,7 +36,7 @@
         user_profile:user_profiles!daily_task_completions_user_profile_fkey(full_name, role, is_active),
         representative:sales_representatives(id, full_name, representative_code, is_active)
       `)
-      .eq("work_date", workDate);
+      .eq("work_date", workDate).order('id'));
 
     if (error) throw new Error(`تعذر تحميل تنفيذ المهام: ${error.message}`);
     return data || [];
@@ -72,21 +72,21 @@
   }
 
   async function loadRepresentatives() {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("sales_representatives")
       .select("id, representative_code, full_name, is_active")
-      .order("full_name", { ascending: true });
+      .order("full_name", { ascending: true }).order('id'));
 
     if (error) throw new Error(`تعذر تحميل المندوبين: ${error.message}`);
     return data || [];
   }
 
   async function loadUsers() {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("user_profiles")
       .select("id, full_name, role, is_active, representative_id")
       .eq("is_active", true)
-      .order("full_name", { ascending: true });
+      .order("full_name", { ascending: true }).order('id'));
 
     if (error) throw new Error(`تعذر تحميل المستخدمين: ${error.message}`);
     return data || [];

@@ -1,6 +1,6 @@
 {
   "name": "petatoe-pet-care-mobile",
-  "version": "18.56.153",
+  "version": "18.56.154",
   "private": true,
   "description": "Native Android/iOS packaging layer for PETATOE.",
   "scripts": {
@@ -96,7 +96,9 @@
     "check:r44r38r20r32r2": "node scripts/p5-13-8-72-r44r38r20r32r2-sea-vibe-trip-auto-expense-removal-check.mjs",
     "check:r44r38r20r35a1": "node scripts/phase-r44r38r20r35a1-sales-reports-accuracy-check.mjs",
     "check:p3": "node --test scripts/p3-notifications-runtime.test.mjs",
-    "check:appt-completion-context": "node scripts/appt-completion-request-batches.test.mjs"
+    "check:appt-completion-context": "node scripts/appt-completion-request-batches.test.mjs",
+    "check:read-sync": "node --test scripts/read-sync-transport.test.mjs scripts/read-sync-engine.test.mjs scripts/read-sync-domains.test.mjs scripts/read-sync-diagnostics.test.mjs scripts/read-sync-queue.test.mjs",
+    "check:read-sync-source": "node scripts/read-sync-audit.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

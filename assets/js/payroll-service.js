@@ -302,6 +302,7 @@
 
   async function refreshActiveContexts(){
     lifecycleReads.invocations++;
+    const errors=[];
     const contexts=[...activeContexts.entries()];
     for(const [kind,context] of contexts){
       if(!canRefreshVisibleContext(context))continue;
@@ -318,11 +319,12 @@
         else if(kind==='commissions'&&values[0]==='range')fetcher=()=>rpcOnline('get_commission_management_workspace_range',{p_from:values[1],p_to:values[2]},'payroll.error.loadCommissionManagement','تعذر تحميل إدارة العمولات');
         else if(kind==='commissions'&&values[0]==='month')fetcher=()=>rpcOnline('get_commission_management_workspace',{p_month:values[1]},'payroll.error.loadCommissionManagement','تعذر تحميل إدارة العمولات');
         if(fetcher){lifecycleReads.refreshCalls++;await fetchAndPersist(kind,context,fetcher,{emit:true});}
-      }catch(error){console.warn(`Payroll ${kind} lifecycle refresh skipped:`,error);}
+      }catch(error){errors.push(error);console.warn(`Payroll ${kind} lifecycle refresh skipped:`,error);}
     }
+    if(errors.length)throw errors[0];
   }
 
-  window.KYUMSyncEngine?.register?.('payroll',async()=>refreshActiveContexts());
+  window.KYUMSyncEngine?.register?.('payroll',async()=>refreshActiveContexts(),{isActive:()=>[...activeContexts.values()].some(canRefreshVisibleContext)});
 
   window.PayrollService=Object.freeze({
     runtimeVersion:'P5',

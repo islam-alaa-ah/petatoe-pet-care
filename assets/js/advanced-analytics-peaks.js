@@ -30,9 +30,9 @@ function status(k){if($('a17PeakStatus'))$('a17PeakStatus').textContent=t(k);}
 async function load(){if(loading)return;reset();if(!permitted()){entries=null;status('peakDenied');return;}if(navigator.onLine===false||!window.customerSupabase?.from||typeof window.InstallationsServiceSafe?.operationalReport!=='function'){entries=null;status('peakFailed');return;}
  loading=true;entries=null;status('peakLoading');$('a17PeakLoad').disabled=true;
  try{
-  const report=await window.InstallationsServiceSafe.operationalReport({});if(!Array.isArray(report?.rows)||report.rows.length>=1000)throw Error('UNVERIFIED_OPERATIONAL_ROWS_OR_PAGINATION_LIMIT');
+  const report=await window.InstallationsServiceSafe.operationalReport({});if(!Array.isArray(report?.rows)||report.readComplete!==true)throw Error('UNVERIFIED_OPERATIONAL_ROWS_OR_PAGINATION_LIMIT');
   const ids=new Set(),rows=[];for(const row of report.rows){const id=String(row?.id||'');if(!id||ids.has(id))throw Error('INVALID_OR_DUPLICATE_ID');ids.add(id);rows.push({id,scheduledDate:String(row.scheduledDate||'').slice(0,10)});}
-  const timeMap=new Map();for(let i=0;i<rows.length;i+=100){const chunk=rows.slice(i,i+100).map(r=>r.id);const {data,error}=await window.customerSupabase.from('installation_requests').select('id,scheduled_time').in('id',chunk);
+  const timeMap=new Map();for(let i=0;i<rows.length;i+=75){const chunk=rows.slice(i,i+75).map(r=>r.id);const {data,error}=await window.customerSupabase.from('installation_requests').select('id,scheduled_time').in('id',chunk);
    if(error||!Array.isArray(data))throw Error('TIME_QUERY_FAILED: '+(error?.message||'invalid response'));
    for(const v of data){const id=String(v.id||'');if(!ids.has(id)||timeMap.has(id))throw Error('INVALID_TIME_ROW');timeMap.set(id,v.scheduled_time);}
    if(chunk.some(id=>!timeMap.has(id)))throw Error('INCOMPLETE_TIME_PAGE');

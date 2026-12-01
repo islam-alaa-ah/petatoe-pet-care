@@ -1,0 +1,2009 @@
+{
+  "phase": "READSYNC-01",
+  "release": "18.56.154",
+  "status": "SOURCE_AUDIT_PASS",
+  "sourceFileCount": 95,
+  "runtimeAssetCount": 138,
+  "querySites": [
+    {
+      "file": "assets/js/advanced-analytics-peaks.js",
+      "line": 35,
+      "field": "id",
+      "function": "load",
+      "classification": "75-id-chart-reader"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "line": 190,
+      "field": "representative_id",
+      "function": "fetchFollowupsFromNetwork",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "line": 272,
+      "field": "representative_id",
+      "function": "listDailyPerformanceFollowups",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 372,
+      "field": "id",
+      "function": "scheduleContextRows",
+      "classification": "existing-75-id-context-reader"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 408,
+      "field": "status",
+      "function": "scheduleList",
+      "classification": "fixed-status-or-setting-list"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 446,
+      "field": "status",
+      "function": "schedulePlan",
+      "classification": "fixed-status-or-setting-list"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 454,
+      "field": "visit_id",
+      "function": "schedulePlan",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 455,
+      "field": "visit_id",
+      "function": "schedulePlan",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 536,
+      "field": "status",
+      "function": "executionWorkspace",
+      "classification": "fixed-status-or-setting-list"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 548,
+      "field": "id",
+      "function": "executionWorkspace",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1154,
+      "field": "status",
+      "function": "exceptionList",
+      "classification": "fixed-status-or-setting-list"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1162,
+      "field": "installation_team_id",
+      "function": "teamAssignmentHistory",
+      "classification": "existing-75-id-paged-history-reader"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1216,
+      "field": "installation_request_id",
+      "function": "operationalReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1315,
+      "field": "status",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1315,
+      "field": "installation_request_id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1324,
+      "field": "visit_id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1325,
+      "field": "installation_request_id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1326,
+      "field": "installation_request_id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1330,
+      "field": "installation_request_id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1347,
+      "field": "id",
+      "function": "installationSummaryReport",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "line": 299,
+      "field": "event_key",
+      "function": "saveConfig",
+      "classification": "existing-write-not-auto-split"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "line": 219,
+      "field": "representative_id",
+      "function": "fetchQuotationsFromNetwork",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "line": 309,
+      "field": "representative_id",
+      "function": "listDailyPerformanceQuotations",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 182,
+      "field": "id",
+      "function": "fetchListFromNetwork",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 190,
+      "field": "installation_request_id",
+      "function": "fetchListFromNetwork",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 191,
+      "field": "installation_request_id",
+      "function": "fetchListFromNetwork",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/system-settings-service.js",
+      "line": 9,
+      "field": "setting_key",
+      "function": "loadSettings",
+      "classification": "fixed-status-or-setting-list"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 26,
+      "field": "user_id",
+      "function": "listUsers",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 27,
+      "field": "user_id",
+      "function": "listUsers",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 28,
+      "field": "user_id",
+      "function": "listUsers",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 29,
+      "field": "user_id",
+      "function": "listUsers",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 30,
+      "field": "user_id",
+      "function": "listUsers",
+      "classification": "shared-bounded-paged-read"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "line": 222,
+      "field": "id",
+      "function": "attachExpenseVersions",
+      "classification": "75-id-version-reader"
+    }
+  ],
+  "rpcSites": [
+    {
+      "file": "assets/js/advanced-analytics-customers.js",
+      "line": 39,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/advanced-analytics-customers.js",
+      "line": 149,
+      "name": "daily_last_sale_snapshot_r44r26"
+    },
+    {
+      "file": "assets/js/advanced-analytics-service-finance.js",
+      "line": 31,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/advanced-analytics.js",
+      "line": 19,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/app.js",
+      "line": 5909,
+      "name": "log_business_activity_event"
+    },
+    {
+      "file": "assets/js/app.js",
+      "line": 8368,
+      "name": "finalize_admin_import_override"
+    },
+    {
+      "file": "assets/js/app.js",
+      "line": 8612,
+      "name": "begin_admin_import_override"
+    },
+    {
+      "file": "assets/js/appointment-contact-data-service.js",
+      "line": 34,
+      "name": "appointment_contact_summary_report"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "line": 38,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "line": 47,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "line": 57,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "line": 71,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/attachment-upload.js",
+      "line": 18,
+      "name": "petatoe_attachment_upload_am2"
+    },
+    {
+      "file": "assets/js/cars-teams-reports.js",
+      "line": 28,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/customer-reports-overview.js",
+      "line": 191,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "line": 125,
+      "name": "list_crm_sync_tombstones"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "line": 380,
+      "name": "check_customer_phone_ownership"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "line": 519,
+      "name": "delete_crm_entity_safe"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "line": 682,
+      "name": "import_customers_batch"
+    },
+    {
+      "file": "assets/js/daily-activity-service.js",
+      "line": 47,
+      "name": "touch_daily_employee_session"
+    },
+    {
+      "file": "assets/js/daily-activity-service.js",
+      "line": 87,
+      "name": "end_daily_employee_session"
+    },
+    {
+      "file": "assets/js/daily-alerts-service.js",
+      "line": 55,
+      "name": "sync_daily_operational_alerts"
+    },
+    {
+      "file": "assets/js/daily-operations-service.js",
+      "line": 139,
+      "name": "get_daily_permission_owned_crm_snapshot"
+    },
+    {
+      "file": "assets/js/daily-suggestions-service.js",
+      "line": 46,
+      "name": "get_daily_customer_suggestions"
+    },
+    {
+      "file": "assets/js/daily-suggestions-service.js",
+      "line": 85,
+      "name": "get_daily_customer_suggestions_team_summary"
+    },
+    {
+      "file": "assets/js/daily-suggestions-service.js",
+      "line": 112,
+      "name": "complete_daily_customer_suggestion"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "line": 82,
+      "name": "list_crm_sync_tombstones"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "line": 470,
+      "name": "delete_crm_entity_safe"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "line": 115,
+      "name": "save_installation_team_assignment_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 183,
+      "name": "save_customer_appointment_location_defaults"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 190,
+      "name": "save_customer_appointment_location_notes"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 201,
+      "name": "get_customer_appointment_defaults"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 249,
+      "name": "create_petatoe_appointment"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 267,
+      "name": "update_petatoe_appointment"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 288,
+      "name": "update_installation_request_with_services"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 346,
+      "name": "update_installation_request_with_services"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 407,
+      "name": "get_installation_schedule_global"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 470,
+      "name": "installation_team_assignment_at"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 494,
+      "name": "schedule_installation_request_multi_day"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 500,
+      "name": "get_installation_schedule_day_locks"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 501,
+      "name": "set_installation_schedule_day_lock"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 502,
+      "name": "get_installation_technician_booked_times"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 502,
+      "name": "get_installation_team_booked_times"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 503,
+      "name": "cancel_installation_request_schedule"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 518,
+      "name": "is_installation_schedule_day_locked"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 519,
+      "name": "get_installation_technician_booked_times"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 525,
+      "name": "schedule_installation_request_visit"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 800,
+      "name": "sync_installation_execution_transition_v2"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 878,
+      "name": "return_installation_execution_to_schedule"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 942,
+      "name": "complete_installation_collection_stage_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 959,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 970,
+      "name": "get_installation_execution_visit_quantity_summary"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 982,
+      "name": "get_installation_execution_group_invoice_financials"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 999,
+      "name": "update_installation_completion_workspace"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1008,
+      "name": "get_installation_completion_collection_recovery_state"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1021,
+      "name": "recover_installation_completion_collection_stage_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1040,
+      "name": "confirm_installation_actual_quantities_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1059,
+      "name": "confirm_installation_execution_and_create_invoice_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1072,
+      "name": "cancel_installation_execution_visit_confirmation_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1080,
+      "name": "get_installation_completion_execution_files"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1080,
+      "name": "get_installation_completion_invoice_markers"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1100,
+      "name": "get_installation_execution_visit_quantity_summary"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1101,
+      "name": "get_installation_execution_visit_quantity_summary"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1148,
+      "name": "save_installation_completion_and_invoice_safe_v1"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1155,
+      "name": "save_installation_revisit_schedule_v2"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1486,
+      "name": "appointment_historical_monthly_payment_summary_r44r38r20"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1504,
+      "name": "appointment_historical_invoice_report_r44r38r20"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "line": 1556,
+      "name": "appointment_historical_service_sales_analysis_r44r38r20"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "line": 260,
+      "name": "emit_notification_event"
+    },
+    {
+      "file": "assets/js/obligations-service.js",
+      "line": 10,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/obligations.js",
+      "line": 67,
+      "name": "obligations_can"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "line": 145,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "line": 81,
+      "name": "list_crm_sync_tombstones"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "line": 520,
+      "name": "delete_crm_entity_safe"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 175,
+      "name": "sales_invoices_historical_registry_r44r38r20"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 217,
+      "name": "get_manual_sales_invoice_catalog"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 239,
+      "name": "create_manual_sales_invoice"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 249,
+      "name": "create_sales_invoice_from_quotation"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 261,
+      "name": "create_sales_invoice_from_installation_visit_safe_v1"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 269,
+      "name": "get_sales_invoice_edit_workspace"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 296,
+      "name": "update_sales_invoice_full_v1"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "line": 313,
+      "name": "update_sales_invoice_registry_v2"
+    },
+    {
+      "file": "assets/js/sales-reports.js",
+      "line": 751,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "line": 126,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 141,
+      "name": "get_sea_vibe_customers_r44r15"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 150,
+      "name": "sea_vibe_commission_employee_options_r44r7"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 293,
+      "name": "sync_sea_vibe_mutation_v2"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 410,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 411,
+      "name": "sea_vibe_delete_expense_batch"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 420,
+      "name": "sea_vibe_set_trip_commission_exclusion_r44r38r20r32"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 446,
+      "name": "sea_vibe_set_expense_catalog_account_r44r11"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 476,
+      "name": "sea_vibe_save_chart_account_r44r11"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 487,
+      "name": "save_sea_vibe_customer_r44r13"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 497,
+      "name": "delete_sea_vibe_customer_r44r15"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 515,
+      "name": "ensure_sea_vibe_trip_customer_r44r14"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 524,
+      "name": "preview_sea_vibe_trip_serial_r44r13"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 527,
+      "name": "sea_vibe_save_commission_rule_r44r7"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 528,
+      "name": "sea_vibe_delete_commission_rule_r44r10"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 529,
+      "name": "preview_sea_vibe_commission_rule_backfill_r44r11"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 530,
+      "name": "sea_vibe_backfill_commission_rule_r44r11"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 542,
+      "name": "sea_vibe_zawel_topup_update"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 543,
+      "name": "sea_vibe_zawel_topup_delete"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 547,
+      "name": "sea_vibe_fuel_topup_update"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 548,
+      "name": "sea_vibe_fuel_topup_delete"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 550,
+      "name": "sea_vibe_fuel_settlement_preview_r44r4"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 551,
+      "name": "sea_vibe_apply_fuel_settlement_r44r4"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 552,
+      "name": "sea_vibe_update_fuel_settlement_config_r44r4"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 580,
+      "name": "sea_vibe_save_treasury_voucher_r44r13"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 592,
+      "name": "sea_vibe_account_statement_accounts_r44r38r15"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 601,
+      "name": "sea_vibe_account_statement_r44r38r15"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 608,
+      "name": "sea_vibe_trial_balance_r44r38r19"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 615,
+      "name": "sea_vibe_income_statement_r44r38r19"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 621,
+      "name": "sea_vibe_balance_sheet_r44r38r19"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 626,
+      "name": "sea_vibe_journal_chart_accounts_r44r14r1"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "line": 646,
+      "name": "sea_vibe_save_manual_journal_r44r14"
+    },
+    {
+      "file": "assets/js/services-reports.js",
+      "line": 24,
+      "name": "sales_reports_rows_r44r38r20r35"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "line": 88,
+      "name": "prune_crm_sync_tombstones_safe"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "line": 90,
+      "name": "prune_sync_queue_watermark_metadata_safe"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "line": 113,
+      "name": "ack_sync_client_watermark"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "line": 213,
+      "name": "ack_sync_queue_watermark_v2"
+    },
+    {
+      "file": "assets/js/system-health-service.js",
+      "line": 10,
+      "name": "get_system_health_snapshot"
+    },
+    {
+      "file": "assets/js/system-health-service.js",
+      "line": 17,
+      "name": "get_sync_retention_observability_snapshot"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 163,
+      "name": "save_user_data_access_scope"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "line": 175,
+      "name": "save_installation_data_access_scope"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "line": 350,
+      "name": "get_vehicle_treasury_workspace_v2"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "line": 376,
+      "name": "add_vehicle_treasury_expense_idempotent"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "line": 410,
+      "name": "(dynamic)"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "line": 534,
+      "name": "delete_vehicle_treasury_expense"
+    }
+  ],
+  "knownGrowingReadFiltersBounded": true,
+  "financialCommandFunctions": [
+    {
+      "file": "assets/js/advanced-analytics-customers.js",
+      "function": "sales",
+      "unchanged": true,
+      "sha256": "4fbbbdaeafd17840c413f42ab5a3590f262d725224d80d7b5c692bb76029ca0d"
+    },
+    {
+      "file": "assets/js/advanced-analytics-customers.js",
+      "function": "dailyActivitySnapshot",
+      "unchanged": true,
+      "sha256": "765d4ef6bc85176a74caf17c975da4b07fd34fe223f95cdd6d4c0b767ecc10d3"
+    },
+    {
+      "file": "assets/js/advanced-analytics-service-finance.js",
+      "function": "load",
+      "unchanged": true,
+      "sha256": "fed0e7878ba19f884d51f538bc0f7c20d9d8886941cc038e00977be1f0f423cc"
+    },
+    {
+      "file": "assets/js/advanced-analytics.js",
+      "function": "load",
+      "unchanged": true,
+      "sha256": "ea1c250c04ab77e1b2b646c6792135d7c65f26880c3a5dabbe04d49714b665a1"
+    },
+    {
+      "file": "assets/js/app.js",
+      "function": "logWhatsappBusinessActivity",
+      "unchanged": true,
+      "sha256": "013baafa82a07c6d43fe3575761583472e6367b39bd8cf412d46aaa10ce7ee2a"
+    },
+    {
+      "file": "assets/js/app.js",
+      "function": "finalizeCustomerImportOverrideAudit",
+      "unchanged": true,
+      "sha256": "88388c865f1bae95b4679f0d4c30483d8c9f5fb46f00b3e4ea3bf2b2f2f6db8c"
+    },
+    {
+      "file": "assets/js/appointment-contact-data-service.js",
+      "function": "getReportSummary",
+      "unchanged": true,
+      "sha256": "b2184b2ad7f427435f63a5a60140325edf1308e27b86293d718f51e631691ad9"
+    },
+    {
+      "file": "assets/js/appointment-contact-data-service.js",
+      "function": "saveForDate",
+      "unchanged": true,
+      "sha256": "093f32cb89fd0f9d0862da369b3009d637995e2217c598afe97309cae718f68b"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "function": "validateRows",
+      "unchanged": true,
+      "sha256": "fbae5602800d14704affe55b888859ecca6e17d9e25f69480831d88e667d1d6d"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "function": "planCustomerCreation",
+      "unchanged": true,
+      "sha256": "7a1eae01b28c9cc6f8a11f980097c0ffa35ed881ed3ed0ffe39af6c39101b93c"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "function": "importRows",
+      "unchanged": true,
+      "sha256": "7e7cd6925369fd7fc03d7b6a9787ccba22f7b42a24015db40d1b96e8efffc8e5"
+    },
+    {
+      "file": "assets/js/appointment-historical-import-service.js",
+      "function": "getImportResult",
+      "unchanged": true,
+      "sha256": "51d0e4869ff78530fabb9c9b2ee27e9dda16e364c0af4dac8d821c0444b54381"
+    },
+    {
+      "file": "assets/js/attachment-upload.js",
+      "function": "rpc",
+      "unchanged": true,
+      "sha256": "927b5d26c0c3c5d12140bfad64c0a52218777f8a876b874470710912c0e09921"
+    },
+    {
+      "file": "assets/js/attachment-upload.js",
+      "function": "perform",
+      "unchanged": true,
+      "sha256": "b239596e6253545cadb52f588262f38ef9ba2fba81817f41357cfa6b44cb31ff"
+    },
+    {
+      "file": "assets/js/cars-teams-reports.js",
+      "function": "load",
+      "unchanged": true,
+      "sha256": "d069b3cb2b142fb2b85a0fdb74390f7f69cb1acfa759385fe0a137cf69e9dfe2"
+    },
+    {
+      "file": "assets/js/customer-reports-overview.js",
+      "function": "getSales",
+      "unchanged": true,
+      "sha256": "f9f18caa6b4dc4d03dbdd6b18e6b9523dc55aea3c978a784b1ddb0a9836d8825"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "saveCustomerOnline",
+      "unchanged": true,
+      "sha256": "98b0871c7cf314540a6e9c09ea05bdf10fc6674174b08c0118245305b958f750"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "deleteCustomerSafeOnline",
+      "unchanged": true,
+      "sha256": "b5c42f307b9ff3e868079b1ea9c1e2f78e2a4ca8d43c91c026da782dc0b5cca7"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "deleteCustomerLegacyOnline",
+      "unchanged": true,
+      "sha256": "e6adff4074b2f46b388714b6fe81495e2bcdbc80e6f6feb644630c3147d6f45a"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "0f2cd0e9eabf8285d546de87ed7e1d14441cece260da2ffc0d5770b4c0ed36a3"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "saveImportedRequest",
+      "unchanged": true,
+      "sha256": "706675272f10184504a0e5b2254d74a3704e6c9b711fad0cb1788c7b3b258e93"
+    },
+    {
+      "file": "assets/js/customers-service.js",
+      "function": "importCustomers",
+      "unchanged": true,
+      "sha256": "b3b6a9c6c2fad57961b0b7b63714bc396374286e7d2a514f3ddcceee8b11bbbe"
+    },
+    {
+      "file": "assets/js/daily-activity-service.js",
+      "function": "heartbeat",
+      "unchanged": true,
+      "sha256": "512037439e002eeb14be5215722b4f269a7b502227e1e8fde0b6bad808ce35a0"
+    },
+    {
+      "file": "assets/js/daily-activity-service.js",
+      "function": "endDay",
+      "unchanged": true,
+      "sha256": "1dc740b2912e53ee3754e2c64a4e0df4e15e00d6921a9d97b44d2462f824fc87"
+    },
+    {
+      "file": "assets/js/daily-alerts-service.js",
+      "function": "sync",
+      "unchanged": true,
+      "sha256": "91386e73353ef4de5d6fa6a5d336faad704b900112a1e30fa715b6171c03b79a"
+    },
+    {
+      "file": "assets/js/daily-alerts-service.js",
+      "function": "act",
+      "unchanged": true,
+      "sha256": "a9413af5529513368c42bae1dbf82bd29f95cb117c4e6a9a85f10647abcd1943"
+    },
+    {
+      "file": "assets/js/daily-operations-service.js",
+      "function": "setTaskStateOnline",
+      "unchanged": true,
+      "sha256": "2ad996eaa166c7023a083b04d0650ee2cd3d90f3d3469aab2b768f233970005f"
+    },
+    {
+      "file": "assets/js/daily-operations-service.js",
+      "function": "saveTargetsOnline",
+      "unchanged": true,
+      "sha256": "eaf4b222151c6c7b7c6ad8aaa0001f10b97e4b22b458c1e512dd492e53e82907"
+    },
+    {
+      "file": "assets/js/daily-operations-service.js",
+      "function": "saveManagerNoteOnline",
+      "unchanged": true,
+      "sha256": "49a4c71b6963fb412b39e578cd8d739681540dc75889125629a0d3399f1f8930"
+    },
+    {
+      "file": "assets/js/daily-suggestions-service.js",
+      "function": "complete",
+      "unchanged": true,
+      "sha256": "43c6370135cb65fbb62beeb5adb07de67a3eeb5a4443580ea335f6c922829845"
+    },
+    {
+      "file": "assets/js/employee-report-settings-service.js",
+      "function": "save",
+      "unchanged": true,
+      "sha256": "d8b15a5d2142f40c6951e15c2a77c9d4f435e15cb25baf17e8eb51ab024c4949"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "function": "saveFollowupOnline",
+      "unchanged": true,
+      "sha256": "25e1e20ccda01880d56e502a2d8aed2e5d0bf511e041aae490328387e528af47"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "function": "deleteFollowupSafeOnline",
+      "unchanged": true,
+      "sha256": "55ca814a3306ef841590e9ae827270510e95cfc1189a1190733c30702820c57c"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "function": "deleteFollowupLegacyOnline",
+      "unchanged": true,
+      "sha256": "90f4f3ea039ffef0c244db15b6807623ca809f1d071ac849d64005ab8a83e585"
+    },
+    {
+      "file": "assets/js/followups-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "d66e8d9a083b5c32cdcc14ad9587ef4f817736e8607a97d08d724cfdec992921"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "function": "saveTeam",
+      "unchanged": true,
+      "sha256": "5f6f5956f40976590581f38ac8a5b9da7a554d8f2c27ca748422aa9678db5641"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "function": "saveEmployee",
+      "unchanged": true,
+      "sha256": "401d113e9afa9221d49954d3e752bab3d883c010d5d381776cdc4b78e16e3078"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "function": "saveCar",
+      "unchanged": true,
+      "sha256": "9a4c3348eb4901b03beb0fe0cd21b7d18931195ca3fd3209d7413c06287e303c"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "function": "toggleMaster",
+      "unchanged": true,
+      "sha256": "e9fb4e114776590d464121d5e664c4544f980d74142a48e99b65eaa1ae734bf1"
+    },
+    {
+      "file": "assets/js/installation-settings-management.js",
+      "function": "removeMaster",
+      "unchanged": true,
+      "sha256": "79b93b49c559b4484ad29af3a7e720a46452f38d732ca5a6f693a558e61fa1e6"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveCustomerLocationDefaults",
+      "unchanged": true,
+      "sha256": "dba08bcd0c9e05971ab2a68c9418feb1388c5e6b9b4cfa850826b5eb22783519"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "createRequest",
+      "unchanged": true,
+      "sha256": "796123391ae87be1c07985757d965c1c1efecf57af94817df41ea515c55a8aee"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "updateRequest",
+      "unchanged": true,
+      "sha256": "5128126fecdafc427112b947a5df4a4435893f4d60b4a74589c802271f5daa33"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "updateRequestServices",
+      "unchanged": true,
+      "sha256": "197773a3ebc710296bea4958b50655ee468202729334651c9a3248a4f61dfd10"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "updateRequestContextServices",
+      "unchanged": true,
+      "sha256": "0d5ffde02709c3a3e7f61c4e3f13f2c56df88ec37a35938efd445aafa5c02b67"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "remove",
+      "unchanged": true,
+      "sha256": "fd68e782404dbed1aae4c152098fc1ead68924990f493dabf54212fbfbb2611c"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "teamAssignmentForDate",
+      "unchanged": true,
+      "sha256": "c8c308f9b0897925cdd0d759881120fda7399813ccce0797ea40a13a9060da2c"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "assignMultiDay",
+      "unchanged": true,
+      "sha256": "11342f6d8c2c38072a6b1365cabafe1323af8a286d64b45e14c5121e3a5a6338"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "setScheduleDayLock",
+      "unchanged": true,
+      "sha256": "74b52bb16688827f45463d60fa2d14f0d274f422302e1aea8118cafd52fc5e17"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "cancelSchedule",
+      "unchanged": true,
+      "sha256": "f60014a21047202f54e02bd2a62dcec86a4a9220d1f7e5339f7444f5f212027c"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "assign",
+      "unchanged": true,
+      "sha256": "453ce5674825f05b53eb0a059e44f9b4651944f0d6e53266433488a1a5e6b4a7"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveTechnician",
+      "unchanged": true,
+      "sha256": "10c5a7ac15dafb4a1e298f85b458c3a0395785931e5cd7f1e37deef95d4fc02b"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "removeTechnician",
+      "unchanged": true,
+      "sha256": "9c151f58c291b0646b2ee352924df7b7752c82c2756e909a8d092f39f515f2dc"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "callSafeExecutionTransitionServer",
+      "unchanged": true,
+      "sha256": "c130df11f297aa417140f382e9e6269f453a44f8f97cc1ee0809f01084661f3a"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "returnExecutionToSchedule",
+      "unchanged": true,
+      "sha256": "0e0c52077f1168c2541e25e325848e2c5787dbce67387c6866766e4bcae98bb7"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "completeCollectionStage",
+      "unchanged": true,
+      "sha256": "97b5e6df12513cda4a4388a56c71c3e1f055dabe9a596004789b8f6cc5553c2c"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "advanceExecution",
+      "unchanged": true,
+      "sha256": "2b3a7d275f0eec176c70aed9371839cb501c75552bca88009dd5af88007570eb"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "rawSaveCompletionWorkspace",
+      "unchanged": true,
+      "sha256": "372cf3f91b8fbc7787244dc72b337b9d07a0efe06a5cda6fcde4593633d20922"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "recoverCompletionCollectionStage",
+      "unchanged": true,
+      "sha256": "1dd202eed2f721502e8e0be7498ddf6d98ddf1b5687659c8ac36372527303c08"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "confirmActualQuantities",
+      "unchanged": true,
+      "sha256": "3e398b58eec4bde2d9efa4940e66bcb65fb977820e61dd1658efbafc7e643051"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "confirmActualQuantitiesAndInvoice",
+      "unchanged": true,
+      "sha256": "b4efe5712250971b755ccae803c9a2cb366631b6108408d278aae72fcec705f9"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "cancelConfirmedQuantity",
+      "unchanged": true,
+      "sha256": "d5368e72ccc5111750390989c7b299e8f2c736bbe24dbed1c2c52fe19afbb61f"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveCompletion",
+      "unchanged": true,
+      "sha256": "4ea490022db8d2a1984f4346e6efa9faa0447d52a08daeb5a3ed9f3540644e34"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveRevisit",
+      "unchanged": true,
+      "sha256": "3144a263345146c96585e2c1cc1f0e22dd103281f28f16cd09c458ed07d36427"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveSettingItem",
+      "unchanged": true,
+      "sha256": "dce55d73fc74d6bbf2cd52d994ab12b611605adbe1d5df13163f222ce5aeaf5b"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "toggleSettingItem",
+      "unchanged": true,
+      "sha256": "02dfa11b98cce92f769ded5784a1ebaf1fdab68bfe7008001a65cb5567dbd286"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "removeSettingItem",
+      "unchanged": true,
+      "sha256": "57ffe7a019358ed55cc700294e4c5ff5a91c15e67d88cc0c9cb40268f6e39177"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "saveSettings",
+      "unchanged": true,
+      "sha256": "0451cb2ea316e636d0a96cb8862003916c73544c180b1aab6a1e390d79e062c6"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "historicalMonthlyPaymentSummary",
+      "unchanged": true,
+      "sha256": "23cc488de1efc1f3df533fdf4ead628f0c40a2c360675be4d828100c06b7d036"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "historicalInvoiceReport",
+      "unchanged": true,
+      "sha256": "8acfa6ea44c4b1cfd68c97155e6d9c17531bc602186484dc17b2acee0d2e72a6"
+    },
+    {
+      "file": "assets/js/installations-service.js",
+      "function": "historicalServiceSalesAnalysis",
+      "unchanged": true,
+      "sha256": "948858ede27a2a578465e608cf976cdd07c379bb3085e4407b5fc05245a2742c"
+    },
+    {
+      "file": "assets/js/localization-center-service.js",
+      "function": "saveEntries",
+      "unchanged": true,
+      "sha256": "a57f31a859f4b87dcc86e828e814d2efed6fbb0985d580c0ce8bf099deb3bb01"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "markRead",
+      "unchanged": true,
+      "sha256": "4a71e0698d3ddf1984fae0051b14de425b3e6986810824efd533d72491b0f39f"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "markAllRead",
+      "unchanged": true,
+      "sha256": "8e16ca8c66b98b8e594c469ed64c6696bfec15377a96c01c4233be90acc61987"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "emit",
+      "unchanged": true,
+      "sha256": "312c4b519ad9dc007fb074f1b34d7860b3b8b048570ae3531f8e1cbadf960d06"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "saveConfig",
+      "unchanged": true,
+      "sha256": "4b70353cc63799465466c991162b6fa1771ff817ebb2d3b11be429c253ef1a70"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "enablePush",
+      "unchanged": true,
+      "sha256": "a47a4e424cf62869451118b28d1a63061a10509de8e35908b479efe1bdf6ea67"
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "function": "disablePush",
+      "unchanged": true,
+      "sha256": "ccf56def72899d9cbd45fcabe214e0e3957695d333329d475fe00ce4cfd9e33b"
+    },
+    {
+      "file": "assets/js/obligations-service.js",
+      "function": "rpc",
+      "unchanged": true,
+      "sha256": "e5328bd0e20b67038110d3cda69cdc83f0a8f7ce61b4b06574dec997e4ab3f03"
+    },
+    {
+      "file": "assets/js/obligations.js",
+      "function": "availability",
+      "unchanged": true,
+      "sha256": "f73a91492954c61caaf40ac409eaba14bb1c611d418d61c7e521e3b0448db860"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "rpcOnline",
+      "unchanged": true,
+      "sha256": "22ebf89c3557325696a46e95690efeb1b2537cf43305f23a48862ab5230669a8"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "prepareMonth",
+      "unchanged": true,
+      "sha256": "e3caa6815e6402b19df5fc94bf11b8c3c8249b51fde66bbfe32da2c6bdb05703"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "saveAdjustmentItems",
+      "unchanged": true,
+      "sha256": "9366a40cb89e5cfc31f8966bc65ff1cf69d8f67691a08bb9ef74c634aa83c2ee"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "transition",
+      "unchanged": true,
+      "sha256": "c0d1d1f4d778af3376036d0b1b9beca833d1df2577492baa43cb0498fd009e8a"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "refreshCommissions",
+      "unchanged": true,
+      "sha256": "0dd0843f3e39b331748f092c156b7e0cb1657dc07078e29f4a7854b228acc264"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "saveEmployee",
+      "unchanged": true,
+      "sha256": "85a3e456a56e90818e16c9fe4e233e1e3141d992ea4dce70f3548cebd4fbc488"
+    },
+    {
+      "file": "assets/js/payroll-service.js",
+      "function": "saveTier",
+      "unchanged": true,
+      "sha256": "35b301f798fb00b385cd9c59ba4d951146da91dda74395d6845930192ca30326"
+    },
+    {
+      "file": "assets/js/permissions-service.js",
+      "function": "saveRolePermissions",
+      "unchanged": true,
+      "sha256": "99ede1db04a816d01361848e25f7760b9578f239bfb5970075e32d11538e97ce"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "function": "saveQuotationOnline",
+      "unchanged": true,
+      "sha256": "7a89024b55a1f6f9e0345124da8c4aa15d641ecb972170d1f01b9defdad0d2d4"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "function": "deleteQuotationSafeOnline",
+      "unchanged": true,
+      "sha256": "8a1737bf2e87e35ffe10b3509eb63c583ae7b38281bff37980b0030d42416780"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "function": "deleteQuotationLegacyOnline",
+      "unchanged": true,
+      "sha256": "9f3136eb6977528703161274c4323b6acbe78ba9d211a49a657c50221904af97"
+    },
+    {
+      "file": "assets/js/quotations-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "21c0814d22704cbc7b952b552526e0ffcf6a2600c4d0acc56ec0fbf83336f94f"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "saveRepresentative",
+      "unchanged": true,
+      "sha256": "f98079fd82e10eb969fc82e3a5a35f14c4db1a227ff6b64d5cae856c728d5f07"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "setRepresentativeStatus",
+      "unchanged": true,
+      "sha256": "8c2076d9d4aca5f0c1f16bf602a00c700b7d802d1e6d4161befda6cfa89e8d3c"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "deleteRepresentative",
+      "unchanged": true,
+      "sha256": "806a5d74454828f79252e3b045d5d903575ac2971bcb0314ee5e5e9d6e11c32c"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "saveReference",
+      "unchanged": true,
+      "sha256": "7ec16f4eb7388bee87cf23b9e2218b046192a8dc5ec616c92a9f77871e1d9f26"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "deleteReference",
+      "unchanged": true,
+      "sha256": "acb0488c4f8c0b3f5d55372fecca819c55a5482093dd3d28f7aa4053622dcb8f"
+    },
+    {
+      "file": "assets/js/reference-data-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "5175d0960fac80b18b7f80d0af2178a3a6ddf6b945f8fb4ac2238a1e3603a184"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "function": "createManual",
+      "unchanged": true,
+      "sha256": "5b7916ee8559dfd710cc781f87aeb83cbd4a7d35d17dc4e2fa16a4c9fabf0c7f"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "function": "createFromQuotation",
+      "unchanged": true,
+      "sha256": "b7a4797a5f39e1d8e21a00f3a59a69574d4d293073885d94f1541c85116ba25f"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "function": "createFromInstallationVisit",
+      "unchanged": true,
+      "sha256": "938324c0f820c2d35890eda0ab0422f64709343342ce3d42ae3505e4548c4904"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "function": "updateFullInvoice",
+      "unchanged": true,
+      "sha256": "82f21667f7c1d9f8afa9a6a3fd8c504bc2530ba76621cba8cbbe999368e4f132"
+    },
+    {
+      "file": "assets/js/sales-invoices-service.js",
+      "function": "updateInvoice",
+      "unchanged": true,
+      "sha256": "62f0c8ea5123161da6d952954b3f4815479d8ed8ab1803d950ca4d9628b7c518"
+    },
+    {
+      "file": "assets/js/sales-reports.js",
+      "function": "load",
+      "unchanged": true,
+      "sha256": "6a82db7b8a130b9069615a8b13bba68b48ed8a99017111c1c5e46a9cd79c8448"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "function": "rpcOnline",
+      "unchanged": true,
+      "sha256": "cc9effe3962376cc1794d207a59a587291018885b163a66e07e635217de3c37c"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "function": "saveEmployee",
+      "unchanged": true,
+      "sha256": "11159ed9a672a4821f613c8a0fdd9271b2f62e7baea58f686249a5d63683c786"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "function": "prepareMonth",
+      "unchanged": true,
+      "sha256": "4739f719addd04a891dd1f530a1db0e64ce971a6e46cebeea2502be1bc04e063"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "function": "saveAdjustmentItems",
+      "unchanged": true,
+      "sha256": "cbcb6f71b1901fae88ab1536c8607749c372d67bb01be1735136c4d09169f9e6"
+    },
+    {
+      "file": "assets/js/sea-vibe-payroll-service.js",
+      "function": "transition",
+      "unchanged": true,
+      "sha256": "b33eced6d23af7cdb6f6b5074aafcb8ee4a4af346bc58ee66e53c9182d492886"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "215d5939018b8db9464ea212da33b608d1bcc0b538db763a191fb9b95dba03f0"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "syncMutationOnline",
+      "unchanged": true,
+      "sha256": "45305d5d604fb393c5d5cdf452480f3431f4995e1fa3d3880cbee565ab2d8f4e"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "uploadAttachment",
+      "unchanged": true,
+      "sha256": "3947da15a79da5e65b2b957ef2d635b47efe18299f9752c91ce1d0bb828caffb"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "updateExpenseMovement",
+      "unchanged": true,
+      "sha256": "8f3a1f4789c1e00a27b792069db6a7d9563012dd1d3aa241a02dc625fcdadbf4"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteExpenseMovement",
+      "unchanged": true,
+      "sha256": "cce19a807698004ddc16b8f19a37ccca9cd7b456fc77b2fd2879ca580899ea04"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteExpenseOnline",
+      "unchanged": true,
+      "sha256": "6745104647308bd31920badb99c6938401200de124f0f992bffb1a9b95adadbb"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "setTripAutomaticExpenseExcluded",
+      "unchanged": true,
+      "sha256": "7ab6087e12a7045388890374a9a5027f7ae7528a9576817aaccb37b2c1999195"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "setExpenseCatalogAccount",
+      "unchanged": true,
+      "sha256": "823e01ffec1f9fe847807a98dc89f1fe4d2f03dbb5ca6f3a55fc6dda2c9acf1e"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "saveChartAccount",
+      "unchanged": true,
+      "sha256": "0f4e4895f87a7ca5aa3c981c8acc836e20bea583556df10b7d2229ce33adc6e5"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "saveCustomer",
+      "unchanged": true,
+      "sha256": "d8ffb5112eef6e435b5aef851c796a861be73948555123db58c6d8767656ab40"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteCustomer",
+      "unchanged": true,
+      "sha256": "224f4353f186b6b9c44b7cce60229adc36187083bb4531c97919ee03bf885c9e"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "ensureTripCustomer",
+      "unchanged": true,
+      "sha256": "f95d4a51933e8474ccca5a954e4de3a9b27aa92dbfdcd4206363c5fb98bb9d9c"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "previewTripSerial",
+      "unchanged": true,
+      "sha256": "fdc26eed08a1993cd0741e683fac21505e6d9a8c15a9c3037fe92cad560fd322"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "saveCommissionRule",
+      "unchanged": true,
+      "sha256": "281d18e006d649046868d120382846ca08ef7441ca6aa01403a0c589312e2462"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteCommissionRule",
+      "unchanged": true,
+      "sha256": "9b5d124ec50b338749e91fc962aee974a35946eac68e443a79852857deecdd79"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "previewCommissionRuleBackfill",
+      "unchanged": true,
+      "sha256": "e31cbca5ba222baba9aac54d18c0bac6b05a15185a2ba836fa4022accd4274f1"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "backfillCommissionRule",
+      "unchanged": true,
+      "sha256": "4954ffdfd68c7a87fae39f4feac4f7f8cb1c797b6c2eed099a088540bd3edca9"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "updateZawelTopup",
+      "unchanged": true,
+      "sha256": "2a1d0db2f86ced500db0bb7b62a220c92655939bbb618bcdeab1900750443f9c"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteZawelTopup",
+      "unchanged": true,
+      "sha256": "16d1dc1a7e74b5ae8dfac074f6494532f98d65d61d576752b402f9485b140a72"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "updateFuelTopup",
+      "unchanged": true,
+      "sha256": "c0574d3364f5efebc24e826ce8f2bd9a05ff4d17e615b7bbde821dfac1110d04"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "deleteFuelTopup",
+      "unchanged": true,
+      "sha256": "afb91814f3602174f1f1c8d14c50b4f7b8e769c37e34384529b36aa857032f8c"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "previewFuelSettlement",
+      "unchanged": true,
+      "sha256": "659ed04c969df4258db9d7b015a171c58fd19ff94443f504eba41a42302b14b3"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "applyFuelSettlement",
+      "unchanged": true,
+      "sha256": "ff32de690f80dc339092dd60ff029a19c46fb75f5df9fb39983fe2d9b9892cbd"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "updateFuelSettlementConfig",
+      "unchanged": true,
+      "sha256": "699792e0af0d7813e8af93b3269c8fb036326aa90a85fbf529f701accd042a72"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "uploadTreasuryVoucherAttachment",
+      "unchanged": true,
+      "sha256": "a40c5225188f8a2c270d218205bd504efe06f955bf3c5e73bae6e18211f8abfb"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "saveTreasuryVoucher",
+      "unchanged": true,
+      "sha256": "8d0dc6c1bd88b0cef59b32a560a5864be58b7629c4fd104a1fbf8ca3fa2ed6b7"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadAccountStatementAccounts",
+      "unchanged": true,
+      "sha256": "796459adcc7a4e07e966b3bef0d03b54db6b77f783e384c977cf76a1e21658f2"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadAccountStatement",
+      "unchanged": true,
+      "sha256": "f3ee6061f10ff6886ed5af1c9ce4be78f5e0f77b3378c4be4d9fa9a7988cf198"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadTrialBalance",
+      "unchanged": true,
+      "sha256": "a5c7682bb3510bcadea0ae89130fc1be7f4048f515b5ca49482993821609f99c"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadIncomeStatement",
+      "unchanged": true,
+      "sha256": "624ee49c5ef1eb53dc85e4167b0372938b24a6b9141bf0d59ad80a2740168ea5"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadBalanceSheet",
+      "unchanged": true,
+      "sha256": "46fc2e01543ba9f0901e266737e64f43a8c20b8b3a8255b010d8236c59286c82"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "loadManualJournalContext",
+      "unchanged": true,
+      "sha256": "c0b76807f7e1d12c922229972d6089e3085ef149d97c404dc09918aed4a6330b"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "uploadManualJournalAttachment",
+      "unchanged": true,
+      "sha256": "3d4afecd4c1150f186e5c9cd59f3b8035ee2e4c21d71e6e49c34af81e00487b6"
+    },
+    {
+      "file": "assets/js/sea-vibe-service.js",
+      "function": "saveManualJournal",
+      "unchanged": true,
+      "sha256": "dba3adb2c6ad65a668e7ca992684b47b78dd7f52a7551ddc7d488acf93d43c15"
+    },
+    {
+      "file": "assets/js/services-reports.js",
+      "function": "load",
+      "unchanged": true,
+      "sha256": "9256ad08dd04e3a0592e60266ff180765c89c4d36b9f612544a276f88bf26b1b"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "function": "maybeRunMaintenance",
+      "unchanged": true,
+      "sha256": "b73b9a25b804817649c42aa387997d418c9d0cef3e49d458897b482c9ed16d8a"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "function": "ack",
+      "unchanged": true,
+      "sha256": "ce78e62efacd989fce21c99d85067c332871378a632553b318d021ed136d3450"
+    },
+    {
+      "file": "assets/js/sync-retention.js",
+      "function": "ackQueueDomain",
+      "unchanged": true,
+      "sha256": "a88717c427821c5a54404e844b10980238ff4a428383f7b4a6715a5ac4a8b8d7"
+    },
+    {
+      "file": "assets/js/system-settings-service.js",
+      "function": "saveSettings",
+      "unchanged": true,
+      "sha256": "a2efc5f7395093c5ebf358559ac667a14c400918e58c369ec4eeca904c275734"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "createUser",
+      "unchanged": true,
+      "sha256": "e20efdb1d77da158b152b51afb1f8dc6e38923522a7998b07355aad49090cece"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "updateUser",
+      "unchanged": true,
+      "sha256": "3bff7d6412abdfae5c41e80167c7e53bcbac4131fd9451f0e11759345bdbf713"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "saveUserDataAccess",
+      "unchanged": true,
+      "sha256": "7d54d568bbf8354609c48133be5c0ae8d4bb1924f4f64c91a51c57a41d2dd148"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "saveInstallationDataAccess",
+      "unchanged": true,
+      "sha256": "c3abf5549ad38c811a39c15bd913cee4b3c5e2136ddbd0adbc19596fa8452e16"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "saveInstallationTechnicianBinding",
+      "unchanged": true,
+      "sha256": "34d62133cbf9cdf7689f6b4d83987ca6ea52f71bbf162d79161074b6e9eeb89d"
+    },
+    {
+      "file": "assets/js/users-service.js",
+      "function": "audit",
+      "unchanged": true,
+      "sha256": "5f3e0744199c092e4e183b922eb4f3e207c81ed287b605378b72454792c350bd"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "function": "addExpenseOnline",
+      "unchanged": true,
+      "sha256": "9cc8b20021354d120aad8a19d06c74fa5a728c30067d00d44a6ef03addf0474c"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "function": "updateExpenseOnline",
+      "unchanged": true,
+      "sha256": "8e4be249a6fde70ae163455f44c3cced36eb54ba65295f6298feb4101f88ce65"
+    },
+    {
+      "file": "assets/js/vehicle-treasury-service.js",
+      "function": "deleteExpense",
+      "unchanged": true,
+      "sha256": "87ebf636e83f802717136e5f828f9cfa24da208e9d05cbf208ece1cf066427da"
+    },
+    {
+      "file": "assets/js/whatsapp-template-service.js",
+      "function": "removeStoredImage",
+      "unchanged": true,
+      "sha256": "7af1ad271fade02222d361593534f54ae4c9727c4f008a4ec1fdbf2f8782a2c7"
+    },
+    {
+      "file": "assets/js/whatsapp-template-service.js",
+      "function": "save",
+      "unchanged": true,
+      "sha256": "1a5067cd4d447c8388e8b764ea244c4af8e2caec5e62d2bbff7ebd090c3a1dbe"
+    }
+  ],
+  "baselineComparisonAvailable": true,
+  "changedCommandFunctions": [],
+  "uncomparedCommandFunctions": [],
+  "preservedCriticalFiles": [
+    {
+      "file": "assets/js/smart-cache.js",
+      "sha256": "380eaaee3475531ce5df7e940c010df8728e754c6c5b2db6a3530f24f6ba5aed",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/auth-session.js",
+      "sha256": "0b296376fa1ecfceb7bdf22faaf2ade153ddba6444be80881b18e5aa9e393ce6",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/supabase-client.js",
+      "sha256": "34cc429b1c11af202dbd80f5c932f0c977c24d72f673ece4d0e1451d13cd3539",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/permission-engine.js",
+      "sha256": "581d921650554a483b8774c6f9fb13f2d764833427bd36f7d009ed2a0df0c8b6",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/permissions.js",
+      "sha256": "433c463180df94420c706fe55a5a13b3b8d69c6d1c92b59c0ad4674946e91f34",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/permissions-service.js",
+      "sha256": "e214a971a0740da9cae7b82ed2956a7998ea0095e9575e59def664b47926372a",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/attachment-upload.js",
+      "sha256": "801dc4acdd24733f0576ae1c64dba7cc5ab7b9bfdde67ff2b06d90d137d0a0fe",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/attachment-management.js",
+      "sha256": "9501a86457512a64b2d41f9be4d4f754d29ec05e41fc34b3006cb3f0b71cb13f",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/notification-center-service.js",
+      "sha256": "274fbfecd28bf7318b817f6adbbea04ae94d01526e842d6ddb259f7a7941de2d",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/app.js",
+      "sha256": "ed3ebc13777fc720ee388f282929b1197998ed48d3feb1a9c7e341e6ca79846f",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/obligations-service.js",
+      "sha256": "c9769ff2a51fa80b11d476c91b33f0645f80c748eae8f40906aa6c5b3658e5d0",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/obligations.js",
+      "sha256": "7abf09d6ed8d9e7aaf65bf4b3dfa128aa7caeebec6b5c7b34d5867b28fe7f2c2",
+      "unchanged": true
+    },
+    {
+      "file": "assets/js/obligations-mobile.js",
+      "sha256": "1705e3e894d10afdf102a5ffd0427e18985948a5e19e940580896c127161394a",
+      "unchanged": true
+    }
+  ],
+  "preservedQueuePolicy": [
+    {
+      "function": "enqueue",
+      "unchanged": true,
+      "sha256": "3510c15990cefc0c10373cc7e5be8664b0ee8e9f473b35924c08e73a4772a5e9"
+    },
+    {
+      "function": "processOperation",
+      "unchanged": true,
+      "sha256": "36705ec8536312ae47afac5574262aaf93016d6f3d8055c364913fff9b16706c"
+    },
+    {
+      "function": "recover",
+      "unchanged": true,
+      "sha256": "bc77c7f66f5ac801f0b67f061e433e7e69ceb78d3d5950cf07a92baa2021db25"
+    },
+    {
+      "function": "retry",
+      "unchanged": true,
+      "sha256": "a04cc65f89303e7272470b499a98c14b175e14df79f32ae037d32a6e3911b4a5"
+    },
+    {
+      "function": "retryAll",
+      "unchanged": true,
+      "sha256": "c72459bf5397ab59c1ee5090807a536ef18b327d9cafa2b4c213690446b04c9b"
+    },
+    {
+      "function": "dependenciesReady",
+      "unchanged": true,
+      "sha256": "9efbc317b43b228d8952ec81b7dada1d2f861680aa94c0bd7c8b6b68b09194a8"
+    },
+    {
+      "function": "replayPolicy",
+      "unchanged": true,
+      "sha256": "b480a8281bd7af7acb60628246ac72b9a1e5665105bc4f55ec4b9c1778664aff"
+    },
+    {
+      "function": "ensureReplayPolicyMetadata",
+      "unchanged": true,
+      "sha256": "959a7ee1e26ecf7e2dabb3c17097b367548d0a5a9c03d3ee5922973db8174585"
+    },
+    {
+      "function": "saveConflict",
+      "unchanged": true,
+      "sha256": "b23dddf81c3e747656a4de0086ec858c7f8bb3b2fee3353ee71148b0d2f11942"
+    },
+    {
+      "function": "resolveConflict",
+      "unchanged": true,
+      "sha256": "beec9f5a0506a1a2598643c269a732228e97a92bae3997d0ee690cf12941767e"
+    },
+    {
+      "function": "cleanup",
+      "unchanged": true,
+      "sha256": "9983a939e7feb6a125e94ca08ee8df9ca5d2a495f973cd8b61a5ba438ba2cf70"
+    },
+    {
+      "function": "openDb",
+      "unchanged": true,
+      "sha256": "04e3348b426d842dd5b34a357b8ce8d605eab5208e2a032f4cabc54ae68d3b21"
+    },
+    {
+      "function": "transaction",
+      "unchanged": true,
+      "sha256": "ad6f58f0f3868f8210eedad11cd50064ab2112ddf6a1074b6d895455ad45ccbe"
+    }
+  ],
+  "htmlTemplatesUnchanged": true,
+  "changedJsFiles": [
+    "assets/js/advanced-analytics-peaks.js",
+    "assets/js/customers-service.js",
+    "assets/js/daily-activity-service.js",
+    "assets/js/daily-alerts-service.js",
+    "assets/js/daily-operations-service.js",
+    "assets/js/daily-performance-service.js",
+    "assets/js/data-access-scope.js",
+    "assets/js/followups-service.js",
+    "assets/js/installations-service.js",
+    "assets/js/offline-queue.js",
+    "assets/js/payroll-service.js",
+    "assets/js/pwa.js",
+    "assets/js/quotations-service.js",
+    "assets/js/read-batches.js",
+    "assets/js/reference-data-service.js",
+    "assets/js/sales-invoices-service.js",
+    "assets/js/sea-vibe-payroll-service.js",
+    "assets/js/sea-vibe-service.js",
+    "assets/js/sync-engine.js",
+    "assets/js/users-service.js",
+    "assets/js/vehicle-treasury-service.js"
+  ],
+  "missingAssets": [],
+  "errors": [],
+  "productionRequestsExecuted": false,
+  "actualBrowserDeviceTestsExecuted": false,
+  "limits": [
+    "Source inventory and local tests do not prove every live account scope or backend RPC implementation.",
+    "The existing notification-recipient write is reviewed separately and is not converted into split client writes.",
+    "External CDN libraries, database function bodies and live write flows are not changed by this patch."
+  ]
+}

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-153-completion-request-batches";
+const CACHE_VERSION = "petatoe-pwa-18-56-154-bounded-reads-sync-recovery";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -65,6 +65,7 @@ const CORE_APP_SHELL = [
   "./assets/vendor/noble-hashes-2.0.1/utils.js",
   "./assets/js/offline-read-cache.js",
   "./assets/js/cache-dependency-engine.js",
+  "./assets/js/read-batches.js",
   "./assets/js/sync-engine.js",
   "./assets/js/sync-retention.js",
   "./assets/js/offline-queue.js",

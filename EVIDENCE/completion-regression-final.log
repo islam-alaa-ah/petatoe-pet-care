@@ -1,0 +1,23 @@
+PASS The old unbounded read reproduces the screenshot error in the URI-limit model
+PASS All completion request contexts are covered once at size 0
+PASS All completion request contexts are covered once at size 1
+PASS All completion request contexts are covered once at size 74
+PASS All completion request contexts are covered once at size 75
+PASS All completion request contexts are covered once at size 76
+PASS All completion request contexts are covered once at size 150
+PASS All completion request contexts are covered once at size 628
+PASS All completion request contexts are covered once at size 1150
+PASS The complete 628-request output equals the old reader with no transport ceiling
+PASS More than 1000 IDs are not truncated by the normal server row limit
+PASS Same-day same-team grouping, quantities, values, next visits and attachments remain identical
+PASS Canonical invoice markers still suppress legacy invoices and invoiced visits
+PASS Rows omitted by the server scope remain omitted and receive no quantity lookup
+PASS Completion view denial is enforced before any database read
+PASS Batch 2 failure keeps the previous workspace and prevents partial persistence
+PASS Batch 5 failure keeps the previous workspace and prevents partial persistence
+PASS Batch 9 failure keeps the previous workspace and prevents partial persistence
+PASS Successful reads persist a single complete workspace and emit the normal update
+PASS An eight-day cache remains available until the public reader receives fresh data
+PASS A background failure preserves the stale cache and cannot emit a false fresh update
+PASS Offline enforcement stops a network refresh without database or cache mutation
+{"phase":"APPT-COMPLETION-FIX-01","status":"LOCAL_MODEL_AND_SOURCE_PASS_LIVE_PENDING","checks":22,"results":[{"name":"The old unbounded read reproduces the screenshot error in the URI-limit model","pass":true},{"name":"All completion request contexts are covered once at size 0","pass":true},{"name":"All completion request contexts are covered once at size 1","pass":true},{"name":"All completion request contexts are covered once at size 74","pass":true},{"name":"All completion request contexts are covered once at size 75","pass":true},{"name":"All completion request contexts are covered once at size 76","pass":true},{"name":"All completion request contexts are covered once at size 150","pass":true},{"name":"All completion request contexts are covered once at size 628","pass":true},{"name":"All completion request contexts are covered once at size 1150","pass":true},{"name":"The complete 628-request output equals the old reader with no transport ceiling","pass":true},{"name":"More than 1000 IDs are not truncated by the normal server row limit","pass":true},{"name":"Same-day same-team grouping, quantities, values, next visits and attachments remain identical","pass":true},{"name":"Canonical invoice markers still suppress legacy invoices and invoiced visits","pass":true},{"name":"Rows omitted by the server scope remain omitted and receive no quantity lookup","pass":true},{"name":"Completion view denial is enforced before any database read","pass":true},{"name":"Batch 2 failure keeps the previous workspace and prevents partial persistence","pass":true},{"name":"Batch 5 failure keeps the previous workspace and prevents partial persistence","pass":true},{"name":"Batch 9 failure keeps the previous workspace and prevents partial persistence","pass":true},{"name":"Successful reads persist a single complete workspace and emit the normal update","pass":true},{"name":"An eight-day cache remains available until the public reader receives fresh data","pass":true},{"name":"A background failure preserves the stale cache and cannot emit a false fresh update","pass":true},{"name":"Offline enforcement stops a network refresh without database or cache mutation","pass":true}],"diagnostics":{"unboundedUrlLength":24787,"gatewayModelLimit":8192,"boundedMaxUrlLength":3220,"requestBatchesAt628":9},"batchSize":75,"maximumContextConcurrency":1,"sourceDiffBaselineProvided":false,"actualProductionGatewayTested":false,"actualAccountRlsTested":false,"actualScreensTested":false,"databaseChanges":false,"businessWriteRpcsInvoked":false,"limitation":"The gateway ceiling and server scope are fixture models. Live confirmation, permissions and screen checks remain required."}

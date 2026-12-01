@@ -19,6 +19,7 @@
   const processors = new Map();
   let dbPromise = null;
   let lifecycleInstalled = false;
+  let wakeTimer = null, wakeGeneration = 0;
 
   class ConflictError extends Error {
     constructor(message, details = {}) {
@@ -151,8 +152,9 @@
 
   function currentUserId() {
     const candidates = [
-      window.OfflineSessionStore?.currentUserId?.(),
       window.CustomerAuth?.getState?.().user?.id,
+      window.KYUMOfflineSessionStore?.currentUserId?.(),
+      window.OfflineSessionStore?.currentUserId?.(),
       window.CustomerAuth?.getCurrentUser?.()?.id
     ];
     return candidates.find(Boolean) || null;
@@ -386,25 +388,55 @@
     }
   }
 
-  async function process(options = {}) {
-    const namespace = options.namespace || await getNamespace({ allowNetwork: false });
-    if (processors.has(namespace)) return processors.get(namespace);
-    const job = (async () => {
+  function localNamespace(){const id=currentUserId();return id?`user:${id}`:null;}
+  function canProcessNamespace(namespace){return navigator.onLine!==false&&namespace===localNamespace();}
+  function cancelWake(){if(wakeTimer!==null)clearTimeout(wakeTimer);wakeTimer=null;wakeGeneration++;}
+  async function scheduleWake(namespace=localNamespace(),minimumDelay=300){
+    if(namespace!==localNamespace())return;
+    cancelWake();const generation=wakeGeneration;
+    if(!namespace||!canProcessNamespace(namespace)||document.visibilityState==='hidden'||processors.has(namespace))return;
+    const rows=await list({namespace,statuses:['pending','retry','processing']});
+    let due=Infinity;
+    for(const operation of rows){
+      if(!handlers.has(operation.entity))continue;
+      if(operation.status==='processing')due=Math.min(due,Number(operation.updatedAt||0)+PROCESSING_TIMEOUT_MS);
+      else if(await dependenciesReady(operation))due=Math.min(due,Number(operation.nextAttemptAt||0));
+    }
+    if(generation!==wakeGeneration||!canProcessNamespace(namespace)||document.visibilityState==='hidden'||processors.has(namespace)||!Number.isFinite(due))return;
+    wakeTimer=setTimeout(()=>{wakeTimer=null;if(canProcessNamespace(namespace)&&document.visibilityState!=='hidden')process({namespace}).catch(()=>{});},Math.max(minimumDelay,due-Date.now()));
+  }
+  async function processRows(namespace){
       const openRows = await list({ namespace, statuses: OPEN_OPERATION_STATUSES });
       for (const row of openRows) await ensureReplayPolicyMetadata(row);
       await recover(namespace);
       const rows = await list({ namespace, statuses: ["pending", "retry"] });
       let synced = 0;
       for (const operation of rows) {
+        if(!canProcessNamespace(namespace))break;
         if (operation.nextAttemptAt && operation.nextAttemptAt > Date.now()) continue;
         if (await processOperation(operation)) synced += 1;
       }
       if (synced && window.KYUMSyncEngine?.triggerAll) await window.KYUMSyncEngine.triggerAll("offline-queue");
       emit("kyum-offline-queue-processed", { namespace, processed: rows.length, synced });
       return { processed: rows.length, synced };
-    })();
-    processors.set(namespace, job);
-    try { return await job; } finally { processors.delete(namespace); }
+  }
+  async function process(options = {}) {
+    const namespace=options.namespace||await getNamespace({allowNetwork:false});
+    if(!canProcessNamespace(namespace))return {processed:0,synced:0,paused:navigator.onLine===false?'offline':'session'};
+    if(processors.has(namespace))return processors.get(namespace);
+    let minimumDelay=300,canReschedule=true;
+    const job=Promise.resolve().then(async()=>{
+      if(!canProcessNamespace(namespace))return {processed:0,synced:0,paused:'session'};
+      if(navigator.locks?.request){
+        return navigator.locks.request(`petatoe:offline-queue:${namespace}`,{ifAvailable:true},async lock=>{
+          if(!lock){minimumDelay=5000;return {processed:0,synced:0,paused:'other-tab'};}
+          return processRows(namespace);
+        });
+      }
+      return processRows(namespace);
+    });
+    processors.set(namespace,job);
+    try{return await job;}catch(error){canReschedule=false;throw error;}finally{if(processors.get(namespace)===job)processors.delete(namespace);if(canReschedule)scheduleWake(namespace,minimumDelay).catch(()=>{});}
   }
 
   function register(entity, handler) {
@@ -557,19 +589,22 @@
   }
 
   function installLifecycle() {
-    if (lifecycleInstalled) return;
-    lifecycleInstalled = true;
-    const run = () => process().then(() => cleanup()).catch(() => {});
-    window.addEventListener("online", run);
-    window.addEventListener("kyum-auth-state-changed", run);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") run();
-    });
-    setTimeout(run, 1500);
+    if(lifecycleInstalled)return;
+    lifecycleInstalled=true;
+    const wake=()=>scheduleWake().catch(()=>{});
+    const run=()=>{cancelWake();if(navigator.onLine!==false&&document.visibilityState!=='hidden'&&localNamespace())process().then(()=>cleanup()).catch(()=>{});};
+    window.addEventListener('online',run);
+    window.addEventListener('offline',cancelWake);
+    window.addEventListener('kyum-auth-state-changed',run);
+    window.addEventListener('customer-auth-ready',run);
+    window.addEventListener('kyum-view-changed',wake);
+    window.addEventListener('kyum-offline-queue-changed',wake);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cancelWake();else run();});
+    setTimeout(run,1500);
   }
 
   window.KYUMOfflineQueue = Object.freeze({
-    version: "M13.13", ConflictError, enqueue, register, process, recover,
+    version: "M13.13-READSYNC01", ConflictError, enqueue, register, process, recover,
     list, stats, retry, retryAll, discard, cleanup, listConflicts, resolveConflict,
     resolveServerId, findCreateOperationByLocalId, isRetryableError, getNamespace,
     replayPolicy, replayPolicyVersion: REPLAY_POLICY_VERSION, replayHorizonDays: Math.round(REPLAY_HORIZON_MS / 86400000)

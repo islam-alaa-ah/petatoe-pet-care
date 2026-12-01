@@ -1,0 +1,70 @@
+{
+  "baselineRelease": "18.56.153",
+  "baseArchive": {
+    "name": "petatoe-pet-care-main(1).zip",
+    "version": "18.56.140",
+    "sha256": "86e0a009a4f80706086ee8022f3441fbb33817d78eb801b2645506acbc80de82"
+  },
+  "chronologicalOverlays": [
+    {
+      "file": "PETATOE-P3-Notifications-18.56.141.zip",
+      "sha256": "cf7d96e3da7530b2e861ba94801f327ac68e8a02dcc3b1cdbecf28e1312916d2",
+      "overlaidFiles": 14
+    },
+    {
+      "file": "PETATOE-P4-Execution-Realtime-18.56.142.zip",
+      "sha256": "06bd75c9391c4cebb0bae12ca2fb3953ab3362a7066bb7001f26d43fe750f6b2",
+      "overlaidFiles": 13
+    },
+    {
+      "file": "PETATOE-P5-Visible-Finance-Reads-18.56.143.zip",
+      "sha256": "0b63e002d0c8a71b98027c738a745623c49c58297d4234c669063f95932c6983",
+      "overlaidFiles": 15
+    },
+    {
+      "file": "PETATOE-SC1-SmartCache-Recovery-18.56.144.zip",
+      "sha256": "357e3f3c8ffda0878734b297be1ba13462127732607f9fb06bb9df47a531c492",
+      "overlaidFiles": 13
+    },
+    {
+      "file": "PETATOE-AM1R1-Attachment-Management-18.56.145.zip",
+      "sha256": "6e2d839e0baed0dc9aa3cd7f39647c0cecf5e8081ecd78785cc6a0a0be7554ca",
+      "overlaidFiles": 37
+    },
+    {
+      "file": "PETATOE-AM1R2-PDF-Download-Fix-18.56.146.zip",
+      "sha256": "7efafd32210e5ff0b0ffa08be929738420801f4dbf45f3a6c23961eb5b476aa4",
+      "overlaidFiles": 14
+    },
+    {
+      "file": "PETATOE-AM2-Permanent-Attachment-Lifecycle-18.56.147.zip",
+      "sha256": "4bc272426d0165ca79600cee60ed2f1be6493bb102c3a0a17f700b4b80a5d422",
+      "overlaidFiles": 23
+    },
+    {
+      "file": "PETATOE-APPT-SCHEDULE-FIX-02-18.56.148.zip",
+      "sha256": "1144a81e3493b41189dad5a0cf5aadb1e3d55837954a1f7cbc427c891f774b54",
+      "overlaidFiles": 7
+    },
+    {
+      "file": "PETATOE-OBL-03-Obligation-Management-18.56.149.zip",
+      "sha256": "538d3367d3a7f01b731895737f3a74402021dc43a5bd64c37fb7b364b3dbc4d4",
+      "overlaidFiles": 12
+    },
+    {
+      "file": "PETATOE-OBL-05-Data-Years-Totals-18.56.151.zip",
+      "sha256": "71011ec1245f7d0f250dba290750ea8f7c6422a639486ef8b761c2b7446ccebe",
+      "overlaidFiles": 10
+    },
+    {
+      "file": "PETATOE-OBL-06-Mobile-18.56.152.zip",
+      "sha256": "8b7a9f5931e622ea549aaecb48583d8565ce0b14239096565e98d4bc3e19c483",
+      "overlaidFiles": 7
+    },
+    {
+      "file": "PETATOE-APPT-COMPLETION-FIX-01-18.56.153.zip",
+      "sha256": "03667dc32267c32e5540a7b579fa421d774552584fde76abfd0ef009c0fe8512",
+      "overlaidFiles": 7
+    }
+  ]
+}

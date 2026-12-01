@@ -216,7 +216,7 @@
     if (!ids.length) return next;
 
     const versions = new Map();
-    const pageSize = 200;
+    const pageSize = 75;
     for (let offset = 0; offset < ids.length; offset += pageSize) {
       const page = ids.slice(offset, offset + pageSize);
       const { data, error } = await db()
@@ -537,7 +537,7 @@
     return true;
   }
 
-  window.KYUMSyncEngine?.register?.('vehicle_treasury', refreshVisibleWorkspace);
+  window.KYUMSyncEngine?.register?.('vehicle_treasury', refreshVisibleWorkspace,{isActive:canRefreshVisibleWorkspace});
   window.KYUMOfflineQueue?.register?.('vehicle_treasury', async (operation, helpers = {}) => {
     const p = operation.payload || {};
     if (['create', 'expense_create'].includes(operation.action)) {

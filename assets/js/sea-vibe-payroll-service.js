@@ -248,15 +248,17 @@
 
   async function refreshActiveContexts(){
     lifecycleReads.invocations++;
+    const errors=[];
     for(const ctx of [...activeContexts.values()]){
       if(!canRefreshVisibleContext(ctx)||typeof ctx.lifecycleFetcher!=='function')continue;
       lifecycleReads.refreshCalls++;
       await fetchAndPersist(ctx.kind,ctx,ctx.lifecycleFetcher,{emit:true})
-        .catch(error=>console.warn(`SEA VIBE payroll ${ctx.kind} lifecycle refresh skipped:`,error));
+        .catch(error=>{errors.push(error);console.warn(`SEA VIBE payroll ${ctx.kind} lifecycle refresh skipped:`,error);});
     }
+    if(errors.length)throw errors[0];
   }
 
-  window.KYUMSyncEngine?.register?.('sea-vibe-payroll',refreshActiveContexts);
+  window.KYUMSyncEngine?.register?.('sea-vibe-payroll',refreshActiveContexts,{isActive:()=>[...activeContexts.values()].some(canRefreshVisibleContext)});
 
   window.SeaVibePayrollService=Object.freeze({
     runtimeVersion:'P5',

@@ -1,17 +1,21 @@
 {
-  "version": "18.56.153",
-  "build": 185753,
+  "version": "18.56.154",
+  "build": 185754,
   "forceUpdate": false,
-  "releaseDate": "2026-11-30",
-  "title": "إصلاح تحميل تأكيد انتهاء المواعيد",
-  "titleEn": "Appointment Completion Loading Fix",
+  "releaseDate": "2026-12-01",
+  "title": "إصلاح قراءة البيانات واستعادة المزامنة",
+  "titleEn": "Reliable Data Reads and Sync Recovery",
   "notes": [
-    "تقسيم قراءة بيانات طلبات زيارات التأكيد إلى دفعات صغيرة لتجنب روابط التحميل الطويلة.",
-    "الحفاظ على بيانات التأكيد والفواتير والمرفقات والتخزين المحلي وتعديلات الالتزامات."
+    "تقسيم قراءات البيانات المرتبطة إلى دفعات وصفحات لاستيعاب السجلات الكبيرة في الفواتير والمواعيد والتقارير وإدارة المستخدمين.",
+    "إعادة محاولة القراءات المؤقتة عند عودة الاتصال والتنقل، وتحديث حالة المزامنة بعد حفظ البيانات بنجاح.",
+    "استئناف العمليات المؤجلة في مواعيد المحاولة مع إبقاء مفاتيح منع التكرار والتعارضات وحدود إعادة الإرسال.",
+    "الحفاظ على صلاحيات الحسابات ومسارات الحفظ والمرفقات وتعديلات إدارة الالتزامات."
   ],
   "notesEn": [
-    "Read completion request context in bounded batches to avoid oversized request URLs.",
-    "Retain confirmation, invoice, attachment and local-cache behavior and the Obligations updates."
+    "Bound related-data reads and paginate growing datasets in invoices, appointments, reports and user management.",
+    "Recover transient read failures after connectivity and navigation events; record sync success after the cache commits.",
+    "Wake queued retries when due while preserving idempotency keys, conflict handling and replay limits.",
+    "Retain account permissions, business write flows, attachments and Obligations updates."
   ],
-  "cacheToken": "petatoe-pwa-18-56-153-completion-request-batches"
+  "cacheToken": "petatoe-pwa-18-56-154-bounded-reads-sync-recovery"
 }

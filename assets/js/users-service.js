@@ -12,10 +12,10 @@
   };
 
   async function listUsers() {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("user_profiles")
       .select("id,full_name,email,role,representative_id,is_active,must_change_password,default_language,last_login_at,created_at,representative:sales_representatives!user_profiles_representative_id_fkey(id,full_name)")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id"));
     if (error) throw new Error(window.PetatoeLocalization.t("users.error.load", { error: error.message }));
 
     const users = data || [];
@@ -23,15 +23,11 @@
 
     const userIds = users.map(user => user.id);
     const [profilesResult, representativesResult, installationProfilesResult, installationRepresentativesResult, technicianBindingsResult] = await Promise.all([
-      client().from("user_data_access_profiles")
-        .select("user_id,access_mode")
-        .in("user_id", userIds),
-      client().from("user_data_access_representatives")
-        .select("user_id,representative_id,representative:sales_representatives(id,full_name)")
-        .in("user_id", userIds),
-      client().from("installation_data_access_profiles").select("user_id,access_mode").in("user_id", userIds),
-      client().from("installation_data_access_representatives").select("user_id,representative_id,representative:sales_representatives(id,full_name)").in("user_id", userIds),
-      client().from("installation_user_technician_bindings").select("user_id,installation_team_id,technician_name,team:installation_teams(id,name)").in("user_id", userIds)
+      window.PetatoeReadBatch.byIds(userIds,batch=>client().from("user_data_access_profiles").select("user_id,access_mode").in("user_id",batch).order("user_id")),
+      window.PetatoeReadBatch.byIds(userIds,batch=>client().from("user_data_access_representatives").select("user_id,representative_id,representative:sales_representatives(id,full_name)").in("user_id",batch).order("user_id").order("representative_id")),
+      window.PetatoeReadBatch.byIds(userIds,batch=>client().from("installation_data_access_profiles").select("user_id,access_mode").in("user_id",batch).order("user_id")),
+      window.PetatoeReadBatch.byIds(userIds,batch=>client().from("installation_data_access_representatives").select("user_id,representative_id,representative:sales_representatives(id,full_name)").in("user_id",batch).order("user_id").order("representative_id")),
+      window.PetatoeReadBatch.byIds(userIds,batch=>client().from("installation_user_technician_bindings").select("user_id,installation_team_id,technician_name,team:installation_teams(id,name)").in("user_id",batch).order("user_id"))
     ]);
 
     if (profilesResult.error) throw new Error(window.PetatoeLocalization.t("users.error.dataScopes", { error: profilesResult.error.message }));
@@ -191,7 +187,7 @@
   }
 
   async function listInstallationTeams() {
-    const { data, error } = await client().from("installation_teams").select("id,name,status").neq("status","غير نشطة").order("name");
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client().from("installation_teams").select("id,name,status").neq("status","غير نشطة").order("name").order('id'));
     if (error) throw new Error(window.PetatoeLocalization.t("users.error.loadTeams", { error: error.message }));
     return data || [];
   }

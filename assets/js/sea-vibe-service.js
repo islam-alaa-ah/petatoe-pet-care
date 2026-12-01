@@ -137,25 +137,25 @@
 
   async function fetchSection(name,c=client()){
     const out={};
-    if(name==='trips') out.trips=sortTrips((await unwrap(c.from('sea_vibe_trip_financials').select('*').order('trip_date',{ascending:false}),'تعذر تحميل رحلات SEA VIBE')).map(mapTrip));
-    else if(name==='customers') out.customers=(await unwrap(c.rpc('get_sea_vibe_customers_r44r15'),'تعذر تحميل عملاء SEA VIBE')).map(mapCustomer);
-    else if(name==='expenses') out.expenses=(await unwrap(c.from('sea_vibe_expenses').select('*').order('expense_date',{ascending:false}),'تعذر تحميل مصروفات SEA VIBE')).map(mapExpense);
-    else if(name==='assets') out.assets=(await unwrap(c.from('sea_vibe_assets_with_value').select('*').order('created_at',{ascending:false}),'تعذر تحميل أصول SEA VIBE')).map(mapAsset);
-    else if(name==='tripTypes') out.tripTypes=(await unwrap(c.from('sea_vibe_trip_types').select('*').order('name_ar'),'تعذر تحميل أنواع الرحلات')).map(mapRef);
-    else if(name==='paymentMethods') out.paymentMethods=(await unwrap(c.from('sea_vibe_payment_methods').select('*').order('name_ar'),'تعذر تحميل طرق الدفع')).map(mapRef);
-    else if(name==='expenseCatalog') out.expenseCatalog=(await unwrap(c.from('sea_vibe_expense_catalog').select('*').order('name_ar'),'تعذر تحميل المصروفات المرجعية')).map(mapRef);
-    else if(name==='chartAccounts') out.chartAccounts=(await unwrap(c.from('sea_vibe_chart_accounts_view').select('*').order('account_code'),'SEA_VIBE_CHART_ACCOUNTS_LOAD_FAILED')).map(mapChartAccount);
+    if(name==='trips') out.trips=sortTrips((await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_trip_financials').select('*').order('trip_date',{ascending:false}).order('id')),'تعذر تحميل رحلات SEA VIBE')).map(mapTrip));
+    else if(name==='customers') out.customers=(await unwrap(window.PetatoeReadBatch.all(()=>c.rpc('get_sea_vibe_customers_r44r15').order('full_name').order('id')),'تعذر تحميل عملاء SEA VIBE')).map(mapCustomer);
+    else if(name==='expenses') out.expenses=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_expenses').select('*').order('expense_date',{ascending:false}).order('id')),'تعذر تحميل مصروفات SEA VIBE')).map(mapExpense);
+    else if(name==='assets') out.assets=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_assets_with_value').select('*').order('created_at',{ascending:false}).order('id')),'تعذر تحميل أصول SEA VIBE')).map(mapAsset);
+    else if(name==='tripTypes') out.tripTypes=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_trip_types').select('*').order('name_ar').order('id')),'تعذر تحميل أنواع الرحلات')).map(mapRef);
+    else if(name==='paymentMethods') out.paymentMethods=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_payment_methods').select('*').order('name_ar').order('id')),'تعذر تحميل طرق الدفع')).map(mapRef);
+    else if(name==='expenseCatalog') out.expenseCatalog=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_expense_catalog').select('*').order('name_ar').order('id')),'تعذر تحميل المصروفات المرجعية')).map(mapRef);
+    else if(name==='chartAccounts') out.chartAccounts=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_chart_accounts_view').select('*').order('account_code').order('id')),'SEA_VIBE_CHART_ACCOUNTS_LOAD_FAILED')).map(mapChartAccount);
     else if(name==='permitFees') out.permitFees=(await unwrap(c.from('sea_vibe_sailing_permit_fees').select('*').order('people_count').order('duration_hours'),'تعذر تحميل رسوم تصريح الإبحار')).map(r=>({peopleCount:num(r.people_count),durationHours:num(r.duration_hours),amount:num(r.fee_amount),points:r.points==null?null:num(r.points),updatedAt:r.updated_at||''}));
-    else if(name==='commissionRules'){out.commissionRules=(await unwrap(c.from('sea_vibe_commission_rules_view').select('*').order('name_ar'),'تعذر تحميل العمولات المرجعية')).map(mapCommissionRule);out.commissionRulesReady=true;}
-    else if(name==='commissionEmployees') out.commissionEmployees=(await unwrap(c.rpc('sea_vibe_commission_employee_options_r44r7'),'تعذر تحميل موظفي العمولات')).map(mapCommissionEmployee);
-    else if(name==='attachments') out.attachments=(await unwrap(c.from('sea_vibe_expense_attachments').select('*').order('created_at',{ascending:false}),'تعذر تحميل مرفقات المصروفات')).map(mapAttachment);
-    else if(name==='zawelTransactions') out.zawelTransactions=(await unwrap(c.from('sea_vibe_zawel_transactions').select('*').order('transaction_date',{ascending:false}).order('created_at',{ascending:false}),'تعذر تحميل حركات رصيد زاول')).map(mapZawel);
+    else if(name==='commissionRules'){out.commissionRules=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_commission_rules_view').select('*').order('name_ar').order('id')),'تعذر تحميل العمولات المرجعية')).map(mapCommissionRule);out.commissionRulesReady=true;}
+    else if(name==='commissionEmployees') out.commissionEmployees=(await unwrap(window.PetatoeReadBatch.all(()=>c.rpc('sea_vibe_commission_employee_options_r44r7').order('full_name').order('id')),'تعذر تحميل موظفي العمولات')).map(mapCommissionEmployee);
+    else if(name==='attachments') out.attachments=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_expense_attachments').select('*').order('created_at',{ascending:false}).order('id')),'تعذر تحميل مرفقات المصروفات')).map(mapAttachment);
+    else if(name==='zawelTransactions') out.zawelTransactions=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_zawel_transactions').select('*').order('transaction_date',{ascending:false}).order('created_at',{ascending:false}).order('id')),'تعذر تحميل حركات رصيد زاول')).map(mapZawel);
     else if(name==='zawelBalance') { const row=await unwrap(c.from('sea_vibe_zawel_balance').select('*').single(),'تعذر تحميل رصيد زاول'); out.zawelBalance={balancePoints:num(row.balance_points),totalChargedPoints:num(row.total_charged_points),totalDeductedPoints:num(row.total_deducted_points),totalTopupCost:num(row.total_topup_cost)}; }
-    else if(name==='fuelTransactions') out.fuelTransactions=(await unwrap(c.from('sea_vibe_fuel_transactions').select('*').order('transaction_date',{ascending:false}).order('created_at',{ascending:false}),'تعذر تحميل حركات رصيد البنزين')).map(mapFuel);
+    else if(name==='fuelTransactions') out.fuelTransactions=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_fuel_transactions').select('*').order('transaction_date',{ascending:false}).order('created_at',{ascending:false}).order('id')),'تعذر تحميل حركات رصيد البنزين')).map(mapFuel);
     else if(name==='fuelBalance') { const rows=await unwrap(c.from('sea_vibe_fuel_balance').select('*').limit(1),'تعذر تحميل رصيد البنزين'),row=rows?.[0]||{}; out.fuelBalance={balanceLiters:num(row.balance_liters),balanceValue:num(row.balance_value),totalTopupLiters:num(row.total_topup_liters),totalTopupValue:num(row.total_topup_value),totalDeductedLiters:num(row.total_deducted_liters),totalDeductedValue:num(row.total_deducted_value),averageUnitPrice:num(row.average_unit_price),pendingValuationCount:num(row.pending_valuation_count),unconfiguredTripCount:num(row.unconfigured_trip_count),historicalReviewCount:num(row.historical_review_count)}; }
     else if(name==='fuelSettlementConfig') { const rows=await unwrap(c.from('sea_vibe_fuel_settlement_config').select('*').limit(1),'تعذر تحميل إعدادات تسوية البنزين'),row=rows?.[0]||{}; out.fuelSettlementConfig={peopleWeightPct:num(row.people_weight_pct||50),hoursWeightPct:num(row.hours_weight_pct||50),updatedAt:row.updated_at||''}; }
-    else if(name==='fuelSettlements') out.fuelSettlements=(await unwrap(c.from('sea_vibe_fuel_settlements').select('*').order('cutoff_date',{ascending:false}).order('created_at',{ascending:false}),'تعذر تحميل سجل تسويات البنزين')).map(mapFuelSettlement);
-    else if(name==='treasuryMovements') out.treasuryMovements=(await unwrap(c.from('sea_vibe_treasury_movements').select('*').order('movement_date',{ascending:false}).order('movement_at',{ascending:false}),'تعذر تحميل حركات الخزنة')).map(mapTreasury);
+    else if(name==='fuelSettlements') out.fuelSettlements=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_fuel_settlements').select('*').order('cutoff_date',{ascending:false}).order('created_at',{ascending:false}).order('id')),'تعذر تحميل سجل تسويات البنزين')).map(mapFuelSettlement);
+    else if(name==='treasuryMovements') out.treasuryMovements=(await unwrap(window.PetatoeReadBatch.all(()=>c.from('sea_vibe_treasury_movements').select('*').order('movement_date',{ascending:false}).order('movement_at',{ascending:false}).order('id')),'تعذر تحميل حركات الخزنة')).map(mapTreasury);
     return out;
   }
 
@@ -177,9 +177,17 @@
   async function refreshSections(names){ const requested=[...new Set((names||[]).filter(name=>ALL_SECTIONS.includes(name)))],patch=await fetchSections(requested); return persist({...blank(),...(memory||blank()),...patch},{source:'network-sections',refreshedSections:requested,failedSections:[],full:false}); }
   function markSyncSections(names){ for(const name of names||[]) if(ALL_SECTIONS.includes(name))pendingSyncSections.add(name); }
   async function syncRefresh(context={}){
-    if(pendingSyncSections.size){const names=[...pendingSyncSections];pendingSyncSections.clear();return refreshSections(names);}
-    if(activeSections?.length){scheduleRevalidation({force:context.reason==='online'});return memory||blank();}
-    return memory||blank();
+    let result=memory||blank();
+    if(pendingSyncSections.size){
+      const names=[...pendingSyncSections];
+      result=await refreshSections(names);
+      const failed=new Set(readStatus.failedSections||[]);
+      names.filter(name=>!failed.has(name)).forEach(name=>pendingSyncSections.delete(name));
+    }else if(activeSections?.length){
+      result=await revalidateSnapshot({force:['online','retry','manual','manual-recovery-center'].includes(context.reason)});
+    }
+    if(readStatus.failedSections?.length)throw new Error(readStatus.refreshError||'SEA VIBE refresh failed.');
+    return result;
   }
 
   function revalidationDue(force=false){
@@ -213,7 +221,7 @@
   }
   function scheduleRevalidation(options={}){
     if(navigator.onLine===false||!memory||revalidationPromise||!revalidationDue(options.force===true))return;
-    revalidateSnapshot(options).catch(error=>{updateReadStatus(readStatus.source||'cache',{updatedAt:readStatus.updatedAt||Date.now(),stale:true,failedSections:readStatus.failedSections||[],refreshedSections:[],refreshError:error?.message||String(error)});console.warn('SEA VIBE background revalidation skipped:',error);});
+    revalidateSnapshot(options).then(value=>{if(readStatus.failedSections?.length)window.KYUMSyncEngine?.reportFailure?.('sea_vibe',new Error(readStatus.refreshError||'SEA VIBE refresh failed.'));else window.KYUMSyncEngine?.reportSuccess?.('sea_vibe');return value;}).catch(error=>{updateReadStatus(readStatus.source||'cache',{updatedAt:readStatus.updatedAt||Date.now(),stale:true,failedSections:readStatus.failedSections||[],refreshedSections:[],refreshError:error?.message||String(error)});console.warn('SEA VIBE background revalidation skipped:',error);window.KYUMSyncEngine?.reportFailure?.('sea_vibe',error);});
   }
 
   async function load(options={}){
@@ -398,7 +406,7 @@
     try{return await addExpensesOnline(rows,{operationKey});}catch(e){if(!context.skipOfflineQueue&&window.KYUMOfflineQueue?.isRetryableError?.(e)){const local=await applyLocal();await queueIt(local);return{movement_group_id:local.groupId,movement_serial:local.serial};}throw e;}
   }
 
-  async function getExpenseMovement(groupId){permission('seaVibeExpenseNew','view');const local=(memory||blank()).expenses.filter(x=>String(x.movementGroupId)===String(groupId)&&!x.systemGenerated);if(local.length)return local;if(navigator.onLine===false)throw new Error('تعذر تحميل حركة المصروفات من الكاش. اتصل بالإنترنت وحاول مرة أخرى.');const rows=await unwrap(client().from('sea_vibe_expenses').select('*').eq('movement_group_id',groupId).eq('is_system_generated',false).order('created_at',{ascending:true}).order('id',{ascending:true}),'تعذر تحميل حركة المصروفات');return rows.map(mapExpense);}
+  async function getExpenseMovement(groupId){permission('seaVibeExpenseNew','view');const local=(memory||blank()).expenses.filter(x=>String(x.movementGroupId)===String(groupId)&&!x.systemGenerated);if(local.length)return local;if(navigator.onLine===false)throw new Error('تعذر تحميل حركة المصروفات من الكاش. اتصل بالإنترنت وحاول مرة أخرى.');const rows=await unwrap(window.PetatoeReadBatch.all(()=>client().from('sea_vibe_expenses').select('*').eq('movement_group_id',groupId).eq('is_system_generated',false).order('created_at',{ascending:true}).order('id',{ascending:true}).order('id')),'تعذر تحميل حركة المصروفات');return rows.map(mapExpense);}
   async function updateExpenseMovement(groupId,records){permission('seaVibeExpenseNew','edit');if(navigator.onLine===false)throw new Error('يلزم الاتصال بالإنترنت لتعديل حركة المصروفات.');const batch=expenseBatchArgs(records);const rpc=batch.scope==='asset'?'sea_vibe_update_asset_expense_batch_r44r38r17':'sea_vibe_update_expense_batch',args=batch.scope==='asset'?{p_group_id:groupId,p_asset_id:batch.assetId,p_lines:batch.lines}:{p_group_id:groupId,p_scope:batch.scope,p_trip_id:batch.tripId,p_asset_id:batch.assetId,p_lines:batch.lines};const data=await unwrap(client().rpc(rpc,args),'تعذر تعديل حركة المصروفات');const ids=data?.expense_ids||[];for(let i=0;i<records.length;i++){if(records[i].file&&ids[i])await uploadAttachment(ids[i],records[i].file);}await audit('update','sea_vibe_expense_movement',groupId,{movementSerial:data?.movement_serial,scope:batch.scope,tripId:batch.tripId,assetId:batch.assetId,lines:batch.lines});const sections=['expenses','attachments','treasuryMovements'];if(batch.scope==='trip')sections.push('trips');if(batch.scope==='asset')sections.push('assets');await refreshSections(sections);return data;}
   async function deleteExpenseMovement(groupId){permission('seaVibeExpenseNew','delete');if(navigator.onLine===false)throw new Error('يلزم الاتصال بالإنترنت لحذف حركة المصروفات.');await unwrap(client().rpc('sea_vibe_delete_expense_batch',{p_group_id:groupId}),'تعذر حذف حركة المصروفات');await audit('delete','sea_vibe_expense_movement',groupId,{});await refreshSections(['expenses','attachments','trips','assets','treasuryMovements']);return groupId;}
   async function deleteExpenseOnline(id){ const row=(memory||blank()).expenses.find(x=>x.id===id); if(row?.systemGenerated)throw new Error('لا يمكن حذف مصروف نظامي.'); await unwrap(client().from('sea_vibe_expenses').delete().eq('id',id),'تعذر حذف المصروف');await audit('delete','sea_vibe_expenses',id,row||{});await refreshSections(['expenses','attachments','trips','assets','treasuryMovements']);return id; }

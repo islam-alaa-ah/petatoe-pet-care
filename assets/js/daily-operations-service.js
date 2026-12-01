@@ -29,6 +29,8 @@
   }
 
   async function currentNamespace() {
+    const authId=window.CustomerAuth?.getState?.().user?.id;
+    if(authId)return `user:${authId}`;
     const stateId = authState()?.user?.id;
     if (stateId) return `user:${stateId}`;
     try {
@@ -158,7 +160,7 @@
     const cached = !options.force ? await readCache(type, workDate) : null;
     if (cached?.hit && cached.data && typeof cached.data === "object") {
       if (window.customerSupabase) {
-        refreshSingle(type, workDate, cached.data, date => fetchPermissionOwnedCrmData(date, screenKey)).catch(() => {});
+        refreshSingle(type, workDate, cached.data, date => fetchPermissionOwnedCrmData(date, screenKey)).catch(error => window.KYUMSyncEngine?.reportFailure?.("daily-operations",error));
       }
       return cached.data;
     }
@@ -190,14 +192,17 @@
 
   async function listDefinitions(options = {}) {
     requirePermission("view");
+    const owner=window.PetatoeReadBatch.captureOwner(),namespace=await currentNamespace();
     const cached = !options.force ? await readCache("definitions", "global") : null;
     if (cached?.hit && Array.isArray(cached.data)) {
-      if (navigator.onLine !== false) refreshDefinitions(cached.data).catch(() => {});
+      if (navigator.onLine !== false) refreshDefinitions(cached.data).catch(error => window.KYUMSyncEngine?.reportFailure?.("daily-operations",error));
       return cached.data;
     }
     try {
       const rows = await fetchDefinitions();
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       await writeCache("definitions", "global", rows);
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       return rows;
     } catch (error) {
       if (cached?.data) return cached.data;
@@ -206,7 +211,9 @@
   }
 
   async function refreshDefinitions(previousRows = []) {
-    const key = "definitions:global";
+    const owner=window.PetatoeReadBatch.captureOwner(),namespace=await currentNamespace();
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    const key = `${namespace}:definitions:global`;
     if (refreshes.has(key)) return refreshes.get(key);
     const job = (async () => {
       const rows = await fetchDefinitions();
@@ -231,7 +238,7 @@
   }
 
   async function fetchCompletions(workDate, updatedSince = "") {
-    let request = client().from("daily_task_completions").select(completionsSelect()).eq("work_date", workDate);
+    let request = window.PetatoeReadBatch.all(()=>client().from("daily_task_completions").select(completionsSelect()).eq("work_date", workDate).order('id'));
     if (updatedSince) request = request.gte("updated_at", updatedSince);
     const { data, error } = await request;
     if (error) throw new Error(`تعذر تحميل المهام اليومية: ${error.message}`);
@@ -243,7 +250,8 @@
   }
 
   async function syncCompletions(workDate, cachedRows, forceFull = false) {
-    const namespace = await currentNamespace();
+    const namespace = await currentNamespace(),owner=window.PetatoeReadBatch.captureOwner();
+    const commitRows=rows=>{window.PetatoeReadBatch.assertOwner(owner,namespace);return writeCache("completions",workDate,rows);};
     const result = window.KYUMSyncEngine ? await window.KYUMSyncEngine.sync({
       entity: `daily-task-completions:${workDate}`,
       namespace,
@@ -252,9 +260,11 @@
       fetchFull: () => fetchCompletions(workDate),
       fetchDelta: since => fetchCompletions(workDate, since),
       sortRows: sortCompletions,
+      commit: commitRows,
       forceFull
     }) : { rows: await fetchCompletions(workDate), mode: "full" };
-    await writeCache("completions", workDate, result.rows);
+    if(!window.KYUMSyncEngine?.supportsCommit)await commitRows(result.rows);
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
     return result;
   }
 
@@ -267,7 +277,7 @@
           if (window.KYUMSmartCache?.hashValue?.(result.rows) !== window.KYUMSmartCache?.hashValue?.(cached.data)) {
             emit("completions", workDate, result.rows, `network-${result.mode}`);
           }
-        }).catch(() => {});
+        }).catch(error => window.KYUMSyncEngine?.reportFailure?.("daily-operations",error));
       }
       return cached.data;
     }
@@ -435,7 +445,7 @@
     requirePermission("view");
     const cached = !options.force ? await readCache("targets", workDate) : null;
     if (cached?.hit && cached.data) {
-      if (navigator.onLine !== false) refreshSingle("targets", workDate, cached.data, fetchTargets).catch(() => {});
+      if (navigator.onLine !== false) refreshSingle("targets", workDate, cached.data, fetchTargets).catch(error => window.KYUMSyncEngine?.reportFailure?.("daily-operations",error));
       return cached.data;
     }
     try {
@@ -504,7 +514,7 @@
     requirePermission("view");
     const cached = !options.force ? await readCache("manager-note", workDate) : null;
     if (cached?.hit) {
-      if (navigator.onLine !== false) refreshSingle("manager-note", workDate, cached.data, fetchManagerNote).catch(() => {});
+      if (navigator.onLine !== false) refreshSingle("manager-note", workDate, cached.data, fetchManagerNote).catch(error => window.KYUMSyncEngine?.reportFailure?.("daily-operations",error));
       return cached.data;
     }
     try {
@@ -566,11 +576,16 @@
   }
 
   async function refreshSingle(type, workDate, previous, fetcher) {
-    const key = `${type}:${workDate}`;
+    const owner=window.PetatoeReadBatch.captureOwner();
+    const namespace=await currentNamespace();
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    const key = `${namespace}:${type}:${workDate}`;
     if (refreshes.has(key)) return refreshes.get(key);
     const job = (async () => {
       const next = await fetcher(workDate);
+      window.PetatoeReadBatch.assertOwner(owner);
       await writeCache(type, workDate, next);
+      window.PetatoeReadBatch.assertOwner(owner);
       if (window.KYUMSmartCache?.hashValue?.(next) !== window.KYUMSmartCache?.hashValue?.(previous)) {
         emit(type, workDate, next, "network-full");
       }
@@ -662,7 +677,7 @@
       refreshSingle("targets", workDate, (await readCache("targets", workDate))?.data, fetchTargets),
       refreshSingle("manager-note", workDate, (await readCache("manager-note", workDate))?.data, fetchManagerNote)
     ]);
-  });
+  }, { views: ["dailyOperations", "dailyPerformanceReport"] });
 
   window.DailyOperationsService = Object.freeze({
     version: "M13.7.1",

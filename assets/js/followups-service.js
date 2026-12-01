@@ -21,6 +21,8 @@
   let lastReadStatus = null;
 
   async function currentFollowupNamespace() {
+    const authId=window.CustomerAuth?.getState?.().user?.id;
+    if(authId)return `user:${authId}`;
     const localId = window.KYUMOfflineSessionStore?.currentUserId?.();
     if (localId) return `user:${localId}`;
     try {
@@ -55,7 +57,15 @@
     return { followupIds, customerIds };
   }
 
-  async function visibleFollowupRows(rows, namespace) {
+  async function visibleFollowupRows(rows,namespace){
+    const owner=window.PetatoeReadBatch.captureOwner();
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    const result=await visibleFollowupRowsForOwner(rows,namespace);
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    return result;
+  }
+
+  async function visibleFollowupRowsForOwner(rows, namespace) {
     const pending = await pendingFollowupDeleteState(namespace);
     return (rows || []).filter(row => !isFollowupTombstone(row)
       && !pending.followupIds.has(String(row?.id || ""))
@@ -138,47 +148,50 @@
   async function fetchFollowupsFromNetwork(scope, options = {}) {
     if (scope.mode === "none") return [];
 
-    let request = client()
-      .from("customer_followups")
-      .select(`
-          id,
-          customer_id,
-          contact_date,
-          contact_method,
-          representative_id,
-          contact_result,
-          quotation_number,
-          no_sale_reason_id,
-          next_followup_date,
-          is_completed,
-          notes,
-          created_at,
-          updated_at,
-          customer:customers (
+    const makeRequest = () => {
+      let request = client()
+        .from("customer_followups")
+        .select(`
             id,
-            customer_name,
-            phone
-          ),
-          representative:sales_representatives (
-            id,
-            full_name
-          ),
-          no_sale_reason:no_sale_reasons (
-            id,
-            name
-          )
-        `)
-      .order("contact_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (options.updatedSince) request = request.gte("updated_at", options.updatedSince);
-    if (scope.mode === "selected") {
-      if (!scope.representativeIds.length) return [];
-      request = request.in("representative_id", scope.representativeIds);
-    }
+            customer_id,
+            contact_date,
+            contact_method,
+            representative_id,
+            contact_result,
+            quotation_number,
+            no_sale_reason_id,
+            next_followup_date,
+            is_completed,
+            notes,
+            created_at,
+            updated_at,
+            customer:customers (
+              id,
+              customer_name,
+              phone
+            ),
+            representative:sales_representatives (
+              id,
+              full_name
+            ),
+            no_sale_reason:no_sale_reasons (
+              id,
+              name
+            )
+          `)
+        .order("contact_date", { ascending: false })
+        .order("created_at", { ascending: false });
+  
+      if (options.updatedSince) request = request.gte("updated_at", options.updatedSince);
+      return request.order("id");
+    };
+    if(scope.mode === "selected" && !scope.representativeIds.length)return [];
+    const request = scope.mode === "selected"
+      ? window.PetatoeReadBatch.byIds(scope.representativeIds,batch=>makeRequest().in("representative_id",batch))
+      : window.PetatoeReadBatch.all(makeRequest);
 
     const rows = await unwrap(request, "تعذر تحميل المتابعات");
-    return (rows || []).map(normalizeFollowup);
+    return sortFollowups((rows || []).map(normalizeFollowup));
   }
 
   async function fetchFollowupDelta(scope, since) {
@@ -193,14 +206,15 @@
     const active = (rows || []).filter(row => !isFollowupTombstone(row)).sort((a, b) => {
       const dateDiff = String(b?.contactDate || "").localeCompare(String(a?.contactDate || ""));
       if (dateDiff) return dateDiff;
-      return (Date.parse(b?.createdAt || "") || 0) - (Date.parse(a?.createdAt || "") || 0);
+      return (Date.parse(b?.createdAt || "") || 0) - (Date.parse(a?.createdAt || "") || 0) || String(a?.id||"").localeCompare(String(b?.id||""));
     });
     const deleted = (rows || []).filter(isFollowupTombstone).sort((a,b) => (Date.parse(b?.updatedAt||"")||0)-(Date.parse(a?.updatedAt||"")||0));
     return [...active, ...deleted];
   }
 
   async function refreshFollowupsInBackground(scope, namespace, cacheKey, previousRows) {
-    if (followupRefreshes.has(cacheKey)) return followupRefreshes.get(cacheKey);
+    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${namespace}:${cacheKey}`;
+    if (followupRefreshes.has(flightKey)) return followupRefreshes.get(flightKey);
 
     const refresh = (async () => {
       const result = window.KYUMSyncEngine
@@ -211,27 +225,32 @@
             cachedRows: previousRows,
             fetchFull: () => fetchFollowupsFromNetwork(scope),
             fetchDelta: since => fetchFollowupDelta(scope, since),
-            sortRows: sortFollowups
+            sortRows: sortFollowups,
+            commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistFollowups(cacheKey, rows, namespace);},
           })
         : { rows: await fetchFollowupsFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistFollowups(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistFollowups(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "followups", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Followups sync watermark ack skipped:", error);
       });
+      if(await currentFollowupNamespace()!==namespace)throw new Error(window.PetatoeLocalization.t("users.error.sessionExpired"));
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      const visible=await visibleFollowupRows(rows,namespace),wasCached=lastReadStatus?.source==="cache";
+      lastReadStatus={source:"network",stale:false,metadata:{updatedAt:Date.now(),recordCount:visible.length}};
       const previousHash = window.KYUMSmartCache?.hashValue?.(previousRows);
       const nextHash = window.KYUMSmartCache?.hashValue?.(rows);
-      if (previousHash !== nextHash) {
-        emitFollowupCacheUpdate(await visibleFollowupRows(rows, namespace), `network-${result.mode}`, cacheKey);
+      if (previousHash !== nextHash || wasCached) {
+        emitFollowupCacheUpdate(visible, `network-${result.mode}`, cacheKey);
       }
-      return visibleFollowupRows(rows, namespace);
+      return visible;
     })();
 
-    followupRefreshes.set(cacheKey, refresh);
+    followupRefreshes.set(flightKey, refresh);
     try {
       return await refresh;
     } finally {
-      followupRefreshes.delete(cacheKey);
+      followupRefreshes.delete(flightKey);
     }
   }
 
@@ -248,20 +267,13 @@
       no_sale_reason:no_sale_reasons (id, name)
     `;
 
-    function applyScope(request) {
-      if (scope.mode !== "selected") return request;
-      return request.in("representative_id", scope.representativeIds);
-    }
-
     if (scope.mode === "selected" && !scope.representativeIds.length) return [];
-
+    const readScoped = factory => scope.mode === "selected"
+      ? window.PetatoeReadBatch.byIds(scope.representativeIds,batch=>factory().in("representative_id",batch))
+      : window.PetatoeReadBatch.all(factory);
     const [dailyResult, overdueResult] = await Promise.all([
-      applyScope(client().from("customer_followups").select(select).eq("contact_date", workDate)),
-      applyScope(
-        client().from("customer_followups").select(select)
-          .lt("next_followup_date", workDate)
-          .eq("is_completed", false)
-      )
+      readScoped(()=>client().from("customer_followups").select(select).eq("contact_date", workDate).order("id")),
+      readScoped(()=>client().from("customer_followups").select(select).lt("next_followup_date", workDate).eq("is_completed", false).order("id"))
     ]);
 
     if (dailyResult.error) throw new Error(`تعذر تحميل متابعات اليوم: ${dailyResult.error.message}`);
@@ -273,6 +285,7 @@
   }
 
   async function listFollowups(options = {}) {
+    const owner=window.PetatoeReadBatch.captureOwner();
     const scope = await resolveRepresentativeScope();
     const scopeUserId = window.CustomerAuth?.getState?.().profile?.id;
     if (scopeUserId) window.KYUMOfflineSessionStore?.saveScope?.(scopeUserId, "followups", scope);
@@ -293,10 +306,12 @@
     }
 
     if (cached?.hit && Array.isArray(cached.data)) {
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       lastReadStatus = { source: "cache", stale: Boolean(cached.stale), metadata: cached.metadata || null };
       if (window.customerSupabase) {
         refreshFollowupsInBackground(scope, namespace, cacheKey, cached.data).catch(error => {
           console.warn("Follow-up cache background refresh skipped:", error);
+          window.KYUMSyncEngine?.reportFailure?.("followups",error);
         });
       }
       return visibleFollowupRows(cached.data, namespace);
@@ -312,19 +327,23 @@
             fetchFull: () => fetchFollowupsFromNetwork(scope),
             fetchDelta: since => fetchFollowupDelta(scope, since),
             sortRows: sortFollowups,
+            commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistFollowups(cacheKey, rows, namespace);},
             forceFull: true
           })
         : { rows: await fetchFollowupsFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistFollowups(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistFollowups(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "followups", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Followups sync watermark ack skipped:", error);
       });
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       const visible = await visibleFollowupRows(rows, namespace);
       lastReadStatus = { source: "network", stale: false, metadata: { updatedAt: Date.now(), recordCount: visible.length } };
       return visible;
     } catch (error) {
-      if (cached?.data && Array.isArray(cached.data)) return visibleFollowupRows(cached.data, namespace);
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      window.KYUMSyncEngine?.reportFailure?.("followups",error);
+      if (cached?.data && Array.isArray(cached.data)) {lastReadStatus={source:"cache",stale:true,metadata:cached.metadata||null};return visibleFollowupRows(cached.data, namespace);}
       throw error;
     }
   }
@@ -512,7 +531,15 @@
     }
   }
 
-  window.KYUMSyncEngine?.register?.("followups", () => listFollowups(), {
+  async function lifecycleRefresh(){
+    const scope=await resolveRepresentativeScope();
+    if(scope.mode==="none")return [];
+    const namespace=await currentFollowupNamespace(),cacheKey=followupScopeCacheKey(scope);
+    const cached=await window.KYUMSmartCache?.get(cacheKey,{namespace,allowStale:true,allowStaleAnyAge:true,staleMaxMs:FOLLOWUPS_CACHE_STALE_MAX_MS});
+    return refreshFollowupsInBackground(scope,namespace,cacheKey,cached?.data||[]);
+  }
+
+  window.KYUMSyncEngine?.register?.("followups", lifecycleRefresh, {
     isActive: () => window.KYUMNavigation?.current?.() === "followups"
   });
   window.KYUMOfflineQueue?.register?.("followups", async (operation, helpers) => {

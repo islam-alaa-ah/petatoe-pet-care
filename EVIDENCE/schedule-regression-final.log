@@ -1,0 +1,13 @@
+PASS empty IDs perform no reads
+PASS duplicate and falsey IDs are removed
+PASS all 628 contexts and related lookups return through bounded URLs
+MODEL unbounded URL characters 24766
+PASS one unbounded GET reproduces the URI-limit failure model
+PASS scope-filtered rows stay absent from context mapping
+PASS missing optional links keep existing default values and skip reads
+PASS middle request failure stops without persisting partial workspace
+PASS installation_neighborhoods errors retain the correct failure
+PASS quotations errors retain the correct failure
+PASS full schedule pipeline keeps all rows, financial fields and notes
+PASS full schedule retains masked rows while respecting missing private context
+{"status":"PASS","checks":11,"batchSize":75,"rowsCovered":628,"productionEndpointVerified":false}

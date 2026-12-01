@@ -62,16 +62,17 @@
       if (mode === "all") return remember(currentProfile.id, { mode: "all", representativeIds: [] });
       if (mode === "own") return remember(currentProfile.id, { mode: "own", representativeIds: [] });
 
-      const { data: allowedRows, error: allowedError } = await client()
+      const { data: allowedRows, error: allowedError } = await window.PetatoeReadBatch.all(()=>client()
         .from("user_data_access_representatives")
         .select("representative_id")
-        .eq("user_id", currentProfile.id);
+        .eq("user_id", currentProfile.id).order('representative_id'));
       if (allowedError) throw allowedError;
 
       const ids = (allowedRows || []).map(row => row.representative_id).filter(Boolean);
       if (currentProfile.representative_id) ids.unshift(currentProfile.representative_id);
       return remember(currentProfile.id, { mode: "selected", representativeIds: ids });
     } catch (error) {
+      if(error?.code==="READ_SESSION_CHANGED")throw error;
       console.warn("Canonical data scope refresh failed; safe cached scope retained.", error);
       return remember(currentProfile.id, safeFallback);
     }

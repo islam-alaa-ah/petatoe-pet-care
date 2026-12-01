@@ -109,7 +109,7 @@
   }
 
   async function listSessions(workDate) {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("daily_employee_sessions")
       .select(`
         id,user_id,representative_id,work_date,first_activity_at,
@@ -118,7 +118,7 @@
         representative:sales_representatives(full_name,representative_code)
       `)
       .eq("work_date", workDate)
-      .order("first_activity_at", { ascending: true });
+      .order("first_activity_at", { ascending: true }).order('id'));
 
     if (error) throw new Error(`تعذر تحميل الحضور اليومي: ${error.message}`);
     return data || [];
@@ -143,7 +143,7 @@
   }
 
   async function listTaskEvents(workDate) {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("daily_task_completions")
       .select(`
         id,user_id,representative_id,task_key,is_completed,completed_at,updated_at,
@@ -151,14 +151,14 @@
         user_profile:user_profiles!daily_task_completions_user_profile_fkey(full_name,role)
       `)
       .eq("work_date", workDate)
-      .order("updated_at", { ascending: false });
+      .order("updated_at", { ascending: false }).order('id'));
 
     if (error) throw new Error(`تعذر تحميل أحداث المهام: ${error.message}`);
     return data || [];
   }
 
   async function listAlertEvents(workDate) {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("daily_alert_actions")
       .select(`
         id,alert_id,action_type,note,action_by,created_at,
@@ -168,7 +168,7 @@
         )
       `)
       .eq("alert.work_date", workDate)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order('id'));
 
     if (error) {
       console.warn("Alert activity query skipped:", error);

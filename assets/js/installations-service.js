@@ -25,7 +25,7 @@
 
   function appointmentOnlineRequired(){return 'هذه العملية تحتاج اتصالًا بالإنترنت.'}
   function ensureAppointmentOnline(){if(navigator.onLine===false)throw new Error(appointmentOnlineRequired());}
-  function currentAppointmentUserId(){return window.KYUMOfflineSessionStore?.currentUserId?.()||window.CustomerAuth?.getState?.().user?.id||window.CustomerAuth?.getState?.().profile?.id||null}
+  function currentAppointmentUserId(){return window.CustomerAuth?.getState?.().user?.id||window.KYUMOfflineSessionStore?.currentUserId?.()||window.CustomerAuth?.getState?.().profile?.id||null}
   function currentAppointmentProfile(){const auth=window.CustomerAuth?.getState?.()||{},userId=currentAppointmentUserId();return auth.profile||window.KYUMOfflineSessionStore?.loadProfile?.(userId)||{};}
   async function appointmentNamespace(){
     const userId=currentAppointmentUserId();
@@ -131,15 +131,16 @@
     return hit?.hit?hit:null;
   }
   async function fetchAndPersistAppointment(kind,context,fetcher,{emit=false}={}){
-    ensureAppointmentOnline();if(appointmentRefreshes.has(context.key))return appointmentRefreshes.get(context.key);
-    const operation=(async()=>{const data=await fetcher();const meta=await persistAppointmentWorkspace(context,data,'supabase');setAppointmentReadStatus(kind,'network',{updatedAt:meta?.updatedAt||Date.now(),recordCount:meta?.recordCount??null},false);if(emit)emitAppointmentUpdate(kind,context,data,'network-background');return data;})();
-    appointmentRefreshes.set(context.key,operation);try{return await operation;}finally{appointmentRefreshes.delete(context.key);}
+    ensureAppointmentOnline();const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${context.namespace}:${context.key}`;window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(appointmentRefreshes.has(flightKey))return appointmentRefreshes.get(flightKey);
+    const operation=(async()=>{const data=await fetcher();if(context.namespace!==`user:${currentAppointmentUserId()||''}`)throw new Error(appointmentT('users.error.sessionExpired','Your sign-in session changed; reopen the screen.'));window.PetatoeReadBatch.assertOwner(owner,context.namespace);const meta=await persistAppointmentWorkspace(context,data,'supabase');window.PetatoeReadBatch.assertOwner(owner,context.namespace);window.KYUMSyncEngine?.reportSuccess?.('appointments_read');setAppointmentReadStatus(kind,'network',{updatedAt:meta?.updatedAt||Date.now(),recordCount:meta?.recordCount??null},false);if(emit)emitAppointmentUpdate(kind,context,data,'network-background');return data;})();
+    appointmentRefreshes.set(flightKey,operation);try{return await operation;}finally{appointmentRefreshes.delete(flightKey);}
   }
   async function appointmentCachedRead({kind,actions,parts=[],fetcher,force=false}){
-    const context=await appointmentContext(kind,actions,parts),cached=await readAppointmentWorkspace(context);appointmentActiveContexts.set(context.key,{kind,actions,parts,context,fetcher});
-    if(cached&&(!force||navigator.onLine===false)){setAppointmentReadStatus(kind,'cache',cached.metadata||null,Boolean(cached.stale));if(navigator.onLine!==false)fetchAndPersistAppointment(kind,context,fetcher,{emit:true}).catch(error=>console.warn(`[Appointments] ${kind} background refresh skipped:`,error));return cached.data;}
+    const owner=window.PetatoeReadBatch.captureOwner();
+    const context=await appointmentContext(kind,actions,parts),cached=await readAppointmentWorkspace(context);for(const [key,entry]of appointmentActiveContexts){if(entry.kind===kind&&key!==context.key)appointmentActiveContexts.delete(key);}appointmentActiveContexts.set(context.key,{kind,actions,parts,context,fetcher});window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+    if(cached&&(!force||navigator.onLine===false)){setAppointmentReadStatus(kind,'cache',cached.metadata||null,Boolean(cached.stale));if(navigator.onLine!==false)fetchAndPersistAppointment(kind,context,fetcher,{emit:true}).catch(error=>{console.warn(`[Appointments] ${kind} background refresh skipped:`,error);window.KYUMSyncEngine?.reportFailure?.('appointments_read',error);});return cached.data;}
     if(navigator.onLine===false)throw new Error('لا توجد بيانات محفوظة لهذه الشاشة. افتحها مرة واحدة أثناء الاتصال بالإنترنت.');
-    try{return await fetchAndPersistAppointment(kind,context,fetcher,{emit:false})}catch(error){if(force&&cached){setAppointmentReadStatus(kind,'cache',cached.metadata||null,true);return cached.data}throw error}
+    try{const result=await fetchAndPersistAppointment(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){window.PetatoeReadBatch.assertOwner(owner,context.namespace);window.KYUMSyncEngine?.reportFailure?.('appointments_read',error);if(force&&cached){setAppointmentReadStatus(kind,'cache',cached.metadata||null,true);return cached.data}throw error}
   }
   async function invalidateAppointmentCache(){
     const namespace=await appointmentNamespace().catch(()=>null);if(namespace&&window.KYUMSmartCache)await window.KYUMSmartCache.removePrefix(APPOINTMENTS_CACHE_PREFIX,{namespace});
@@ -149,15 +150,20 @@
   function appointmentOnlineRead(fn){return async function(...args){ensureAppointmentOnline();return fn(...args);};}
   async function refreshActiveAppointmentContexts(){
     if(navigator.onLine===false)return;
+    const visible=window.KYUMNavigation?.current?.();
+    const entries=[...appointmentActiveContexts.values()].filter(entry=>document.visibilityState!=='hidden'&&entry.actions.some(([screen])=>screen===visible));
+    if(!entries.length)return;
+    const errors=[];
     await appointmentScopeSnapshot({force:true});
-    const entries=[...appointmentActiveContexts.values()];
     for(const entry of entries){
       try{
+        if(entry.context.namespace!==await appointmentNamespace()){appointmentActiveContexts.delete(entry.context.key);continue;}
         const next=await appointmentContext(entry.kind,entry.actions,entry.parts);
         if(next.key!==entry.context.key){await window.KYUMSmartCache?.remove?.(entry.context.key,{namespace:entry.context.namespace});appointmentActiveContexts.delete(entry.context.key);appointmentActiveContexts.set(next.key,{...entry,context:next});}
         await fetchAndPersistAppointment(entry.kind,next,entry.fetcher,{emit:true});
-      }catch(error){console.warn(`[Appointments] ${entry.kind} sync refresh skipped:`,error);}
+      }catch(error){errors.push(error);console.warn('[Appointments] context refresh failed:',error);}
     }
+    if(errors.length)throw errors[0];
   }
   function completionWorkspaceError(message){const raw=String(message||'').trim();if(!raw.includes('Collected amount cannot exceed appointment total'))return null;const key='appointments.completion.validation.collectionExceedsFinal',translated=window.PetatoeLocalization?.t?.(key);if(translated&&!/^\[.+\]$/.test(translated))return translated;return window.PetatoeLocalization?.effectiveLanguage?.()==='en'?'Unable to save: the collected amount exceeds the final appointment total after the service, price, or discount changes. Review the collected amount before saving.':'تعذر الحفظ: المبلغ المحصل أكبر من الإجمالي النهائي بعد تعديل الخدمات أو الأسعار أو الخصم. راجع قيمة التحصيل قبل الحفظ.'}
   function normalize(row){return {id:row.id,requestNumber:row.request_number,customerOrderNumber:row.customer_order_number||'',customerId:row.customer_id,customerName:row.customer?.customer_name||'',customerPhone:row.customer?.phone||'',customerLocationNotes:row.customer?.location_notes||'',quotationId:row.quotation_id,quotationNumber:row.quotation?.quotation_number||'',representativeId:row.representative_id,representativeName:row.representative?.full_name||'',teamId:row.installation_team_id||'',teamName:row.team?.name||'',scheduledDate:row.scheduled_date||'',scheduledTime:row.scheduled_time||'',timeSlot:row.time_slot||'',status:row.status||'بانتظار المراجعة',priority:row.priority||'عادية',technicianName:row.assigned_technician_name||'',assignmentNotes:row.assignment_notes||'',installationAddress:row.installation_address||'',customerMapUrl:row.customer_map_url||'',neighborhoodId:row.neighborhood_id||'',city:row.customer?.city||'',district:row.customer?.district||'',description:row.description||'',notes:row.notes||'',totalServicesCount:Number(row.total_services_count||0),totalServicesAmount:Number(row.total_services_amount||0),discountType:row.discount_type||'amount',discountValue:Number(row.discount_value??row.discount_amount??0),discountAmount:Number(row.discount_amount||0),taxRate:Number(row.tax_rate??15),taxAmount:Number(row.tax_amount||0),finalAmount:Number(row.final_amount||row.total_services_amount||0),services:row.services||[],animals:row.animals||[],collection:row.collection||null,createdAt:row.created_at||'',updatedAt:row.updated_at||''}}
@@ -353,9 +359,9 @@
     return updateRequest(payload);
   }
   async function remove(id){requireAction('delete');const {error}=await db().from('installation_requests').delete().eq('id',id);if(error)throw new Error('تعذر حذف الموعد: '+error.message)}
-  async function technicians(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_technicians').select('*').order('full_name');if(error)throw new Error('تعذر تحميل الفنيين: '+error.message);return (data||[]).map(r=>({id:r.id,name:r.full_name,phone:r.phone||'',specialty:r.specialty||'',city:r.city||'',status:r.status||'متاح'}))}
-  async function scheduleTeams(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_teams').select('id,name,status,groomer_name,driver_name,car_name').neq('status','غير نشطة').order('name');if(error)throw new Error('تعذر تحميل فرق المواعيد: '+error.message);return (data||[]).map(x=>({...x,groomerName:x.groomer_name||'',driverName:x.driver_name||'',carName:x.car_name||''}))}
-  async function technicianNameSuggestions(){requireAction('view','installationSchedule');const {data,error}=await db().from('installation_technician_name_suggestions').select('name').eq('is_active',true).order('name');if(error)throw new Error('تعذر تحميل أسماء الفنيين المقترحة: '+error.message);return (data||[]).map(r=>r.name).filter(Boolean)}
+  async function technicians(){requireAction('view','installationSchedule');const {data,error}=await window.PetatoeReadBatch.all(()=>db().from('installation_technicians').select('*').order('full_name').order('id'));if(error)throw new Error('تعذر تحميل الفنيين: '+error.message);return (data||[]).map(r=>({id:r.id,name:r.full_name,phone:r.phone||'',specialty:r.specialty||'',city:r.city||'',status:r.status||'متاح'}))}
+  async function scheduleTeams(){requireAction('view','installationSchedule');const {data,error}=await window.PetatoeReadBatch.all(()=>db().from('installation_teams').select('id,name,status,groomer_name,driver_name,car_name').neq('status','غير نشطة').order('name').order('id'));if(error)throw new Error('تعذر تحميل فرق المواعيد: '+error.message);return (data||[]).map(x=>({...x,groomerName:x.groomer_name||'',driverName:x.driver_name||'',carName:x.car_name||''}))}
+  async function technicianNameSuggestions(){requireAction('view','installationSchedule');const {data,error}=await window.PetatoeReadBatch.all(()=>db().from('installation_technician_name_suggestions').select('name').eq('is_active',true).order('name').order('id'));if(error)throw new Error('تعذر تحميل أسماء الفنيين المقترحة: '+error.message);return (data||[]).map(r=>r.name).filter(Boolean)}
   const SCHEDULE_CONTEXT_BATCH_SIZE=75;
   async function scheduleContextRows(table,columns,ids=[]){
     const uniqueIds=[...new Set((ids||[]).filter(Boolean))],rows=[];
@@ -398,9 +404,9 @@
   async function scheduleList(){
     requireAction('view','installationSchedule');
     const [{data,error},{data:visits,error:visitError},{data:visitLines,error:lineError}]=await Promise.all([
-      db().rpc('get_installation_schedule_global'),
-      db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,team:installation_teams(id,name)').in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no'),
-      db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity')
+      window.PetatoeReadBatch.all(()=>db().rpc('get_installation_schedule_global').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,team:installation_teams(id,name)').in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'))
     ]);
     if(error)throw new Error('تعذر تحميل الرؤية العامة لجدول المواعيد: '+error.message);
     if(visitError&&visitError.code!=='42P01')throw new Error('تعذر تحميل زيارات المواعيد: '+visitError.message);
@@ -437,16 +443,16 @@
   async function schedulePlan(requestId){
     requireAction('view','installationSchedule');
     const [{data:visits,error},{data:requestServices,error:serviceError},{data:confirmedVisits,error:confirmedVisitError}]=await Promise.all([
-      db().from('installation_execution_visits').select('id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status').eq('installation_request_id',requestId).in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no'),
-      db().from('installation_request_services').select('id,quantity,unit_price,line_total,service:installation_service_types(id,name)').eq('installation_request_id',requestId).order('id'),
-      db().from('installation_execution_visits').select('id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,completed_at').eq('installation_request_id',requestId).eq('status','مؤكدة').order('visit_no')
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status').eq('installation_request_id',requestId).in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_request_services').select('id,quantity,unit_price,line_total,service:installation_service_types(id,name)').eq('installation_request_id',requestId).order('id').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,completed_at').eq('installation_request_id',requestId).eq('status','مؤكدة').order('visit_no').order('id'))
     ]);
     if(error&&error.code!=='42P01')throw new Error('تعذر تحميل خطة الزيارات: '+error.message);
     if(serviceError)throw new Error('تعذر تحميل خدمات الطلب: '+serviceError.message);
     if(confirmedVisitError&&confirmedVisitError.code!=='42P01')throw new Error('تعذر تحميل سجل التنفيذ المؤكد: '+confirmedVisitError.message);
     const ids=(visits||[]).map(x=>x.id),confirmedIds=(confirmedVisits||[]).map(x=>x.id);let lines=[],confirmedLines=[];
-    if(ids.length){const result=await db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').in('visit_id',ids);if(result.error&&result.error.code!=='42P01')throw new Error('تعذر تحميل توزيع كميات الزيارات: '+result.error.message);lines=result.data||[];}
-    if(confirmedIds.length){const result=await db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity,executed_quantity').in('visit_id',confirmedIds);if(result.error&&result.error.code!=='42P01')throw new Error('تعذر تحميل الكميات المنفذة المؤكدة: '+result.error.message);confirmedLines=result.data||[];}
+    if(ids.length){const result=await window.PetatoeReadBatch.byIds(ids,batch=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').in('visit_id',batch).order('visit_id').order('request_service_id'));if(result.error&&result.error.code!=='42P01')throw new Error('تعذر تحميل توزيع كميات الزيارات: '+result.error.message);lines=result.data||[];}
+    if(confirmedIds.length){const result=await window.PetatoeReadBatch.byIds(confirmedIds,batch=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity,executed_quantity').in('visit_id',batch).order('visit_id').order('request_service_id'));if(result.error&&result.error.code!=='42P01')throw new Error('تعذر تحميل الكميات المنفذة المؤكدة: '+result.error.message);confirmedLines=result.data||[];}
     const executedByService=new Map();
     confirmedLines.forEach(x=>executedByService.set(String(x.request_service_id),Number(executedByService.get(String(x.request_service_id))||0)+Number(x.executed_quantity||0)));
     const hasConfirmed=confirmedIds.length>0;
@@ -526,10 +532,10 @@
   async function executionWorkspace(){
     requireAction('view','installationExecution');
     const [requestResult,visitResult,anyVisitResult,lineResult]=await Promise.all([
-      db().from('installation_requests').select('*,customer:customers(id,customer_name,phone,location_notes),team:installation_teams(id,name,status,groomer_name,driver_name),representative:sales_representatives(id,full_name),services:installation_request_services(id,service_type_id,quantity,unit_price,line_total,service_type:installation_service_types(id,name,service_code)),collection:installation_request_collection(amount_collected,collection_status,payment_method,collection_reference,collection_notes,collected_at)').or('installation_team_id.not.is.null,assigned_technician_name.not.is.null').order('scheduled_date',{ascending:true,nullsFirst:false}).order('scheduled_time',{ascending:true,nullsFirst:false}),
-      db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,selected_for_execution_at,selected_for_execution_by,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,execution_notes,updated_at,team:installation_teams(id,name,groomer_name,driver_name)').in('status',['مجدولة','قيد التنفيذ','بانتظار التأكيد']).order('scheduled_date',{ascending:true}).order('scheduled_time',{ascending:true}),
-      db().from('installation_execution_visits').select('id,installation_request_id,scheduled_date,installation_team_id,status'),
-      db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity')
+      window.PetatoeReadBatch.all(()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone,location_notes),team:installation_teams(id,name,status,groomer_name,driver_name),representative:sales_representatives(id,full_name),services:installation_request_services(id,service_type_id,quantity,unit_price,line_total,service_type:installation_service_types(id,name,service_code)),collection:installation_request_collection(amount_collected,collection_status,payment_method,collection_reference,collection_notes,collected_at)').or('installation_team_id.not.is.null,assigned_technician_name.not.is.null').order('scheduled_date',{ascending:true,nullsFirst:false}).order('scheduled_time',{ascending:true,nullsFirst:false}).order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,selected_for_execution_at,selected_for_execution_by,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,execution_notes,updated_at,team:installation_teams(id,name,groomer_name,driver_name)').in('status',['مجدولة','قيد التنفيذ','بانتظار التأكيد']).order('scheduled_date',{ascending:true}).order('scheduled_time',{ascending:true}).order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,scheduled_date,installation_team_id,status').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'))
     ]);
     if(requestResult.error)throw new Error('تعذر تحميل مهام التنفيذ: '+requestResult.error.message);
     if(visitResult.error&&visitResult.error.code!=='42P01')throw new Error('تعذر تحميل زيارات التنفيذ: '+visitResult.error.message);
@@ -539,7 +545,7 @@
     const executionTeamIds=[...new Set([...requests.map(r=>r.installation_team_id),...visits.map(v=>v.installation_team_id)].filter(Boolean))];
     const executionHistory=await teamAssignmentHistory(executionTeamIds);
     const executionNeighborhoodIds=[...new Set(requests.map(r=>r.neighborhood_id).filter(Boolean))];
-    const neighborhoodResult=executionNeighborhoodIds.length?await db().from('installation_neighborhoods').select('id,name').in('id',executionNeighborhoodIds):{data:[],error:null};
+    const neighborhoodResult=executionNeighborhoodIds.length?await window.PetatoeReadBatch.byIds(executionNeighborhoodIds,batch=>db().from('installation_neighborhoods').select('id,name').in('id',batch).order('id')):{data:[],error:null};
     if(neighborhoodResult.error)throw new Error('تعذر تحميل ترجمة أحياء التنفيذ: '+neighborhoodResult.error.message);
     const executionNeighborhoods=new Map((neighborhoodResult.data||[]).map(n=>[String(n.id),{name:n.name||''}]));
     const requestsWithAnyVisit=new Set(allVisitRefs.map(v=>String(v.installation_request_id||'')).filter(Boolean));
@@ -966,7 +972,7 @@
       for(const rows of chunks)for(const x of rows){const key=String(x.request_service_id),requested=Number(x.requested_quantity||0),scheduled=Number(x.scheduled_current_quantity||0),executed=Number(x.executed_quantity||0),remaining=Number(x.remaining_quantity||0);let m=merged.get(key);if(!m){m={requestServiceId:x.request_service_id,serviceName:x.service_name,requestedQuantity:requested,scheduledCurrentQuantity:0,executedQuantity:0,remainingQuantity:remaining,unitPrice:Number(x.unit_price||0)};merged.set(key,m)}m.requestedQuantity=Math.max(m.requestedQuantity,requested);m.scheduledCurrentQuantity+=scheduled;m.executedQuantity+=executed;m.remainingQuantity=Math.min(m.remainingQuantity,remaining);}
       return [...merged.values()].map(m=>({...m,scheduledCurrentQuantity:Math.min(m.requestedQuantity,m.scheduledCurrentQuantity),executedQuantity:Math.min(m.requestedQuantity,m.executedQuantity)}));
     }
-    const {data,error}=await db().from('installation_request_services').select('id,quantity,unit_price,service:installation_service_types(name)').eq('installation_request_id',requestId).order('created_at',{ascending:true});
+    const {data,error}=await window.PetatoeReadBatch.all(()=>db().from('installation_request_services').select('id,quantity,unit_price,service:installation_service_types(name)').eq('installation_request_id',requestId).order('created_at',{ascending:true}).order('id'));
     if(error)throw new Error('تعذر تحديث كميات الموعد: '+error.message);
     return (data||[]).map(x=>({requestServiceId:x.id,serviceName:x.service?.name||'خدمة',requestedQuantity:Number(x.quantity||0),scheduledCurrentQuantity:Number(x.quantity||0),executedQuantity:0,remainingQuantity:Number(x.quantity||0),unitPrice:Number(x.unit_price||0)}));
   }
@@ -1145,14 +1151,14 @@
     }catch(error){throw retainedAttachmentError(error,uploaded)}
   }
   async function signedFileUrl(path,expiresIn=900){const {data,error}=await db().storage.from('installation-evidence').createSignedUrl(path,expiresIn);if(error)throw new Error('تعذر فتح المرفق: '+error.message);return data?.signedUrl||''}
-  async function exceptionList(){requireAction('view','installationExceptions');const [{data:requests,error:re},{data:revisits,error:ve}]=await Promise.all([db().from('installation_requests').select('*,customer:customers(id,customer_name,phone),technician:installation_technicians(id,full_name)').in('status',['مؤجل','متعذر']).order('last_status_changed_at',{ascending:false,nullsFirst:false}),db().from('installation_revisits').select('*').order('created_at',{ascending:false})]);if(re)throw new Error('تعذر تحميل استثناءات المواعيد: '+re.message);if(ve)throw new Error('تعذر تحميل إعادة الزيارات: '+ve.message);const map=new Map();(revisits||[]).forEach(v=>{if(!map.has(v.installation_request_id)||v.status==='مجدولة')map.set(v.installation_request_id,v)});return (requests||[]).map(r=>({id:r.id,requestNumber:r.request_number,customerName:r.customer?.customer_name||'',customerPhone:r.customer?.phone||'',technicianId:r.technician_id||'',technicianName:r.assigned_technician_name||r.technician?.full_name||'',scheduledDate:r.scheduled_date||'',status:r.status||'',failureReason:r.execution_failure_reason||'',executionNotes:r.execution_notes||'',activeRevisit:(()=>{const v=map.get(r.id);return v?{id:v.id,scheduledDate:v.scheduled_date||'',timeSlot:v.time_slot||'',technicianId:v.technician_id||'',actionType:v.action_type||'إعادة زيارة',notes:v.notes||'',status:v.status||'مجدولة'}:null})()}))}
+  async function exceptionList(){requireAction('view','installationExceptions');const [{data:requests,error:re},{data:revisits,error:ve}]=await Promise.all([window.PetatoeReadBatch.all(()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone),technician:installation_technicians(id,full_name)').in('status',['مؤجل','متعذر']).order('last_status_changed_at',{ascending:false,nullsFirst:false}).order('id')),window.PetatoeReadBatch.all(()=>db().from('installation_revisits').select('*').order('created_at',{ascending:false}).order('id'))]);if(re)throw new Error('تعذر تحميل استثناءات المواعيد: '+re.message);if(ve)throw new Error('تعذر تحميل إعادة الزيارات: '+ve.message);const map=new Map();(revisits||[]).forEach(v=>{if(!map.has(v.installation_request_id)||v.status==='مجدولة')map.set(v.installation_request_id,v)});return (requests||[]).map(r=>({id:r.id,requestNumber:r.request_number,customerName:r.customer?.customer_name||'',customerPhone:r.customer?.phone||'',technicianId:r.technician_id||'',technicianName:r.assigned_technician_name||r.technician?.full_name||'',scheduledDate:r.scheduled_date||'',status:r.status||'',failureReason:r.execution_failure_reason||'',executionNotes:r.execution_notes||'',activeRevisit:(()=>{const v=map.get(r.id);return v?{id:v.id,scheduledDate:v.scheduled_date||'',timeSlot:v.time_slot||'',technicianId:v.technician_id||'',actionType:v.action_type||'إعادة زيارة',notes:v.notes||'',status:v.status||'مجدولة'}:null})()}))}
   async function saveRevisit(payload){requireAction('edit','installationExceptions');if(!payload?.requestId)throw new Error('معرّف الموعد مطلوب.');if(!payload.scheduledDate||!payload.technicianId)throw new Error('تاريخ إعادة الزيارة والفني مطلوبان.');const {data,error}=await db().rpc('save_installation_revisit_schedule_v2',{p_request_id:payload.requestId,p_scheduled_date:payload.scheduledDate,p_time_slot:payload.timeSlot||'صباحي',p_technician_id:payload.technicianId,p_action_type:payload.actionType||'إعادة زيارة',p_notes:payload.notes||null});if(error)throw new Error('تعذر حفظ إعادة الزيارة: '+error.message);void notifyEvent('installation.revisit_scheduled',payload.requestId,null,{scheduledDate:payload.scheduledDate,actionType:payload.actionType||'إعادة زيارة',revisitId:data||null},'revisit:'+payload.scheduledDate);return data}
   async function teamAssignmentHistory(teamIds=[]){
     const ids=[...new Set((teamIds||[]).filter(Boolean).map(String))];
     const map=new Map();
     if(!ids.length)return map;
-    for(let i=0;i<ids.length;i+=100){
-      const chunk=ids.slice(i,i+100);
+    for(let i=0;i<ids.length;i+=75){
+      const chunk=ids.slice(i,i+75);
       const rows=await fetchPaged((from,to)=>db().from('installation_team_assignment_history')
         .select('id,installation_team_id,effective_from,effective_to,groomer_employee_id,driver_employee_id,appointment_car_id,groomer_name_snapshot,driver_name_snapshot,car_name_snapshot,plate_number_snapshot,team_name_snapshot')
         .in('installation_team_id',chunk).order('effective_from',{ascending:true}).range(from,to),1000).catch(error=>{
@@ -1174,6 +1180,7 @@
 
   async function operationalReport(filters={}){
     requireAction('view','installationReports');
+    const makeRequests=()=>{
     let q=db().from('installation_requests').select('id,request_number,status,scheduled_date,installation_team_id,technician_id,assigned_technician_name,representative_id,total_services_amount,tax_rate,tax_amount,discount_amount,final_amount,started_at,completed_at,execution_failure_reason,customer:customers(id,customer_name),technician:installation_technicians(id,full_name),team:installation_teams(id,name),representative:sales_representatives(id,full_name)');
     if(filters.dateFrom)q=q.gte('scheduled_date',filters.dateFrom);
     if(filters.dateTo)q=q.lte('scheduled_date',filters.dateTo);
@@ -1183,14 +1190,16 @@
     // whose parent team is stale/empty while their execution visit is assigned to a real team.
     if(filters.representativeId)q=q.eq('representative_id',filters.representativeId);
     if(filters.status)q=q.eq('status',filters.status);
+    return q.order('scheduled_date',{ascending:false,nullsFirst:false}).order('id');
+    };
     const [{data:rows,error:re},{data:revisits,error:ve},{data:techs,error:te},{data:teams,error:tme},{data:reps,error:rpe},{data:invoices,error:ie},{data:services,error:se}]=await Promise.all([
-      q.order('scheduled_date',{ascending:false,nullsFirst:false}),
-      db().from('installation_revisits').select('installation_request_id'),
-      db().from('installation_technicians').select('id,full_name').order('full_name'),
-      db().from('installation_teams').select('id,name').order('name'),
-      db().from('sales_representatives').select('id,full_name').order('full_name'),
-      db().from('sales_invoices').select('installation_request_id,invoice_number,invoice_amount,installation_expenses,invoice_date,status').eq('source_type','installation').neq('status','ملغاة'),
-      db().from('installation_request_services').select('installation_request_id,quantity,line_total,service:installation_service_types(default_cost)')
+      window.PetatoeReadBatch.all(makeRequests),
+      window.PetatoeReadBatch.all(()=>db().from('installation_revisits').select('installation_request_id').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_technicians').select('id,full_name').order('full_name').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_teams').select('id,name').order('name').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('sales_representatives').select('id,full_name').order('full_name').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('sales_invoices').select('installation_request_id,invoice_number,invoice_amount,installation_expenses,invoice_date,status').eq('source_type','installation').neq('status','ملغاة').order('id')),
+      window.PetatoeReadBatch.all(()=>db().from('installation_request_services').select('installation_request_id,quantity,line_total,service:installation_service_types(default_cost)').order('id'))
     ]);
     if(re)throw new Error('تعذر تحميل تقرير المواعيد: '+re.message);
     if(ve)throw new Error('تعذر تحميل بيانات إعادة الزيارة: '+ve.message);
@@ -1204,15 +1213,11 @@
     const operationalVisitStatuses=new Set(['مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']);
     const visitTeamByRequest=new Map();
     const requestIds=(rows||[]).map(r=>r.id).filter(Boolean);
-    const visitRows=[];
-    for(let i=0;i<requestIds.length;i+=200){
-      const chunk=requestIds.slice(i,i+200);
-      const {data:page,error:visitTeamError}=await db().from('installation_execution_visits')
-        .select('id,installation_request_id,visit_no,status,scheduled_date,completed_at,installation_team_id,team:installation_teams(id,name)')
-        .in('installation_request_id',chunk);
-      if(visitTeamError&&visitTeamError.code!=='42P01')throw new Error('تعذر تحميل إسناد فرق التنفيذ للتقرير: '+visitTeamError.message);
-      if(!visitTeamError)visitRows.push(...(page||[]));
-    }
+    const {data:visitRowsData,error:visitTeamError}=await window.PetatoeReadBatch.byIds(requestIds,batch=>db().from('installation_execution_visits')
+      .select('id,installation_request_id,visit_no,status,scheduled_date,completed_at,installation_team_id,team:installation_teams(id,name)')
+      .in('installation_request_id',batch).order('id'));
+    if(visitTeamError&&visitTeamError.code!=='42P01')throw new Error('تعذر تحميل إسناد فرق التنفيذ للتقرير: '+visitTeamError.message);
+    const visitRows=visitRowsData||[];
     const reportTeamHistory=await teamAssignmentHistory([
       ...(rows||[]).map(row=>row.installation_team_id),
       ...visitRows.map(row=>row.installation_team_id)
@@ -1256,7 +1261,7 @@
     const summary={total,completed,revenue,expenses,profit,margin:revenue?Math.round(profit/revenue*1000)/10:0,completionRate:total?Math.round(completed/total*100):0,revisitRate:total?Math.round(revisitTotal/total*100):0,averageDurationMinutes:avg(durations)};
     function aggregate(keyName,labelName){const map=new Map();normalized.forEach(r=>{const key=r[keyName]||'none',x=map.get(key)||{id:key,name:r[labelName]||'غير محدد',total:0,completed:0,exceptions:0,revisits:0,revenue:0,expenses:0,profit:0,durations:[]};x.total++;if(r.status==='مكتمل'||r.isInvoiced)x.completed++;if(['مؤجل','متعذر'].includes(r.status))x.exceptions++;if(r.revisitCount)x.revisits+=r.revisitCount;x.revenue+=r.revenue;x.expenses+=r.expenses;x.profit+=r.profit;if(Number.isFinite(r.durationMinutes))x.durations.push(r.durationMinutes);map.set(key,x)});return [...map.values()].map(x=>({...x,averageDurationMinutes:avg(x.durations),completionRate:x.total?Math.round(x.completed/x.total*100):0,averageOrderValue:x.total?x.revenue/x.total:0})).sort((a,b)=>b.profit-a.profit)}
     const reasonMap=new Map();normalized.filter(r=>r.failureReason).forEach(r=>reasonMap.set(r.failureReason,(reasonMap.get(r.failureReason)||0)+1));
-    return {summary,rows:normalized,byRepresentative:aggregate('representativeId','representativeName'),byTeam:aggregate('teamGroupId','teamName'),byTechnician:aggregate('technicianId','technicianName'),failureReasons:[...reasonMap.entries()].map(([reason,count])=>({reason,count})).sort((a,b)=>b.count-a.count),technicians:(techs||[]).map(t=>({id:t.id,name:t.full_name})),teams:(teams||[]).map(t=>({id:t.id,name:t.name})),representatives:(reps||[]).map(r=>({id:r.id,name:r.full_name}))};
+    return {readComplete:true,summary,rows:normalized,byRepresentative:aggregate('representativeId','representativeName'),byTeam:aggregate('teamGroupId','teamName'),byTechnician:aggregate('technicianId','technicianName'),failureReasons:[...reasonMap.entries()].map(([reason,count])=>({reason,count})).sort((a,b)=>b.count-a.count),technicians:(techs||[]).map(t=>({id:t.id,name:t.full_name})),teams:(teams||[]).map(t=>({id:t.id,name:t.name})),representatives:(reps||[]).map(r=>({id:r.id,name:r.full_name}))};
   }
 
 
@@ -1266,7 +1271,7 @@
     const visitSelect='id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,selected_for_execution_at,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,execution_notes,team:installation_teams(id,name),request:installation_requests(id,request_number,representative_id,neighborhood_id,status,scheduled_date,scheduled_time,assigned_technician_name,total_services_amount,tax_amount,discount_amount,final_amount,customer:customers(id,customer_name,phone),representative:sales_representatives(id,full_name))';
     const requestSelect='id,request_number,neighborhood_id,scheduled_date,scheduled_time,installation_team_id,assigned_technician_name,representative_id,status,total_services_amount,tax_amount,discount_amount,final_amount,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,customer:customers(id,customer_name,phone),team:installation_teams(id,name),representative:sales_representatives(id,full_name)';
     const applyDateFilter=q=>{if(filters.date)return q.eq('scheduled_date',filters.date);if(filters.dateFrom)q=q.gte('scheduled_date',filters.dateFrom);if(filters.dateTo)q=q.lte('scheduled_date',filters.dateTo);return q};
-    const fetchPaged=async(table,select)=>{const out=[],pageSize=1000;for(let from=0;;from+=pageSize){let q=applyDateFilter(db().from(table).select(select)).order('scheduled_date',{ascending:true}).range(from,from+pageSize-1);const {data,error}=await q;if(error)return {data:out,error};const page=data||[];out.push(...page);if(page.length<pageSize)break}return {data:out,error:null}};
+    const fetchPaged=async(table,select)=>{const out=[],pageSize=1000;for(let from=0;;from+=pageSize){let q=applyDateFilter(db().from(table).select(select)).order('scheduled_date',{ascending:true}).order('id').range(from,from+pageSize-1);const {data,error}=await q;if(error)return {data:out,error};const page=data||[];out.push(...page);if(page.length<pageSize)break}return {data:out,error:null}};
     const auditDateFilter=q=>{
       if(filters.date){const d=new Date(`${filters.date}T00:00:00`),n=new Date(d);n.setDate(n.getDate()+1);return q.gte('occurred_at',d.toISOString()).lt('occurred_at',n.toISOString())}
       if(filters.dateFrom)q=q.gte('occurred_at',`${filters.dateFrom}T00:00:00`);
@@ -1278,7 +1283,7 @@
       fetchPaged('installation_requests',requestSelect),
       db().from('installation_teams').select('id,name').order('name'),
       db().from('sales_representatives').select('id,full_name').order('full_name'),
-      auditDateFilter(db().from('installation_reschedule_events').select('id,installation_request_id,execution_visit_id,occurred_at,reason,execution_stage,previous_status,previous_scheduled_date,previous_scheduled_time,previous_team_id,previous_team_name,previous_groomer_name,previous_driver_name,request_number,customer_name,performed_by_name,previous_representative_id')).order('occurred_at',{ascending:false})
+      window.PetatoeReadBatch.all(()=>auditDateFilter(db().from('installation_reschedule_events').select('id,installation_request_id,execution_visit_id,occurred_at,reason,execution_stage,previous_status,previous_scheduled_date,previous_scheduled_time,previous_team_id,previous_team_name,previous_groomer_name,previous_driver_name,request_number,customer_name,performed_by_name,previous_representative_id')).order('occurred_at',{ascending:false}).order('id'))
     ]);
     if(ve)throw new Error('تعذر تحميل زيارات ملخص المواعيد: '+ve.message);
     if(sre)throw new Error('تعذر تحميل الطلبات المجدولة لملخص المواعيد: '+sre.message);
@@ -1307,7 +1312,7 @@
     const candidateRequestIds=[...new Set(scopedRequests.map(r=>r.id).filter(Boolean))];
     let requestsWithVisits=new Set();
     if(candidateRequestIds.length){
-      const {data:anyVisits,error:ave}=await db().from('installation_execution_visits').select('installation_request_id').in('installation_request_id',candidateRequestIds).in('status',[...operationalVisitStatuses]);
+      const {data:anyVisits,error:ave}=await window.PetatoeReadBatch.byIds(candidateRequestIds,batch=>db().from('installation_execution_visits').select('installation_request_id').in('installation_request_id',batch).in('status',[...operationalVisitStatuses]).order('id'));
       if(ave)throw new Error('تعذر التحقق من نوع جدولة طلبات ملخص المواعيد: '+ave.message);
       requestsWithVisits=new Set((anyVisits||[]).map(v=>String(v.installation_request_id||'')).filter(Boolean));
     }
@@ -1316,15 +1321,17 @@
 
     const visitIds=scopedVisits.map(v=>v.id).filter(Boolean);
     const requestIds=[...new Set([...scopedVisits.map(v=>v.installation_request_id),...singleDayRequests.map(r=>r.id)].filter(Boolean))];
-    const visitLinesResult=visitIds.length?await db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').in('visit_id',visitIds):{data:[],error:null};
-    const requestServicesResult=requestIds.length?await db().from('installation_request_services').select('id,installation_request_id,quantity,unit_price,line_total,service:installation_service_types(id,name,default_price,default_cost)').in('installation_request_id',requestIds):{data:[],error:null};
-    const collectionsResult=requestIds.length?await db().from('installation_request_collection').select('installation_request_id,amount_collected,collection_status,payment_method,collected_at').in('installation_request_id',requestIds):{data:[],error:null};
+    const visitLinesResult=visitIds.length?await window.PetatoeReadBatch.byIds(visitIds,batch=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').in('visit_id',batch).order('visit_id').order('request_service_id')):{data:[],error:null};
+    const requestServicesResult=requestIds.length?await window.PetatoeReadBatch.byIds(requestIds,batch=>db().from('installation_request_services').select('id,installation_request_id,quantity,unit_price,line_total,service:installation_service_types(id,name,default_price,default_cost)').in('installation_request_id',batch).order('id')):{data:[],error:null};
+    const collectionsResult=requestIds.length?await window.PetatoeReadBatch.byIds(requestIds,batch=>db().from('installation_request_collection').select('installation_request_id,amount_collected,collection_status,payment_method,collected_at').in('installation_request_id',batch).order('installation_request_id')):{data:[],error:null};
     let salesInvoicesResult={data:[],error:null};
     if(requestIds.length){
-      let invoiceQuery=db().from('sales_invoices').select('id,installation_request_id,installation_execution_visit_id,request_number,invoice_number,is_without_invoice,invoice_amount,invoice_date,status,source_type').in('installation_request_id',requestIds).eq('source_type','installation').neq('status','ملغاة');
+      salesInvoicesResult=await window.PetatoeReadBatch.byIds(requestIds,batch=>{
+      let invoiceQuery=db().from('sales_invoices').select('id,installation_request_id,installation_execution_visit_id,request_number,invoice_number,is_without_invoice,invoice_amount,invoice_date,status,source_type').in('installation_request_id',batch).eq('source_type','installation').neq('status','ملغاة');
       if(filters.date)invoiceQuery=invoiceQuery.eq('invoice_date',filters.date);
       else{if(filters.dateFrom)invoiceQuery=invoiceQuery.gte('invoice_date',filters.dateFrom);if(filters.dateTo)invoiceQuery=invoiceQuery.lte('invoice_date',filters.dateTo)}
-      salesInvoicesResult=await invoiceQuery.order('invoice_date',{ascending:true}).order('created_at',{ascending:true});
+      return invoiceQuery.order('invoice_date',{ascending:true}).order('created_at',{ascending:true}).order('id');
+      });
     }
     const {data:visitLines,error:vle}=visitLinesResult,{data:requestServices,error:rse}=requestServicesResult,{data:collections,error:ce}=collectionsResult,{data:salesInvoiceRows,error:sie}=salesInvoicesResult;
     if(vle)throw new Error('تعذر تحميل كميات خدمات الزيارات: '+vle.message);
@@ -1337,7 +1344,7 @@
     ]);
     const summaryAssignment=(teamId,date)=>teamAssignmentAt(summaryTeamHistory,teamId,date);
     const neighborhoodIds=[...new Set([...scopedVisits.map(v=>v.request?.neighborhood_id),...singleDayRequests.map(r=>r.neighborhood_id)].filter(Boolean))];
-    const neighborhoodsResult=neighborhoodIds.length?await db().from('installation_neighborhoods').select('id,name,city_id,region_id,city,region').in('id',neighborhoodIds):{data:[],error:null};
+    const neighborhoodsResult=neighborhoodIds.length?await window.PetatoeReadBatch.byIds(neighborhoodIds,batch=>db().from('installation_neighborhoods').select('id,name,city_id,region_id,city,region').in('id',batch).order('id')):{data:[],error:null};
     if(neighborhoodsResult.error)throw new Error('تعذر تحميل البيانات الجغرافية لملخص المواعيد: '+neighborhoodsResult.error.message);
     const geoMap=new Map((neighborhoodsResult.data||[]).map(n=>[String(n.id),{neighborhoodId:n.id,neighborhoodName:n.name||'',cityId:n.city_id||'',cityName:n.city||'',regionId:n.region_id||'',regionName:n.region||''}]));
 
@@ -1599,7 +1606,7 @@
     refreshActiveAppointmentContexts().catch(error=>console.warn('[Appointments] execution conflict refresh skipped:',error));
   });
 
-  if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register('appointments_read',()=>refreshActiveAppointmentContexts());
+  if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register('appointments_read',()=>refreshActiveAppointmentContexts(),{isActive:()=>document.visibilityState!=='hidden'&&APPOINTMENT_SCREENS.includes(window.KYUMNavigation?.current?.())});
   window.InstallationsService={list:readInstallationList,options:readInstallationOptions,customerAppointmentDefaults:readCustomerAppointmentDefaults,saveCustomerLocationDefaults:writeSaveCustomerLocationDefaults,requestEditDetail:readRequestEditDetail,requestEditOptions:readRequestEditOptions,createRequest:writeCreateRequest,updateRequest:writeUpdateRequest,updateRequestServices:writeUpdateRequestServices,updateRequestContextServices:writeUpdateRequestContextServices,save:writeSave,remove:writeRemove,technicians:readTechnicians,scheduleTeams:readScheduleTeams,technicianNameSuggestions:readTechnicianNameSuggestions,scheduleList:readScheduleList,schedulePlan:readSchedulePlan,assignMultiDay:writeAssignMultiDay,cancelSchedule:writeCancelSchedule,scheduleDayLocks:readScheduleDayLocks,setScheduleDayLock:writeSetScheduleDayLock,technicianBookedTimes:onlineTechnicianBookedTimes,teamAssignmentForDate:onlineTeamAssignmentForDate,assign:writeAssign,saveTechnician:writeSaveTechnician,removeTechnician:writeRemoveTechnician,executionWorkspace:readExecutionWorkspace,executionIdentity:readExecutionIdentity,selectExecutionRequest:writeSelectExecutionRequest,recordMapOpened:writeRecordMapOpened,returnExecutionToSchedule:writeReturnExecutionToSchedule,completeCollectionStage:writeCompleteCollectionStage,advanceExecution:writeAdvanceExecution,subscribeExecutionWorkspace,completionList:readCompletionList,completionQuantitySummary,completionInvoiceFinancials,saveCompletionWorkspace,completionCollectionRecoveryState:onlineCompletionCollectionRecoveryState,recoverCompletionCollectionStage:writeRecoverCompletionCollectionStage,confirmActualQuantities:writeConfirmActualQuantities,confirmActualQuantitiesAndInvoice:writeConfirmActualQuantitiesAndInvoice,cancelConfirmedQuantity:writeCancelConfirmedQuantity,saveCompletion:writeSaveCompletion,signedFileUrl:onlineSignedFileUrl,exceptionList:readExceptionList,saveRevisit:writeSaveRevisit,operationalReport:readOperationalReport,installationSummaryReport:readInstallationSummaryReport,historicalMonthlyPaymentSummary:readHistoricalMonthlyPaymentSummary,historicalInvoiceReport:readHistoricalInvoiceReport,historicalServiceSalesAnalysis:readHistoricalServiceSalesAnalysis,getSettings:onlineGetSettings,saveSettings:writeSaveSettings,settingsCatalog:onlineSettingsCatalog,saveSettingItem:writeSaveSettingItem,toggleSettingItem:writeToggleSettingItem,removeSettingItem:writeRemoveSettingItem,invalidateCache:invalidateAppointmentCache,getReadStatus:kind=>kind?appointmentReadStatus[kind]||null:{...appointmentReadStatus},getReadStatusMessage:appointmentCacheStatusMessage,refreshActiveContexts:refreshActiveAppointmentContexts,getScopeSnapshot:()=>appointmentScopeSnapshot(),assertFinancialBoundaryReady:ensureFinancialBoundaryReady,buildFinancialOperationKey:financialOperationKey};
   window.dispatchEvent(new CustomEvent('kyum-installations-service-ready'));
 })();

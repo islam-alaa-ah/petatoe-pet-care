@@ -43,6 +43,8 @@
   });
 
   async function namespace(){
+    const authId=window.CustomerAuth?.getState?.().user?.id;
+    if(authId)return `user:${authId}`;
     const localId=window.KYUMOfflineSessionStore?.currentUserId?.();
     if(localId)return `user:${localId}`;
     const auth=window.CustomerAuth?.getState?.()||{};
@@ -112,32 +114,49 @@
     return hit?.hit?hit:null;
   }
 
+  function visibleContext(kind="list"){
+    if(document.visibilityState==="hidden" || window.KYUMNavigation?.current?.()!=="salesInvoices")return false;
+    if(kind==="manualCatalog")return Boolean(document.getElementById("manualSalesInvoiceDialog")?.open);
+    if(kind==="editWorkspace")return Boolean(document.getElementById("salesInvoiceEditDialog")?.open);
+    return true;
+  }
+
   async function fetchAndPersist(kind,context,fetcher,{emit=false}={}){
     ensureOnline();
-    if(refreshes.has(context.key))return refreshes.get(context.key);
+    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${context.namespace}:${context.key}`;
+    window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+    if(refreshes.has(flightKey))return refreshes.get(flightKey);
     const operation=(async()=>{
       const data=await fetcher();
+      if(await namespace()!==context.namespace)throw new Error(t("users.error.sessionExpired","Your sign-in session changed; reopen the screen."));
+      window.PetatoeReadBatch.assertOwner(owner,context.namespace);
       const meta=await persist(context,data,"supabase");
+      window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+      window.KYUMSyncEngine?.reportSuccess?.("sales_invoices_read");
       const active=activeContexts.get(kind);
       if(active?.context?.key===context.key)setReadStatus(kind,"network",{updatedAt:meta?.updatedAt||Date.now(),recordCount:meta?.recordCount??null},false);
       if(emit)emitUpdate(kind,context,data,"network-background");
       return data;
     })();
-    refreshes.set(context.key,operation);
-    try{return await operation;}finally{refreshes.delete(context.key)}
+    refreshes.set(flightKey,operation);
+    try{return await operation;}finally{refreshes.delete(flightKey)}
   }
 
   async function loadWorkspace({kind,action,parts=[],fetcher,force=false}){
+    const owner=window.PetatoeReadBatch.captureOwner();
     const context=await makeContext(kind,action,parts);
     activeContexts.set(kind,{context,fetcher,parts:[...parts],action});
     const cached=await readCached(context);
+    window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     if(cached&&(!force||navigator.onLine===false)){
       setReadStatus(kind,"cache",cached.metadata||null,Boolean(cached.stale));
-      if(navigator.onLine!==false)fetchAndPersist(kind,context,fetcher,{emit:true}).catch(error=>console.warn(`Sales invoices ${kind} background refresh skipped:`,error));
+      if(navigator.onLine!==false)fetchAndPersist(kind,context,fetcher,{emit:true}).catch(error=>{console.warn(`Sales invoices ${kind} background refresh skipped:`,error);window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);});
       return cached.data;
     }
-    try{return await fetchAndPersist(kind,context,fetcher,{emit:false})}catch(error){
-      if(cached){setReadStatus(kind,"cache",cached.metadata||null,Boolean(cached.stale));return cached.data}
+    try{const result=await fetchAndPersist(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){
+      window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+      window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);
+      if(cached){setReadStatus(kind,"cache",cached.metadata||null,true);return cached.data}
       throw error;
     }
   }
@@ -152,7 +171,7 @@
   async function fetchListFromNetwork(){
     ensureOnline();
     const [{data,error},{data:historicalPayload,error:historicalError}]=await Promise.all([
-      db().from("sales_invoices").select("id,request_number,customer_id,invoice_number,is_without_invoice,invoice_amount,final_amount,installation_expenses,invoice_date,source_type,status,quotation_id,installation_request_id,installation_execution_visit_id,payment_method,reference_sales_invoice_id,representative_id,customer:customers(id,customer_name),representative:sales_representatives(id,full_name)").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}),
+      window.PetatoeReadBatch.all(()=>db().from("sales_invoices").select("id,request_number,customer_id,invoice_number,is_without_invoice,invoice_amount,final_amount,installation_expenses,invoice_date,source_type,status,quotation_id,installation_request_id,installation_execution_visit_id,payment_method,reference_sales_invoice_id,representative_id,customer:customers(id,customer_name),representative:sales_representatives(id,full_name)").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false})),
       db().rpc("sales_invoices_historical_registry_r44r38r20")
     ]);
     if(error)throw new Error("تعذر تحميل فواتير المبيعات: "+error.message);
@@ -160,7 +179,7 @@
     const referenceIds=[...new Set((data||[]).map(x=>x.reference_sales_invoice_id).filter(Boolean))];
     let referenceById=new Map();
     if(referenceIds.length){
-      const {data:referenceRows,error:referenceError}=await db().from("sales_invoices").select("id,request_number,invoice_number,is_without_invoice,invoice_date").in("id",referenceIds);
+      const {data:referenceRows,error:referenceError}=await window.PetatoeReadBatch.byIds(referenceIds,batch=>db().from("sales_invoices").select("id,request_number,invoice_number,is_without_invoice,invoice_date").in("id",batch).order("id"));
       if(referenceError)throw new Error("تعذر تحميل مراجع الفواتير: "+referenceError.message);
       referenceById=new Map((referenceRows||[]).map(row=>[String(row.id),row]));
     }
@@ -168,8 +187,8 @@
     let attachments=[],collections=[];
     if(requestIds.length){
       const [{data:files,error:fe},{data:collectionRows,error:ce}]=await Promise.all([
-        db().from("installation_execution_files").select("id,installation_request_id,execution_visit_id,storage_path,original_name,mime_type,file_size,file_kind,uploaded_at").in("installation_request_id",requestIds).order("uploaded_at",{ascending:true}),
-        db().from("installation_request_collection").select("installation_request_id,payment_method").in("installation_request_id",requestIds)
+        window.PetatoeReadBatch.byIds(requestIds,batch=>db().from("installation_execution_files").select("id,installation_request_id,execution_visit_id,storage_path,original_name,mime_type,file_size,file_kind,uploaded_at").in("installation_request_id",batch).order("uploaded_at",{ascending:true}).order("id")),
+        window.PetatoeReadBatch.byIds(requestIds,batch=>db().from("installation_request_collection").select("installation_request_id,payment_method").in("installation_request_id",batch).order("installation_request_id"))
       ]);
       if(fe)throw new Error("تعذر تحميل مرفقات التنفيذ: "+fe.message);
       if(ce)throw new Error("تعذر تحميل طريقة دفع الفواتير: "+ce.message);
@@ -299,21 +318,22 @@
 
   async function refreshActiveContexts(){
     if(navigator.onLine===false)return;
-    const entries=[...activeContexts.entries()];
+    const errors=[],entries=[...activeContexts.entries()].filter(([kind])=>visibleContext(kind));
     for(const [kind,entry] of entries){
       try{
+        if(await namespace()!==entry.context.namespace){activeContexts.delete(kind);continue;}
         const next=await makeContext(kind,entry.action,entry.parts);
         if(next.key!==entry.context.key){
           await window.KYUMSmartCache?.remove?.(entry.context.key,{namespace:entry.context.namespace});
-          activeContexts.delete(kind);
-          continue;
+          activeContexts.set(kind,{...entry,context:next});
         }
         await fetchAndPersist(kind,next,entry.fetcher,{emit:true});
-      }catch(error){console.warn(`Sales invoices ${kind} sync refresh skipped:`,error)}
+      }catch(error){errors.push(error);console.warn(`Sales invoices ${kind} sync refresh skipped:`,error)}
     }
+    if(errors.length)throw errors[0];
   }
 
-  if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register("sales_invoices_read",()=>refreshActiveContexts());
+  if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register("sales_invoices_read",()=>refreshActiveContexts(),{isActive:()=>visibleContext()});
 
   window.SalesInvoicesService={
     list,manualCatalog,createManual,createFromQuotation,createFromInstallationVisit,editWorkspace,updateFullInvoice,updateInvoice,

@@ -20,6 +20,8 @@
   let lastReadStatus = null;
 
   async function currentQuotationNamespace() {
+    const authId=window.CustomerAuth?.getState?.().user?.id;
+    if(authId)return `user:${authId}`;
     const localId = window.KYUMOfflineSessionStore?.currentUserId?.();
     if (localId) return `user:${localId}`;
     try {
@@ -54,7 +56,15 @@
     return { quotationIds, customerIds };
   }
 
-  async function visibleQuotationRows(rows, namespace) {
+  async function visibleQuotationRows(rows,namespace){
+    const owner=window.PetatoeReadBatch.captureOwner();
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    const result=await visibleQuotationRowsForOwner(rows,namespace);
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    return result;
+  }
+
+  async function visibleQuotationRowsForOwner(rows, namespace) {
     const pending = await pendingQuotationDeleteState(namespace);
     return (rows || []).filter(row => !isQuotationTombstone(row)
       && !pending.quotationIds.has(String(row?.id || ""))
@@ -157,57 +167,60 @@
   async function fetchQuotationsFromNetwork(scope, options = {}) {
     if (scope.mode === "none") return [];
 
-    let request = client()
-      .from("quotations")
-      .select(`
-          id,
-          quotation_number,
-          customer_order_number,
-          installation_request_id,
-          installation_converted_at,
-          customer_id,
-          representative_id,
-          quotation_date,
-          amount,
-          status,
-          expiry_date,
-          rejection_reason_id,
-          description,
-          notes,
-          created_at,
-          updated_at,
-          customer:customers (
+    const makeRequest = () => {
+      let request = client()
+        .from("quotations")
+        .select(`
             id,
-            customer_name,
-            phone
-          ),
-          representative:sales_representatives (
-            id,
-            full_name
-          ),
-          rejection_reason:no_sale_reasons (
-            id,
-            name
-          ),
-          installation_requests:installation_requests!installation_requests_quotation_id_fkey (
-            id,
-            created_at
-          ),
-          sales_invoices:sales_invoices!sales_invoices_quotation_id_fkey (
-            id
-          )
-        `)
-      .order("quotation_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (options.updatedSince) request = request.gte("updated_at", options.updatedSince);
-    if (scope.mode === "selected") {
-      if (!scope.representativeIds.length) return [];
-      request = request.in("representative_id", scope.representativeIds);
-    }
+            quotation_number,
+            customer_order_number,
+            installation_request_id,
+            installation_converted_at,
+            customer_id,
+            representative_id,
+            quotation_date,
+            amount,
+            status,
+            expiry_date,
+            rejection_reason_id,
+            description,
+            notes,
+            created_at,
+            updated_at,
+            customer:customers (
+              id,
+              customer_name,
+              phone
+            ),
+            representative:sales_representatives (
+              id,
+              full_name
+            ),
+            rejection_reason:no_sale_reasons (
+              id,
+              name
+            ),
+            installation_requests:installation_requests!installation_requests_quotation_id_fkey (
+              id,
+              created_at
+            ),
+            sales_invoices:sales_invoices!sales_invoices_quotation_id_fkey (
+              id
+            )
+          `)
+        .order("quotation_date", { ascending: false })
+        .order("created_at", { ascending: false });
+  
+      if (options.updatedSince) request = request.gte("updated_at", options.updatedSince);
+      return request.order("id");
+    };
+    if(scope.mode === "selected" && !scope.representativeIds.length)return [];
+    const request = scope.mode === "selected"
+      ? window.PetatoeReadBatch.byIds(scope.representativeIds,batch=>makeRequest().in("representative_id",batch))
+      : window.PetatoeReadBatch.all(makeRequest);
 
     const rows = await unwrap(request, "تعذر تحميل عقود العملاء");
-    return (rows || []).map(normalizeQuotation);
+    return sortQuotations((rows || []).map(normalizeQuotation));
   }
 
   async function fetchQuotationDelta(scope, since) {
@@ -222,14 +235,15 @@
     const active = (rows || []).filter(row => !isQuotationTombstone(row)).sort((a, b) => {
       const dateDiff = String(b?.quotationDate || "").localeCompare(String(a?.quotationDate || ""));
       if (dateDiff) return dateDiff;
-      return (Date.parse(b?.createdAt || "") || 0) - (Date.parse(a?.createdAt || "") || 0);
+      return (Date.parse(b?.createdAt || "") || 0) - (Date.parse(a?.createdAt || "") || 0) || String(a?.id||"").localeCompare(String(b?.id||""));
     });
     const deleted = (rows || []).filter(isQuotationTombstone).sort((a,b) => (Date.parse(b?.updatedAt||"")||0)-(Date.parse(a?.updatedAt||"")||0));
     return [...active, ...deleted];
   }
 
   async function refreshQuotationsInBackground(scope, namespace, cacheKey, previousRows) {
-    if (quotationRefreshes.has(cacheKey)) return quotationRefreshes.get(cacheKey);
+    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${namespace}:${cacheKey}`;
+    if (quotationRefreshes.has(flightKey)) return quotationRefreshes.get(flightKey);
 
     const refresh = (async () => {
       const result = window.KYUMSyncEngine
@@ -240,27 +254,32 @@
             cachedRows: previousRows,
             fetchFull: () => fetchQuotationsFromNetwork(scope),
             fetchDelta: since => fetchQuotationDelta(scope, since),
-            sortRows: sortQuotations
+            sortRows: sortQuotations,
+            commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistQuotations(cacheKey, rows, namespace);},
           })
         : { rows: await fetchQuotationsFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistQuotations(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistQuotations(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "quotations", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Quotations sync watermark ack skipped:", error);
       });
+      if(await currentQuotationNamespace()!==namespace)throw new Error(window.PetatoeLocalization.t("users.error.sessionExpired"));
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      const visible=await visibleQuotationRows(rows,namespace),wasCached=lastReadStatus?.source==="cache";
+      lastReadStatus={source:"network",stale:false,metadata:{updatedAt:Date.now(),recordCount:visible.length}};
       const previousHash = window.KYUMSmartCache?.hashValue?.(previousRows);
       const nextHash = window.KYUMSmartCache?.hashValue?.(rows);
-      if (previousHash !== nextHash) {
-        emitQuotationCacheUpdate(await visibleQuotationRows(rows, namespace), `network-${result.mode}`, cacheKey);
+      if (previousHash !== nextHash || wasCached) {
+        emitQuotationCacheUpdate(visible, `network-${result.mode}`, cacheKey);
       }
-      return visibleQuotationRows(rows, namespace);
+      return visible;
     })();
 
-    quotationRefreshes.set(cacheKey, refresh);
+    quotationRefreshes.set(flightKey, refresh);
     try {
       return await refresh;
     } finally {
-      quotationRefreshes.delete(cacheKey);
+      quotationRefreshes.delete(flightKey);
     }
   }
 
@@ -269,29 +288,33 @@
     if (scope.mode === "none") return [];
     if (scope.mode === "selected" && !scope.representativeIds.length) return [];
 
-    let request = client()
-      .from("quotations")
-      .select(`
-        id, quotation_number, customer_order_number, installation_request_id, installation_converted_at, customer_id, representative_id, quotation_date,
-        amount, status, expiry_date, rejection_reason_id, description, notes,
-        created_at, updated_at,
-        customer:customers (id, customer_name, phone),
-        representative:sales_representatives (id, full_name),
-        rejection_reason:no_sale_reasons (id, name),
-        installation_requests:installation_requests!installation_requests_quotation_id_fkey (id, created_at)
-      `)
-      .eq("quotation_date", workDate)
-      .order("quotation_date", { ascending: false });
-
-    if (scope.mode === "selected") {
-      request = request.in("representative_id", scope.representativeIds);
-    }
+    const makeRequest = () => {
+      let request = client()
+        .from("quotations")
+        .select(`
+          id, quotation_number, customer_order_number, installation_request_id, installation_converted_at, customer_id, representative_id, quotation_date,
+          amount, status, expiry_date, rejection_reason_id, description, notes,
+          created_at, updated_at,
+          customer:customers (id, customer_name, phone),
+          representative:sales_representatives (id, full_name),
+          rejection_reason:no_sale_reasons (id, name),
+          installation_requests:installation_requests!installation_requests_quotation_id_fkey (id, created_at)
+        `)
+        .eq("quotation_date", workDate)
+        .order("quotation_date", { ascending: false });
+      return request.order("id");
+    };
+    if(scope.mode === "selected" && !scope.representativeIds.length)return [];
+    const request = scope.mode === "selected"
+      ? window.PetatoeReadBatch.byIds(scope.representativeIds,batch=>makeRequest().in("representative_id",batch))
+      : window.PetatoeReadBatch.all(makeRequest);
 
     const rows = await unwrap(request, "تعذر تحميل عروض تقرير الأداء");
-    return (rows || []).map(normalizeQuotation);
+    return sortQuotations((rows || []).map(normalizeQuotation));
   }
 
   async function listQuotations(options = {}) {
+    const owner=window.PetatoeReadBatch.captureOwner();
     const scope = await resolveRepresentativeScope();
     const scopeUserId = window.CustomerAuth?.getState?.().profile?.id;
     if (scopeUserId) window.KYUMOfflineSessionStore?.saveScope?.(scopeUserId, "quotations", scope);
@@ -312,10 +335,12 @@
     }
 
     if (cached?.hit && Array.isArray(cached.data)) {
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       lastReadStatus = { source: "cache", stale: Boolean(cached.stale), metadata: cached.metadata || null };
       if (window.customerSupabase) {
         refreshQuotationsInBackground(scope, namespace, cacheKey, cached.data).catch(error => {
           console.warn("Quotation cache background refresh skipped:", error);
+          window.KYUMSyncEngine?.reportFailure?.("quotations",error);
         });
       }
       return (await visibleQuotationRows(cached.data, namespace)).map(row => ({ ...row, status: canonicalQuotationStatus(row?.status) }));
@@ -331,19 +356,23 @@
             fetchFull: () => fetchQuotationsFromNetwork(scope),
             fetchDelta: since => fetchQuotationDelta(scope, since),
             sortRows: sortQuotations,
+            commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistQuotations(cacheKey, rows, namespace);},
             forceFull: true
           })
         : { rows: await fetchQuotationsFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistQuotations(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistQuotations(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "quotations", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Quotations sync watermark ack skipped:", error);
       });
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       const visible = await visibleQuotationRows(rows, namespace);
       lastReadStatus = { source: "network", stale: false, metadata: { updatedAt: Date.now(), recordCount: visible.length } };
       return visible;
     } catch (error) {
-      if (cached?.data && Array.isArray(cached.data)) return visibleQuotationRows(cached.data, namespace);
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      window.KYUMSyncEngine?.reportFailure?.("quotations",error);
+      if (cached?.data && Array.isArray(cached.data)) {lastReadStatus={source:"cache",stale:true,metadata:cached.metadata||null};return visibleQuotationRows(cached.data, namespace);}
       throw error;
     }
   }
@@ -553,7 +582,15 @@
     }
   }
 
-  window.KYUMSyncEngine?.register?.("quotations", () => listQuotations(), {
+  async function lifecycleRefresh(){
+    const scope=await resolveRepresentativeScope();
+    if(scope.mode==="none")return [];
+    const namespace=await currentQuotationNamespace(),cacheKey=quotationScopeCacheKey(scope);
+    const cached=await window.KYUMSmartCache?.get(cacheKey,{namespace,allowStale:true,allowStaleAnyAge:true,staleMaxMs:QUOTATIONS_CACHE_STALE_MAX_MS});
+    return refreshQuotationsInBackground(scope,namespace,cacheKey,cached?.data||[]);
+  }
+
+  window.KYUMSyncEngine?.register?.("quotations", lifecycleRefresh, {
     isActive: () => window.KYUMNavigation?.current?.() === "quotations"
   });
   window.KYUMOfflineQueue?.register?.("quotations", async (operation, helpers) => {

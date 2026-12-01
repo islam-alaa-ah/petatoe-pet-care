@@ -17,7 +17,7 @@
   }
 
   async function listOnline(workDate = todayIso()) {
-    const { data, error } = await client()
+    const { data, error } = await window.PetatoeReadBatch.all(()=>client()
       .from("daily_alerts")
       .select(`
         id, work_date, alert_type, severity, status, title, details,
@@ -27,7 +27,7 @@
         representative:sales_representatives(full_name,representative_code)
       `)
       .eq("work_date", workDate)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order('id'));
 
     if (error) throw new Error(`تعذر تحميل التنبيهات: ${error.message}`);
     return data || [];

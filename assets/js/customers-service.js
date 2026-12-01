@@ -51,6 +51,8 @@
   let lastReadStatus = null;
 
   async function currentCustomerNamespace() {
+    const authId=window.CustomerAuth?.getState?.().user?.id;
+    if(authId)return `user:${authId}`;
     const localId = window.KYUMOfflineSessionStore?.currentUserId?.();
     if (localId) return `user:${localId}`;
     try {
@@ -94,7 +96,15 @@
     }
   }
 
-  async function visibleCustomerRows(rows, namespace) {
+  async function visibleCustomerRows(rows,namespace){
+    const owner=window.PetatoeReadBatch.captureOwner();
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    const result=await visibleCustomerRowsForOwner(rows,namespace);
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+    return result;
+  }
+
+  async function visibleCustomerRowsForOwner(rows, namespace) {
     const pending = await pendingCustomerDeleteIds(namespace);
     return (rows || []).filter(row => !isCustomerTombstone(row) && !pending.has(String(row?.id || "")));
   }
@@ -211,7 +221,8 @@
   }
 
   async function refreshCustomersInBackground(scope, namespace, cacheKey, previousRows) {
-    if (customerRefreshes.has(cacheKey)) return customerRefreshes.get(cacheKey);
+    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${namespace}:${cacheKey}`;
+    if (customerRefreshes.has(flightKey)) return customerRefreshes.get(flightKey);
 
     const refresh = (async () => {
       let forceFull = false;
@@ -234,27 +245,32 @@
             fetchFull: () => fetchCustomersFromNetwork(scope),
             fetchDelta: since => fetchCustomerDelta(scope, since),
             sortRows: sortCustomers,
+        commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistCustomers(cacheKey, rows, namespace);},
             forceFull
           })
         : { rows: await fetchCustomersFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistCustomers(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistCustomers(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "customers", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Customers sync watermark ack skipped:", error);
       });
+      if(await currentCustomerNamespace()!==namespace)throw new Error(window.PetatoeLocalization.t("users.error.sessionExpired"));
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      const visible=await visibleCustomerRows(rows,namespace),wasCached=lastReadStatus?.source==="cache";
+      lastReadStatus={source:"network",stale:false,metadata:{updatedAt:Date.now(),recordCount:visible.length}};
       const previousHash = window.KYUMSmartCache?.hashValue?.(previousRows);
       const nextHash = window.KYUMSmartCache?.hashValue?.(rows);
-      if (previousHash !== nextHash) {
-        emitCustomerCacheUpdate(await visibleCustomerRows(rows, namespace), forceFull ? "network-self-heal" : `network-${result.mode}`, cacheKey);
+      if (previousHash !== nextHash || wasCached) {
+        emitCustomerCacheUpdate(visible, forceFull ? "network-self-heal" : `network-${result.mode}`, cacheKey);
       }
-      return visibleCustomerRows(rows, namespace);
+      return visible;
     })();
 
-    customerRefreshes.set(cacheKey, refresh);
+    customerRefreshes.set(flightKey, refresh);
     try {
       return await refresh;
     } finally {
-      customerRefreshes.delete(cacheKey);
+      customerRefreshes.delete(flightKey);
     }
   }
 
@@ -273,6 +289,7 @@
   }
 
   async function listCustomers(options = {}) {
+    const owner=window.PetatoeReadBatch.captureOwner();
     const scope = await resolveCustomerRepresentativeScope();
     const scopeUserId = window.CustomerAuth?.getState?.().profile?.id;
     if (scopeUserId) window.KYUMOfflineSessionStore?.saveScope?.(scopeUserId, "customers", scope);
@@ -293,10 +310,12 @@
     }
 
     if (cached?.hit && Array.isArray(cached.data)) {
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       lastReadStatus = { source: "cache", stale: Boolean(cached.stale), metadata: cached.metadata || null };
       if (window.customerSupabase) {
         refreshCustomersInBackground(scope, namespace, cacheKey, cached.data).catch(error => {
           console.warn("Customer cache background refresh skipped:", error);
+          window.KYUMSyncEngine?.reportFailure?.("customers",error);
         });
       }
       return visibleCustomerRows(cached.data, namespace);
@@ -312,19 +331,23 @@
             fetchFull: () => fetchCustomersFromNetwork(scope),
             fetchDelta: since => fetchCustomerDelta(scope, since),
             sortRows: sortCustomers,
+        commit: rows => {window.PetatoeReadBatch.assertOwner(owner,namespace);return persistCustomers(cacheKey, rows, namespace);},
             forceFull: true
           })
         : { rows: await fetchCustomersFromNetwork(scope), mode: "full" };
       const rows = result.rows;
-      await persistCustomers(cacheKey, rows, namespace);
+      if(!window.KYUMSyncEngine?.supportsCommit){window.PetatoeReadBatch.assertOwner(owner,namespace);await persistCustomers(cacheKey, rows, namespace);}
       window.KYUMSyncRetention?.ack?.({ entity: "customers", scopeKey: cacheKey, state: result.state }).catch(error => {
         console.warn("Customers sync watermark ack skipped:", error);
       });
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
       const visible = await visibleCustomerRows(rows, namespace);
       lastReadStatus = { source: "network", stale: false, metadata: { updatedAt: Date.now(), recordCount: visible.length } };
       return visible;
     } catch (error) {
-      if (cached?.data && Array.isArray(cached.data)) return visibleCustomerRows(cached.data, namespace);
+      window.PetatoeReadBatch.assertOwner(owner,namespace);
+      window.KYUMSyncEngine?.reportFailure?.("customers",error);
+      if (cached?.data && Array.isArray(cached.data)) {lastReadStatus={source:"cache",stale:true,metadata:cached.metadata||null};return visibleCustomerRows(cached.data, namespace);}
       throw error;
     }
   }
@@ -340,15 +363,15 @@
     const scope = await resolveCustomerRepresentativeScope();
     if (scope.mode === "none") return [];
     const bounds = reportDayBounds(workDate);
-    let request = client()
+    const makeRequest=()=>client()
       .from("customers")
       .select(customersSelectQuery())
       .gte("created_at", bounds.start)
       .lt("created_at", bounds.end)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id");
 
 
-    const rows = await unwrap(request, "تعذر تحميل عملاء تقرير الأداء");
+    const rows = await unwrap(window.PetatoeReadBatch.all(makeRequest), "تعذر تحميل عملاء تقرير الأداء");
     return (rows || []).map(normalizeCustomer);
   }
 
@@ -701,7 +724,15 @@
     return results;
   }
 
-  window.KYUMSyncEngine?.register?.("customers", () => listCustomers(), {
+  async function lifecycleRefresh(){
+    const scope=await resolveCustomerRepresentativeScope();
+    if(scope.mode==="none")return [];
+    const namespace=await currentCustomerNamespace(),cacheKey=scopeCacheKey(scope);
+    const cached=await window.KYUMSmartCache?.get(cacheKey,{namespace,allowStale:true,allowStaleAnyAge:true,staleMaxMs:CUSTOMER_CACHE_STALE_MAX_MS});
+    return refreshCustomersInBackground(scope,namespace,cacheKey,cached?.data||[]);
+  }
+
+  window.KYUMSyncEngine?.register?.("customers", lifecycleRefresh, {
     isActive: () => window.KYUMNavigation?.current?.() === "customers"
   });
   window.KYUMOfflineQueue?.register?.("customers", async operation => {

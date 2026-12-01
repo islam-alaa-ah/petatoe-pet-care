@@ -141,13 +141,14 @@
     const key = cacheKey("sales_representatives", includeInactive);
 
     return cachedList(key, async () => {
-      let query = client()
+      const makeQuery=()=>{let query = client()
         .from("sales_representatives")
         .select("id, representative_code, full_name, phone, email, is_active, created_at")
         .order("full_name", { ascending: true });
 
       if (!includeInactive) query = query.eq("is_active", true);
-      return unwrap(query, t('referenceData.service.loadRepresentatives','Unable to load representatives'));
+      return query.order("id");};
+      return unwrap(window.PetatoeReadBatch.all(makeQuery), t('referenceData.service.loadRepresentatives','Unable to load representatives'));
     });
   }
 

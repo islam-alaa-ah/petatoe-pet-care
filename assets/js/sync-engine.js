@@ -12,6 +12,9 @@
   const lastForegroundRunAt = new Map();
   const retryFailures = new Map();
   const MAX_AUTOMATIC_RETRIES = 4;
+  const taskFlights = new Map();
+  const taskStatus = new Map();
+  let lifecycleOwner = null;
   let lifecycleInstalled = false;
 
   function stateKey(namespace, entity, scopeKey) {
@@ -63,13 +66,15 @@
   function shouldFullSync(state, cachedRows, forceFull) {
     if (forceFull || !Array.isArray(cachedRows)) return true;
     if (!state.cursor || !state.lastFullSyncAt) return true;
+    // A cursor newer than its retained cache must never skip the missing rows.
+    if ((Date.parse(cursorFromRows(cachedRows)) || 0) < (Date.parse(state.cursor) || 0)) return true;
     return Date.now() - Number(state.lastFullSyncAt || 0) >= FULL_RECONCILE_MS;
   }
 
   async function sync(options) {
     const {
       entity, namespace, scopeKey, cachedRows, fetchFull, fetchDelta,
-      sortRows, forceFull = false
+      sortRows, forceFull = false, commit
     } = options || {};
     if (!entity || typeof fetchFull !== "function") throw new Error("invalid_sync_configuration");
 
@@ -93,6 +98,7 @@
           rows = mergeRows(cachedRows, deltaRows, sortRows);
         }
 
+        if (typeof commit === "function") await commit(rows);
         const cursor = cursorFromRows(rows, previous.cursor);
         const now = Date.now();
         const state = writeState(namespace, entity, scopeKey, {
@@ -120,73 +126,117 @@
     try { return await operation; } finally { inFlight.delete(flightKey); }
   }
 
-  function register(entity, task, options = {}) {
-    if (!entity || typeof task !== "function") return () => {};
-    tasks.set(entity, {
-      task,
-      foreground: options.foreground !== false,
-      isActive: typeof options.isActive === "function" ? options.isActive : null
-    });
+  function currentUser() {
+    return window.CustomerAuth?.getState?.().user?.id || window.KYUMOfflineSessionStore?.currentUserId?.() || null;
+  }
+  function active(entry, reason) {
+    if (navigator.onLine === false) return false;
+    if (reason !== "manual" && reason !== "manual-recovery-center" && entry.isActive && entry.isActive() !== true) return false;
+    if (["foreground", "view", "retry"].includes(reason) && document.visibilityState === "hidden") return false;
+    if (reason === "foreground" && entry.foreground === false) return false;
+    if (reason === "view" && !entry.isActive && !entry.views.includes(String(window.KYUMNavigation?.current?.() || ""))) return false;
+    return true;
+  }
+  function cancelRetry(entity) {
+    const timer = retryTimers.get(entity);
+    if (timer) clearTimeout(timer);
+    retryTimers.delete(entity);
+  }
+  function patchTask(entity, patch) {
+    taskStatus.set(entity, {...taskStatus.get(entity), ...patch});
+  }
+  function succeeded(entity) {
+    retryFailures.delete(entity); cancelRetry(entity);
+    patchTask(entity, {status:"idle", retryCount:0, retryAt:0, lastSuccessAt:Date.now()});
+  }
+  function reportSuccess(entity) {if(!taskFlights.has(entity))succeeded(entity);}
+  function retryable(error) {
+    const code = String(error?.code || ""), status = Number(error?.status || 0);
+    if (["42501", "401", "403", "PGRST301", "READ_SESSION_CHANGED"].includes(code)) return false;
+    if (status >= 400 && status < 500 && ![408, 429].includes(status)) return false;
+    return !/permission denied|not authorized|bad request|ليس لديك صلاحية|انتهت جلسة|signed.in.*changed/i.test(String(error?.message || ""));
+  }
+  function failed(entity, error) {
+    const entry=tasks.get(entity);
+    if (!entry || !currentUser()) return;
+    const attempts=Number(retryFailures.get(entity)||0)+1;
+    retryFailures.set(entity,attempts);
+    patchTask(entity,{status:"error",retryCount:attempts,lastFailureAt:Date.now(),retryAt:0});
+    if(attempts>MAX_AUTOMATIC_RETRIES || !retryable(error) || !active(entry,"retry") || retryTimers.has(entity))return;
+    const delay=Math.round(Math.min(5*60*1000,5000*Math.pow(2,attempts-1))*(0.8+Math.random()*0.4));
+    patchTask(entity,{status:"retry-wait",retryAt:Date.now()+delay});
+    const owner=currentUser();
+    retryTimers.set(entity,setTimeout(()=>{
+      retryTimers.delete(entity);
+      if(currentUser()===owner)runTask(entity,"retry").catch(()=>{});
+    },delay));
+  }
+  function reportFailure(entity,error) {
+    // Lifecycle tasks propagate their own failures; do not count the same attempt twice.
+    if (!taskFlights.has(entity)) failed(entity,error);
+  }
+  function register(entity, task, options={}) {
+    if(!entity || typeof task!=="function")return ()=>{};
+    tasks.set(entity,{task,foreground:options.foreground!==false,isActive:typeof options.isActive==="function"?options.isActive:null,views:Array.isArray(options.views)?options.views:[]});
     installLifecycle();
-    return () => {
-      tasks.delete(entity);
-      lastForegroundRunAt.delete(entity);
-      retryFailures.delete(entity);
-      const timer = retryTimers.get(entity);
-      if (timer) clearTimeout(timer);
-      retryTimers.delete(entity);
-    };
+    return ()=>{tasks.delete(entity);lastForegroundRunAt.delete(entity);retryFailures.delete(entity);cancelRetry(entity);taskStatus.delete(entity);};
   }
-
-  async function runTask(entity, reason) {
-    const entry = tasks.get(entity);
-    if (!entry) return;
-    if (reason === "foreground") {
-      if (entry.foreground === false) return;
-      if (entry.isActive && entry.isActive() !== true) return;
-      const now = Date.now();
-      const lastRunAt = Number(lastForegroundRunAt.get(entity) || 0);
-      if (lastRunAt > 0 && now - lastRunAt < FOREGROUND_MIN_INTERVAL_MS) return;
-      lastForegroundRunAt.set(entity, now);
+  async function runTask(entity,reason) {
+    const entry=tasks.get(entity);
+    if(!entry)return;
+    if(!active(entry,reason)){
+      if(reason==="retry")patchTask(entity,{status:"paused",retryAt:0});
+      return;
     }
-    if (reason === "retry" && navigator.onLine === false) return;
-    if (reason !== "retry") {
-      retryFailures.delete(entity);
-      const pending = retryTimers.get(entity);
-      if (pending) clearTimeout(pending);
-      retryTimers.delete(entity);
+    const owner=currentUser(), running=taskFlights.get(entity);
+    if(!owner)return;
+    if(running?.owner===owner)return running.promise;
+    const manual=String(reason).startsWith("manual");
+    if(manual || reason==="online"){retryFailures.delete(entity);cancelRetry(entity);}
+    else if(reason!=="retry" && retryTimers.has(entity))return;
+    if(reason==="foreground"){
+      const last=Number(lastForegroundRunAt.get(entity)||0);
+      if(last && Date.now()-last<FOREGROUND_MIN_INTERVAL_MS)return;
+      lastForegroundRunAt.set(entity,Date.now());
     }
-    try {
-      await entry.task({ reason });
-      retryFailures.delete(entity);
-      const timer = retryTimers.get(entity);
-      if (timer) clearTimeout(timer);
-      retryTimers.delete(entity);
-    } catch (error) {
-      const attempts = Number(retryFailures.get(entity) || 0) + 1;
-      retryFailures.set(entity, attempts);
-      if (attempts > MAX_AUTOMATIC_RETRIES || navigator.onLine === false) return;
-      const baseDelay = Math.min(5 * 60 * 1000, 5000 * Math.pow(2, attempts - 1));
-      const delay = Math.round(baseDelay * (0.8 + Math.random() * 0.4));
-      if (!retryTimers.has(entity)) {
-        retryTimers.set(entity, setTimeout(() => {
-          retryTimers.delete(entity);
-          runTask(entity, "retry").catch(() => {});
-        }, delay));
-      }
-    }
+    const flight={owner,promise:null};
+    flight.promise=Promise.resolve().then(async()=>{
+      if(currentUser()!==owner || taskFlights.get(entity)!==flight)return;
+      patchTask(entity,{status:"syncing",lastAttemptAt:Date.now(),retryAt:0});
+      try{
+        const result=await entry.task({reason});
+        if(currentUser()===owner && taskFlights.get(entity)===flight)succeeded(entity);
+        return result;
+      }catch(error){
+        if(currentUser()===owner && taskFlights.get(entity)===flight)failed(entity,error);
+        throw error;
+      }finally{if(taskFlights.get(entity)===flight)taskFlights.delete(entity);}
+    });
+    taskFlights.set(entity,flight);
+    return flight.promise;
   }
-
-  function triggerAll(reason = "manual") {
-    return Promise.allSettled(Array.from(tasks.keys()).map(entity => runTask(entity, reason)));
+  function triggerAll(reason="manual") {
+    return Promise.allSettled([...tasks.keys()].map(entity=>runTask(entity,reason)));
   }
-
   function installLifecycle() {
-    if (lifecycleInstalled) return;
-    lifecycleInstalled = true;
-    window.addEventListener("online", () => triggerAll("online"));
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") triggerAll("foreground");
+    if(lifecycleInstalled)return;
+    lifecycleInstalled=true;
+    lifecycleOwner=currentUser();
+    window.addEventListener("online",()=>triggerAll("online"));
+    window.addEventListener("offline",()=>{for(const entity of retryTimers.keys()){cancelRetry(entity);patchTask(entity,{status:"paused-offline",retryAt:0});}});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")triggerAll("foreground");});
+    window.addEventListener("focus",()=>triggerAll("foreground"));
+    window.addEventListener("pageshow",()=>triggerAll("foreground"));
+    window.addEventListener("kyum-view-changed",()=>triggerAll("view"));
+    window.addEventListener("kyum-permissions-refreshed",()=>triggerAll("view"));
+    window.addEventListener("customer-auth-ready",()=>{
+      const owner=currentUser();
+      if(owner!==lifecycleOwner){
+        for(const entity of retryTimers.keys())cancelRetry(entity);
+        retryFailures.clear();lastForegroundRunAt.clear();taskStatus.clear();
+        lifecycleOwner=owner;
+      }
+      if(owner)triggerAll("foreground");
     });
   }
 
@@ -195,7 +245,10 @@
   }
 
   window.KYUMSyncEngine = Object.freeze({
-    version: "M13.13",
+    version: "M13.13-READSYNC01",
+    supportsCommit: true,
+    reportFailure, reportSuccess,
+    getTaskStatus: () => Object.fromEntries([...taskStatus].map(([key,value])=>[key,{...value,inFlight:taskFlights.has(key)}])),
     sync,
     register,
     triggerAll,
