@@ -1,6 +1,6 @@
 {
   "name": "petatoe-pet-care-mobile",
-  "version": "18.56.156",
+  "version": "18.56.157",
   "private": true,
   "description": "Native Android/iOS packaging layer for PETATOE.",
   "scripts": {
@@ -97,10 +97,12 @@
     "check:r44r38r20r35a1": "node scripts/phase-r44r38r20r35a1-sales-reports-accuracy-check.mjs",
     "check:p3": "node --test scripts/p3-notifications-runtime.test.mjs",
     "check:appt-completion-context": "node scripts/appt-completion-request-batches.test.mjs",
-    "check:read-sync": "node --test scripts/read-sync-transport.test.mjs scripts/read-sync-engine.test.mjs scripts/read-sync-domains.test.mjs scripts/read-sync-diagnostics.test.mjs scripts/read-sync-queue.test.mjs",
+    "check:read-sync": "node --test scripts/read-sync-transport.test.mjs scripts/read-sync-engine.test.mjs scripts/read-sync-domains.test.mjs scripts/read-sync-diagnostics.test.mjs scripts/read-sync-queue.test.mjs scripts/schedule-rpc-contract.test.mjs",
     "check:read-sync-source": "node scripts/read-sync-audit.mjs",
     "check:payroll-report": "node --test scripts/payroll-reports.test.mjs",
-    "check:payroll-source": "node scripts/payroll-source-audit.mjs"
+    "check:payroll-source": "node scripts/payroll-source-audit.mjs",
+    "test:schedule:contract": "node --test scripts/schedule-rpc-contract.test.mjs",
+    "check:rpc-contract": "node scripts/rpc-contract-audit.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

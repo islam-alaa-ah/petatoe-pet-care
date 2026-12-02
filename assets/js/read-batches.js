@@ -39,6 +39,21 @@
   async function all(factory) {
     return pages(factory, captureOwner());
   }
+  // Scalar JSON/JSONB RPCs return a complete document. SQL order/range
+  // modifiers do not target properties inside a JSON array.
+  async function jsonArray(factory, {requiredKeys=[]}={}) {
+    const owner=captureOwner();
+    try{assertOwner(owner);}catch(error){return {data:null,error};}
+    const result=await factory();
+    try{assertOwner(owner);}catch(error){return {data:null,error};}
+    if(result?.error)return {...result,data:null};
+    if(!Array.isArray(result?.data)||result.data.some(row=>requiredKeys.length&&(!row||typeof row!=='object'||Array.isArray(row)||requiredKeys.some(key=>row[key]===null||row[key]===undefined||row[key]==='')))){
+      const key='shared.read.invalidArrayResponse',translated=window.PetatoeLocalization?.t?.(key);
+      const error=new Error(translated&&!/^\[.+\]$/.test(translated)?translated:'The server returned an invalid response. Refresh the screen.');
+      error.code='READ_RESPONSE_CONTRACT';error.status=422;return {data:null,error};
+    }
+    return result;
+  }
   async function byIds(ids, factory) {
     const owner = captureOwner(), unique = [...new Set((ids || []).filter(Boolean))], rows = [];
     if(!unique.length)return {data:[],error:null};
@@ -53,5 +68,5 @@
   }
   window.addEventListener?.('customer-auth-ready',captureOwner);
   window.addEventListener?.('kyum-auth-state-changed',captureOwner);
-  window.PetatoeReadBatch = Object.freeze({version: '18.56.154-READSYNC01', batchSize: BATCH_SIZE, pageSize: PAGE_SIZE, all, byIds, captureOwner, assertOwner});
+  window.PetatoeReadBatch = Object.freeze({version: '18.56.157-SCHEDULE03', batchSize: BATCH_SIZE, pageSize: PAGE_SIZE, all, byIds, jsonArray, captureOwner, assertOwner});
 })();

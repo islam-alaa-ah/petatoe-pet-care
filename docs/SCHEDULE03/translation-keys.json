@@ -1,0 +1,8 @@
+[
+  [
+    "shared.read.invalidArrayResponse",
+    "error",
+    "استجابة الخادم غير مكتملة أو غير صالحة. أعد تحديث الشاشة.",
+    "The server returned an incomplete or invalid response. Refresh the screen."
+  ]
+]

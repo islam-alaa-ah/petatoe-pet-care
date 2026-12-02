@@ -6685,6 +6685,8 @@
   };
   const screenKeyFor=key=>routeFor(key).screenKey;
   const moduleNameFor=key=>routeFor(key).moduleName;
+  // SCHEDULE-03 — scalar JSON RPC response validation.
+  rows.push(["shared.read.invalidArrayResponse", "error", "استجابة الخادم غير مكتملة أو غير صالحة. أعد تحديث الشاشة.", "The server returned an incomplete or invalid response. Refresh the screen."]);
   // PAYROLL-02 — historical salary entry and monthly paid-row visibility.
   rows.push(...[
   [

@@ -1,0 +1,97 @@
+{
+  "phase": "APPT-SCHEDULE-FIX-03",
+  "contracts": {
+    "get_installation_schedule_global": {
+      "kind": "json-array",
+      "returns": "jsonb",
+      "columns": [],
+      "source": "supabase/migrations/p51141.sql",
+      "sourceSha256": "7ab37c4ad8de8f94f16f34e5de31a99cbcd44532a0a2b6f74952f52ed1e7dcac"
+    },
+    "get_sea_vibe_customers_r44r15": {
+      "kind": "table",
+      "returns": "table",
+      "columns": [
+        "id",
+        "customer_number",
+        "full_name",
+        "notes",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "has_been_used"
+      ],
+      "source": "supabase/migrations/phase_p5_13_8_72_r44r15_sea_vibe_commissions_customer_delete.sql",
+      "sourceSha256": "1d4d1320223da88ab8e5aa033a23281222677d5de44d46e8dfb3f6d926ae618f"
+    },
+    "sea_vibe_commission_employee_options_r44r7": {
+      "kind": "table",
+      "returns": "table",
+      "columns": [
+        "id",
+        "full_name"
+      ],
+      "source": "supabase/migrations/phase_p5_13_8_72_r44r8_sea_vibe_payroll_foundation.sql",
+      "sourceSha256": "b92d50ba78c706b8d94d91102d3e9acc35accea5cec3fc458c455c5d64c25052"
+    },
+    "get_installation_completion_execution_files": {
+      "kind": "table",
+      "returns": "table",
+      "columns": [
+        "id",
+        "installation_request_id",
+        "execution_visit_id",
+        "storage_path",
+        "original_name",
+        "mime_type",
+        "file_size",
+        "file_kind",
+        "uploaded_at"
+      ],
+      "source": "supabase/migrations/phase_p5_13_8_45_completion_attachment_permission_safe_read.sql",
+      "sourceSha256": "49b1755c4085b75b1d309468db5434bcb64dbdaf1ef3792709b64ff0ff614317"
+    },
+    "get_installation_completion_invoice_markers": {
+      "kind": "table",
+      "returns": "table",
+      "columns": [
+        "installation_request_id",
+        "installation_execution_visit_id"
+      ],
+      "source": "supabase/migrations/phase_p5_13_8_42_completion_group_invoice_authority.sql",
+      "sourceSha256": "25b569047509ac0434bdb8ae3fbedc943adff72756452029f30f4976e98e0623"
+    },
+    "sales_reports_rows_r44r38r20r35": {
+      "kind": "table",
+      "returns": "table",
+      "columns": [
+        "row_id",
+        "invoice_number",
+        "request_number",
+        "customer_id",
+        "customer_name_ar",
+        "neighborhood_id",
+        "neighborhood_name_ar",
+        "neighborhood_name_en",
+        "invoice_date",
+        "status",
+        "payment_method",
+        "source_type",
+        "amount_before_tax",
+        "tax_amount",
+        "discount_amount",
+        "amount_incl_tax",
+        "team_id",
+        "team_name",
+        "car_id",
+        "car_name",
+        "plate_number",
+        "is_historical",
+        "record_type"
+      ],
+      "source": "supabase/migrations/phase_r44r38r20r35a2_sales_reports_financial_contract.sql",
+      "sourceSha256": "30c9e065f467cad4d16c64450a26a11919326d26efc06c5c408b2f40cd0de377"
+    }
+  },
+  "reference": "https://docs.postgrest.org/en/v14/references/api/functions.html"
+}

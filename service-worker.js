@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-156-payroll-history-months";
+const CACHE_VERSION = "petatoe-pwa-18-56-157-schedule-json-contract";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
