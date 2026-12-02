@@ -1,19 +1,19 @@
 {
-  "version": "18.56.155",
-  "build": 185755,
+  "version": "18.56.156",
+  "build": 185756,
   "forceUpdate": false,
   "releaseDate": "2026-12-02",
-  "title": "تفاصيل بنود الرواتب والتقرير السنوي",
-  "titleEn": "Payroll Item Details and Annual Report",
+  "title": "عرض رواتب كل شهر وإضافة الرواتب السابقة",
+  "titleEn": "Monthly Payroll Visibility and Historical Salaries",
   "notes": [
-    "عرض بنود الإضافي والخصومات أسفل إجمالياتها في إدارة الرواتب.",
-    "تقرير سنوي بالشهور والموظفين والإجماليات مع فلاتر الحالة وطريقة الدفع والبحث.",
-    "قراءة محدودة ومكتملة للسنة مع الحفاظ على حالات الصرف والصلاحيات وإصلاحات المزامنة."
+    "عرض الرواتب المصروفة وباقي الحالات في جدول الشهر المحدد.",
+    "إضافة صافي رواتب الشهور السابقة للتقرير السنوي مع حماية التكرار وسجل التعديلات.",
+    "الإدخال التاريخي لا ينفذ صرفًا جديدًا ولا يعدل كشوف الرواتب التشغيلية."
   ],
   "notesEn": [
-    "Show addition and deduction items below their totals in Payroll Management.",
-    "Annual month-by-employee payroll matrix with totals, status and payment filters, and search.",
-    "Bounded complete-year reads retain payment states, permissions and sync fixes."
+    "Show paid salaries and all other states for the selected payroll month.",
+    "Add past-month net salaries to the annual report with duplicate protection and an audit trail.",
+    "Historical entry does not execute a payment or change operational salary statements."
   ],
-  "cacheToken": "petatoe-pwa-18-56-155-payroll-details-annual-report"
+  "cacheToken": "petatoe-pwa-18-56-156-payroll-history-months"
 }

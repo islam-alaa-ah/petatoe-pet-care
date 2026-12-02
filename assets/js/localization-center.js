@@ -6685,6 +6685,154 @@
   };
   const screenKeyFor=key=>routeFor(key).screenKey;
   const moduleNameFor=key=>routeFor(key).moduleName;
+  // PAYROLL-02 — historical salary entry and monthly paid-row visibility.
+  rows.push(...[
+  [
+    "payroll.history.open",
+    "label",
+    "إضافة رواتب سابقة",
+    "Add historical salaries"
+  ],
+  [
+    "payroll.history.title",
+    "label",
+    "رواتب الشهور السابقة",
+    "Historical monthly salaries"
+  ],
+  [
+    "payroll.history.hint",
+    "message",
+    "سجل صافي الراتب لكل موظف. اترك الخانة فارغة لتخطيه، واكتب 0 لتسجيل راتب قيمته صفر. هذا سجل تاريخي للتقرير ولا ينفذ صرفًا جديدًا.",
+    "Enter each employee’s net salary. Leave a field blank to skip it, or enter 0 to record a zero salary. These historical report records do not execute a new payment."
+  ],
+  [
+    "payroll.history.recorded",
+    "label",
+    "مسجل تاريخيًا",
+    "Historically recorded"
+  ],
+  [
+    "payroll.history.paid",
+    "label",
+    "مصروف سابقًا",
+    "Previously paid"
+  ],
+  [
+    "payroll.history.operational",
+    "message",
+    "له كشف راتب في البرنامج؛ لا يضاف مرة ثانية.",
+    "An operational salary statement already exists; it cannot be added again."
+  ],
+  [
+    "payroll.history.existing",
+    "label",
+    "سجل سابق محفوظ",
+    "Saved historical record"
+  ],
+  [
+    "payroll.history.noEmployees",
+    "message",
+    "لا يوجد موظفون في البيانات المرجعية للرواتب.",
+    "No employees are available in payroll reference data."
+  ],
+  [
+    "payroll.history.permission",
+    "label",
+    "لا توجد صلاحية لتنفيذ العملية.",
+    "You do not have permission to perform this action."
+  ],
+  [
+    "payroll.history.failed",
+    "message",
+    "تعذر حفظ الرواتب السابقة. راجع الاتصال ثم أعد المحاولة بنفس البيانات.",
+    "Unable to save historical salaries. Check the connection and retry with the same values."
+  ],
+  [
+    "payroll.history.installRequired",
+    "message",
+    "إضافة الرواتب السابقة تحتاج تفعيل تحديث قاعدة البيانات المرفق أولًا.",
+    "Apply the included database update before using historical salary entry."
+  ],
+  [
+    "payroll.history.duplicate",
+    "message",
+    "يوجد راتب مسجل لهذا الموظف والشهر. أعد تحميل الشهر قبل الحفظ.",
+    "A salary already exists for this employee and month. Reload the month before saving."
+  ],
+  [
+    "payroll.history.conflict",
+    "message",
+    "تغير السجل بواسطة مستخدم آخر. أعد تحميل الشهر قبل تعديل البيانات.",
+    "Another user changed this record. Reload the month before editing it."
+  ],
+  [
+    "payroll.history.invalid",
+    "label",
+    "راجع الشهر والمبالغ وبيانات الموظفين.",
+    "Check the month, salary amounts and employee details."
+  ],
+  [
+    "payroll.history.pastOnly",
+    "label",
+    "اختر شهرًا سابقًا للشهر الحالي.",
+    "Choose a month before the current month."
+  ],
+  [
+    "payroll.history.invalidAmount",
+    "message",
+    "اكتب مبلغًا صحيحًا بحد أقصى منزلتين عشريتين، أو اترك الخانة فارغة.",
+    "Enter a valid amount with at most two decimal places, or leave the field blank."
+  ],
+  [
+    "payroll.history.noAmounts",
+    "label",
+    "أدخل قيمة لموظف واحد على الأقل.",
+    "Enter an amount for at least one employee."
+  ],
+  [
+    "payroll.history.noChanges",
+    "message",
+    "لا توجد مبالغ جديدة أو تعديلات للحفظ. الخانة الفارغة لا تضيف راتبًا.",
+    "There are no new amounts or changes to save. A blank field does not add a salary."
+  ],
+  [
+    "payroll.history.saving",
+    "label",
+    "جاري حفظ الرواتب السابقة...",
+    "Saving historical salaries..."
+  ],
+  [
+    "payroll.history.confirm",
+    "message",
+    "سيتم حفظ {count} سجل تاريخي لشهر {month} بإجمالي صافي {amount} ر.س. لا ينفذ ذلك صرفًا جديدًا. هل تريد الحفظ؟",
+    "Save {count} historical record(s) for {month}, with a total net salary of SAR {amount}? This does not execute a new payment."
+  ],
+  [
+    "payroll.history.discard",
+    "message",
+    "سيتم ترك التعديلات غير المحفوظة وإعادة تحميل الشهر. هل تريد المتابعة؟",
+    "Discard unsaved changes and reload the month?"
+  ],
+  [
+    "payroll.history.netOnly",
+    "message",
+    "السجلات التاريخية تضيف صافي الراتب فقط. تفاصيل الأساسي والبدلات والعمولات والخصومات تخص الكشوف التفصيلية.",
+    "Historical records add net salary only. Base salary, allowances, commissions and deductions are available only for detailed operational statements."
+  ],
+  [
+    "payroll.history.excluded",
+    "message",
+    "تم استبعاد {count} سجل تاريخي من الإجماليات لوجود كشف راتب لنفس الموظف والشهر.",
+    "Excluded {count} historical record(s) from totals because an operational statement exists for the same employee and month."
+  ],
+  [
+    "payroll.current.empty",
+    "empty",
+    "لا توجد رواتب مسجلة للشهر ضمن الفلاتر الحالية.",
+    "No salary statements for this month match the current filters."
+  ]
+]);
+  rows.push(["payroll.history.readFailed", "message", "تعذر تحميل الرواتب السابقة. راجع الاتصال ثم أعد المحاولة.", "Unable to load historical salaries. Check the connection and try again."]);
   // PAYROLL-01 — annual report and inline adjustment details.
   rows.push(...[
   [

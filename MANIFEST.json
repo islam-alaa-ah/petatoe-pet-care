@@ -1,130 +1,127 @@
 {
-  "phase": "PAYROLL-01",
-  "release": "18.56.155",
-  "baselineRelease": "18.56.154",
-  "runtimeFiles": 10,
+  "phase": "PAYROLL-02",
+  "release": "18.56.156",
+  "baselineRelease": "18.56.155",
+  "runtimeFiles": 11,
   "updateFiles": [
     {
       "path": "assets/css/payroll.css",
-      "sha256": "0532fb60bb4d8b0c6eaca1b77b99b8cb71191fbc20cfbc99f17bda39df6d0551",
-      "sizeBytes": 40641,
-      "baselineSha256": "f177fdff68655727d42713247596093b98e0da2645c383158460d0043f672ea8",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/localization-center.js",
-      "sha256": "777437be042d7e84eaae7a67c69cbb6205078fdfc3fb1e9493fc9aec5a03d9d0",
-      "sizeBytes": 935504,
-      "baselineSha256": "f6a3904377cd255bed9e226ed69a2f1e948055af0807d739fbac22d89464b839",
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/payroll-reports-service.js",
-      "sha256": "fd86f120299f108dae9adb0b0b8828a2b9bc9c41f88cf1ca8febfe893dda92ce",
-      "sizeBytes": 12944,
-      "baselineSha256": null,
-      "runtimeFile": true
-    },
-    {
-      "path": "assets/js/payroll-service.js",
-      "sha256": "64b5f22f0971a85c184a47e362c0e6744bf3fb7a43f63ba50886650a722cfc2a",
-      "sizeBytes": 18007,
-      "baselineSha256": "f1a0a5c9d0995f34399b0ba3bf23ba1940f1d2c4656dfd628140cbdfe574c903",
+      "sha256": "c53ad05c4496254b9050be9a897b686955bb00a9f594ec01f10840be1f936485",
+      "sizeBytes": 43841,
+      "baselineSha256": "0532fb60bb4d8b0c6eaca1b77b99b8cb71191fbc20cfbc99f17bda39df6d0551",
       "runtimeFile": true
     },
     {
       "path": "assets/js/payroll.js",
-      "sha256": "7f5286574d665d50933d8548cac5c477acf1c1841a074bb6ef434628198cc50c",
-      "sizeBytes": 87125,
-      "baselineSha256": "668e50146aa90164d8d2aeddddb1725b41d41f4fed2c7deec9d6133b0729a2e1",
+      "sha256": "7fdb8c9a06e454d8f73b1a822571a5d794da182106ac93051ab5eaca021ea7de",
+      "sizeBytes": 90614,
+      "baselineSha256": "7f5286574d665d50933d8548cac5c477acf1c1841a074bb6ef434628198cc50c",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/payroll-reports-service.js",
+      "sha256": "42070a0894f9cfa1e6ddd4df2d51d6ede2f50b90e035675aa92482e4c27f6021",
+      "sizeBytes": 14384,
+      "baselineSha256": "fd86f120299f108dae9adb0b0b8828a2b9bc9c41f88cf1ca8febfe893dda92ce",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/payroll-history-service.js",
+      "sha256": "f7b5b268ad5f6ce5b9ee0a6d4bef1f588ee80fcb3d0dc2d7af8bd5de9eb10ab6",
+      "sizeBytes": 10505,
+      "baselineSha256": null,
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/payroll-history-ui.js",
+      "sha256": "6887d22e1a185da2ac921b5b8c71a4bd3ff7de6739f482b25852594478ef3851",
+      "sizeBytes": 9774,
+      "baselineSha256": null,
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/localization-center.js",
+      "sha256": "f705fe530fc00ab8bbeee7307d175149b817cdd55ffee65da0371242256462a0",
+      "sizeBytes": 941362,
+      "baselineSha256": "777437be042d7e84eaae7a67c69cbb6205078fdfc3fb1e9493fc9aec5a03d9d0",
       "runtimeFile": true
     },
     {
       "path": "assets/js/pwa.js",
-      "sha256": "e3b7bc3f6b7345ee6c65c7bc6c398226aadd7a74648ead150d7c4b74554ebcff",
+      "sha256": "b361d35074632ca74584bc43b0ffd1b5c795de30827485bef76238975a25ebf4",
       "sizeBytes": 17485,
-      "baselineSha256": "c59b577537e0b5190f6898558ce9bed67aefbc93149ee14b13d63f8d59b0c14d",
+      "baselineSha256": "e3b7bc3f6b7345ee6c65c7bc6c398226aadd7a74648ead150d7c4b74554ebcff",
       "runtimeFile": true
-    },
-    {
-      "path": "docs/PAYROLL01/translation-keys.json",
-      "sha256": "d0657fecfef933b73021960e88c27314f3f700d8c345118e31f5bd5cbf776a4f",
-      "sizeBytes": 3080,
-      "baselineSha256": null,
-      "runtimeFile": false
     },
     {
       "path": "index.html",
-      "sha256": "5c30a801e5a28a32db1e15b4b8ce341e14428fca3c78fc0234f127593f883706",
-      "sizeBytes": 600216,
-      "baselineSha256": "b4d031af3cf19ece6c338fc5750803ee18b9efc2325db28d75706296fe4ec61a",
+      "sha256": "47f71845329b9815073e7941d6af87d2d66ef68dc5b250fb6f454b52a59fed93",
+      "sizeBytes": 602734,
+      "baselineSha256": "5c30a801e5a28a32db1e15b4b8ce341e14428fca3c78fc0234f127593f883706",
       "runtimeFile": true
-    },
-    {
-      "path": "package.json",
-      "sha256": "f9fae0baecb965a20923dadef739b33d5a8365f3f750a00cf96ee21ae4eec5b9",
-      "sizeBytes": 9304,
-      "baselineSha256": "e3f3b72c11f43cc2ec751f76d40afe99f935c9ce9e5ff15deb3f677dc43de8c1",
-      "runtimeFile": true
-    },
-    {
-      "path": "scripts/p5-visible-finance-reads.test.mjs",
-      "sha256": "7bfe3561ad8c05b306420e94cd91dafa0864620f26d15ef3a078207b33285837",
-      "sizeBytes": 27380,
-      "baselineSha256": "f28fc97f9d85e5d10e27794f8ff261036f9ec1e694e4edd0f28c70c106be1bd4",
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/payroll-browser-check.mjs",
-      "sha256": "559d7bbf1c976ebc672aa3233fe5719563bb15ad7be1642498e9172ce526e34d",
-      "sizeBytes": 14240,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/payroll-dom-fixture.mjs",
-      "sha256": "37d9e36b8a107b76c7c78126e3ca275fc58a0f9aee2d4710982ddee1910225e4",
-      "sizeBytes": 3427,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/payroll-live-readonly.js",
-      "sha256": "59a87834fc1516412235c7a299fda8920e9e7bd6c9d69424aab0220e7dee76a3",
-      "sizeBytes": 2254,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/payroll-reports.test.mjs",
-      "sha256": "315b796578127d7bd88c504d726996f4f44bcc70c4b4b2badaeb0053d50216b8",
-      "sizeBytes": 21343,
-      "baselineSha256": null,
-      "runtimeFile": false
-    },
-    {
-      "path": "scripts/payroll-source-audit.mjs",
-      "sha256": "62b021793a4ec0b2784ef3f63dbd9ceeab46f1a7310e2f7f661f0b93cb88cadf",
-      "sizeBytes": 6949,
-      "baselineSha256": null,
-      "runtimeFile": false
     },
     {
       "path": "service-worker.js",
-      "sha256": "b3747d515f4dc20ee5513ba12e99932eaa9a5f4d0b36755f4b07fc74732a2321",
-      "sizeBytes": 14007,
-      "baselineSha256": "b361c8c2648f1c17e52a403f5a54ddfba3dc7a585c03b7828248c42fd62003a7",
+      "sha256": "b969d42627ffb3b0fcea01f0edf63dfa5834e334de572625a2426b558cdd93b7",
+      "sizeBytes": 14083,
+      "baselineSha256": "b3747d515f4dc20ee5513ba12e99932eaa9a5f4d0b36755f4b07fc74732a2321",
       "runtimeFile": true
     },
     {
       "path": "version.json",
-      "sha256": "5739006fff115bf1558bb8be016c88fbc6a6a6f6cca70f32d9a1ba3775ca7295",
-      "sizeBytes": 1045,
-      "baselineSha256": "b8a2ada13e0dd1b72690b0313a3a884c53b165ad208190bda1434059c83e1a27",
+      "sha256": "aa6baf20987669675aa8a4df4b256593edeff46d90b1806ec33b43ec60429ab0",
+      "sizeBytes": 1032,
+      "baselineSha256": "5739006fff115bf1558bb8be016c88fbc6a6a6f6cca70f32d9a1ba3775ca7295",
       "runtimeFile": true
+    },
+    {
+      "path": "package.json",
+      "sha256": "e5483d0174028934df16f4ab97d3f6219707f42dfc347575af3d71a355c4b2a3",
+      "sizeBytes": 9304,
+      "baselineSha256": "f9fae0baecb965a20923dadef739b33d5a8365f3f750a00cf96ee21ae4eec5b9",
+      "runtimeFile": true
+    },
+    {
+      "path": "scripts/payroll-dom-fixture.mjs",
+      "sha256": "5586542d6415b958eae9880fdebf3477bbea0cb20a96a262bec61ad5d2843701",
+      "sizeBytes": 3568,
+      "baselineSha256": "37d9e36b8a107b76c7c78126e3ca275fc58a0f9aee2d4710982ddee1910225e4",
+      "runtimeFile": false
+    },
+    {
+      "path": "scripts/p5-visible-finance-reads.test.mjs",
+      "sha256": "fab724e624957322d65670248bd7d2a96ec5928bbcf917ddba978bc9a677092b",
+      "sizeBytes": 27376,
+      "baselineSha256": "7bfe3561ad8c05b306420e94cd91dafa0864620f26d15ef3a078207b33285837",
+      "runtimeFile": false
+    },
+    {
+      "path": "scripts/payroll-history.test.mjs",
+      "sha256": "66ecc9c86601e270a4a38d38294712747d5ee5daf6132f4c28a3812ec17cb298",
+      "sizeBytes": 20733,
+      "baselineSha256": null,
+      "runtimeFile": false
+    },
+    {
+      "path": "scripts/payroll-history-audit.mjs",
+      "sha256": "c74454dfa2904ad3005dc81d0875e332261c0b1610c4ea2d2b4603ed4ea9c86e",
+      "sizeBytes": 9230,
+      "baselineSha256": null,
+      "runtimeFile": false
+    },
+    {
+      "path": "docs/PAYROLL02/translation-keys.json",
+      "sha256": "43f213d7b34716c51cafab4dccfd25ad36a6228c82b59d20c445ef1dfecac9ad",
+      "sizeBytes": 5773,
+      "baselineSha256": null,
+      "runtimeFile": false
     }
   ],
   "protectedUnchangedFiles": [
+    {
+      "path": "assets/js/payroll-service.js",
+      "sha256": "64b5f22f0971a85c184a47e362c0e6744bf3fb7a43f63ba50886650a722cfc2a"
+    },
     {
       "path": "assets/js/read-batches.js",
       "sha256": "a90fba77b5983ece79c7cd9427ac2ae735144dd0953dae3337526ee09ad6a10b"
@@ -202,7 +199,11 @@
       "sha256": "bcdd7837846c277ec07a96f25129047b787ffe3de51b7765829d7867d5b0e3b3"
     }
   ],
-  "databaseChanges": false,
-  "permissionChanges": false,
+  "existingSalaryWorkflowModified": false,
+  "newDatabaseObjects": {
+    "tables": 3,
+    "functions": 2
+  },
+  "databaseApplied": false,
   "productionDeployed": false
 }

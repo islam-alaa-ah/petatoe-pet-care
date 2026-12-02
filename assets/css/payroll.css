@@ -150,3 +150,37 @@ html[data-theme="dark"]{
 #payrollManagementView .payroll-annual-table tfoot{display:table-footer-group}
 #payrollManagementView .payroll-annual-table tr{display:table-row}
 #payrollManagementView .payroll-annual-table th,#payrollManagementView .payroll-annual-table td{display:table-cell}
+
+/* PAYROLL-02 — historical editor, scoped to its own dialog and report. */
+#payrollManagementView #payrollAnnualReport .panel-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+#payrollManagementView #payrollHistoryNotice{margin-block:.75rem;line-height:1.8}
+#payrollHistoryDialog{width:min(1100px,calc(100vw - 2rem));max-height:90dvh}
+#payrollHistoryDialog .dialog-shell{min-width:0}
+#payrollHistoryDialog .dialog-header p{max-width:60rem;line-height:1.8}
+#payrollHistoryDialog .payroll-history-period{display:flex;align-items:end;flex-wrap:wrap;gap:1rem;margin-block:1rem}
+#payrollHistoryDialog .payroll-history-period label{display:grid;gap:.5rem;flex:1 1 220px}
+#payrollHistoryDialog .payroll-history-scroll{overflow:auto;max-height:50dvh;overscroll-behavior:contain;border:1px solid var(--border,#cbdcf5);border-radius:1rem}
+#payrollHistoryDialog .payroll-history-table{width:100%;min-width:780px;border-collapse:collapse}
+#payrollHistoryDialog .payroll-history-table th,#payrollHistoryDialog .payroll-history-table td{padding:.75rem;vertical-align:middle;text-align:start}
+#payrollHistoryDialog .payroll-history-table thead th{background:var(--primary,#155bb3);color:#fff;position:sticky;top:0;z-index:1}
+#payrollHistoryDialog .payroll-history-table tbody th{font-weight:700;min-width:150px}
+#payrollHistoryDialog .payroll-history-table tbody tr:nth-child(even){background:var(--surface-alt,rgba(68,139,237,.05))}
+#payrollHistoryDialog input,#payrollHistoryDialog select{width:100%;min-height:44px;box-sizing:border-box}
+#payrollHistoryDialog [data-history-field="amount"]{min-width:115px}
+#payrollHistoryDialog [data-history-field="paymentMethod"]{min-width:140px}
+#payrollHistoryDialog [data-history-field="notes"]{min-width:180px}
+#payrollHistoryDialog .payroll-history-saved{display:block;font-size:.75rem;font-weight:400;opacity:.75;margin-block-start:.25rem}
+#payrollHistoryDialog .payroll-history-occupied{line-height:1.7;opacity:.8}
+@media(max-width:680px){
+  #payrollManagementView #payrollHistoryAdd{width:100%}
+  #payrollHistoryDialog{width:calc(100vw - 1rem);max-width:none;max-height:94dvh;padding:.75rem}
+  #payrollHistoryDialog .dialog-header{align-items:start}
+  #payrollHistoryDialog .payroll-history-table,#payrollHistoryDialog .payroll-history-table tbody,#payrollHistoryDialog .payroll-history-table tr,#payrollHistoryDialog .payroll-history-table td,#payrollHistoryDialog .payroll-history-table tbody th{display:block;min-width:0;width:auto}
+  #payrollHistoryDialog .payroll-history-table thead{display:none}
+  #payrollHistoryDialog .payroll-history-table tbody tr{padding:.5rem;margin:.5rem;border:1px solid var(--border,#cbdcf5);border-radius:.75rem}
+  #payrollHistoryDialog .payroll-history-table td::before{content:attr(data-label);display:block;font-weight:600;margin-block-end:.35rem}
+  #payrollHistoryDialog .payroll-history-table td.payroll-history-occupied::before{display:none}
+  #payrollHistoryDialog .payroll-history-table input,#payrollHistoryDialog .payroll-history-table select{min-width:0}
+  #payrollHistoryDialog .dialog-actions{display:flex;gap:.5rem}
+  #payrollHistoryDialog .dialog-actions button{flex:1}
+}

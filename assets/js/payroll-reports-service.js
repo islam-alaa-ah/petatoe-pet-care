@@ -1,7 +1,7 @@
 /* PAYROLL-01: complete read-only annual payroll snapshots. Uses the existing monthly view RPC. */
 (function () {
   'use strict';
-  const PREFIX='payroll-reports:v1:',TTL=10*60*1000,STALE_MAX=180*86400000;
+  const PREFIX='payroll-reports:v2:',TTL=10*60*1000,STALE_MAX=180*86400000;
   const flights=new Map(),waiters=[];
   let active=null,sequence=0,memory=null,memoryContext=null,status=null,leased=0;
   const t=(key,fallback,vars={})=>{const value=window.PetatoeLocalization?.t?.(key,vars);return value&&!/^\[.+\]$/.test(value)?value:fallback;};
@@ -80,13 +80,17 @@
       status={...(status||{}),year:context.year,refreshing:true,loadedMonths:0,error:''};emit(context,'payroll-reports-progress');
       await Promise.all([worker(),worker()]);guard(context);
       if(completed!==12)throw new Error(t('payroll.annual.incomplete','استجابة الرواتب غير مكتملة. لم يتم اعتماد تقرير جزئي.'));
-      const rows=snapshots.flat(),seen=new Set();
+      const rows=snapshots.flat(),seen=new Set(),employeeMonths=new Set();
       for(const row of rows){
-        if(!row.id||!row.employeeId||seen.has(String(row.id))||['baseSalary','allowances','commissions','overtime','deductions','netSalary'].some(field=>row[field]===null||row[field]===''||!Number.isFinite(Number(row[field]))))throw new Error(t('payroll.annual.incomplete','استجابة الرواتب غير مكتملة. لم يتم اعتماد تقرير جزئي.'));
-        seen.add(String(row.id));
+        if(!row.id||!row.employeeId||seen.has(String(row.id))||employeeMonths.has(`${row.payrollMonth}:${row.employeeId}`)||['baseSalary','allowances','commissions','overtime','deductions','netSalary'].some(field=>row[field]===null||row[field]===''||!Number.isFinite(Number(row[field]))))throw new Error(t('payroll.annual.incomplete','استجابة الرواتب غير مكتملة. لم يتم اعتماد تقرير جزئي.'));
+        seen.add(String(row.id));employeeMonths.add(`${row.payrollMonth}:${row.employeeId}`);
       }
-      const data={year:context.year,complete:true,months:Array.from({length:12},(_,i)=>`${context.year}-${String(i+1).padStart(2,'0')}`),rows};
-      const metadata=await window.KYUMSmartCache?.set?.(context.key,data,{namespace:context.namespace,ttlMs:TTL,staleMaxMs:STALE_MAX,source:'supabase',schemaVersion:1});
+      let history=null;
+      if(window.PayrollHistoryService){await acquire();try{guard(context);history=await window.PayrollHistoryService.readYear(context.year,{isCurrent:()=>allowed(context),allowMissing:true});guard(context);}finally{release();}}
+      const merged=history?window.PayrollHistoryService.mergeRows(rows,history):{rows,historicalCount:0,excludedHistoryCount:0};
+      const data={history,historicalCount:merged.historicalCount,excludedHistoryCount:merged.excludedHistoryCount,historyUnavailable:Boolean(history?.unavailable),year:context.year,complete:true,months:Array.from({length:12},(_,i)=>`${context.year}-${String(i+1).padStart(2,'0')}`),rows:merged.rows};
+      buildMatrix(data); // Reject unsafe totals before publishing or caching a year.
+      const metadata=await window.KYUMSmartCache?.set?.(context.key,data,{namespace:context.namespace,ttlMs:TTL,staleMaxMs:STALE_MAX,source:'supabase',schemaVersion:2});
       guard(context);memory=data;memoryContext=context;
       setStatus(context,'network',metadata||{updatedAt:Date.now(),recordCount:rows.length},{stale:false,refreshing:false,loadedMonths:12,error:''});
       window.KYUMSyncEngine?.reportSuccess?.('payroll_reports');emit(context);return data;
@@ -109,7 +113,14 @@
       throw error;
     }
   }
+  async function invalidateHistory(year,owner){
+    const namespace=`user:${owner.user}`;window.PetatoeReadBatch.assertOwner(owner,namespace);
+    if(active?.year===year&&active.namespace===namespace)deactivate();
+    await window.KYUMSmartCache?.removePrefix?.(PREFIX,{namespace});
+    window.PetatoeReadBatch.assertOwner(owner,namespace);
+  }
   function cents(value){const result=Math.round(Number(value||0)*100);if(!Number.isSafeInteger(result))throw new Error(t('payroll.annual.invalidAmount','توجد قيمة راتب غير صالحة في التقرير.'));return result;}
+  function sumCents(a,b){const value=a+b;if(!Number.isSafeInteger(value))throw new Error(t('payroll.annual.invalidAmount','توجد قيمة راتب غير صالحة في التقرير.'));return value;}
   function buildMatrix(snapshot,filters={}){
     const year=normalizeYear(snapshot?.year);if(!validSnapshot(snapshot,year))throw new Error(t('payroll.annual.incomplete','استجابة الرواتب غير مكتملة. لم يتم اعتماد تقرير جزئي.'));
     const search=String(filters.search||'').trim().toLocaleLowerCase(),rows=snapshot.rows.filter(row=>(!search||String(row.employeeName||'').toLocaleLowerCase().includes(search))&&(!filters.payment||row.paymentMethod===filters.payment)&&(!filters.status||row.status===filters.status));
@@ -119,12 +130,12 @@
       const key=String(row.employeeId);let employee=employees.get(key);
       if(!employee){employee={id:key,name:row.employeeName||'—',latestMonth:'',amounts:Array(12).fill(0),counts:Array(12).fill(0),total:0};employees.set(key,employee);}
       if(row.payrollMonth>=employee.latestMonth){employee.name=row.employeeName||employee.name;employee.latestMonth=row.payrollMonth;}
-      const amount=cents(row.netSalary);employee.amounts[index]+=amount;employee.counts[index]++;employee.total+=amount;
-      for(const field of Object.keys(totals))totals[field]+=cents(row[field]);
+      const amount=cents(row.netSalary);employee.amounts[index]=sumCents(employee.amounts[index],amount);employee.counts[index]++;employee.total=sumCents(employee.total,amount);
+      for(const field of Object.keys(totals))totals[field]=sumCents(totals[field],cents(row[field]));
     }
     const columns=[...employees.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),filters.language==='en'?'en':'ar')||a.id.localeCompare(b.id));
-    const months=snapshot.months.map((month,index)=>({month,index,total:columns.reduce((sum,employee)=>sum+employee.amounts[index],0)}));
-    return {year,employees:columns,months,totals,recordCount:rows.length,sourceRecordCount:snapshot.rows.length,grandTotal:months.reduce((sum,month)=>sum+month.total,0)};
+    const months=snapshot.months.map((month,index)=>({month,index,total:columns.reduce((sum,employee)=>sumCents(sum,employee.amounts[index]),0)}));
+    return {year,employees:columns,months,totals,recordCount:rows.length,sourceRecordCount:snapshot.rows.length,grandTotal:months.reduce((sum,month)=>sumCents(sum,month.total),0)};
   }
   window.addEventListener('kyum-view-changed',event=>{if(event.detail?.view!=='payrollManagement')deactivate();});
   window.addEventListener('customer-auth-ready',()=>{if(active){try{guard(active);}catch(_){deactivate();}}});
@@ -132,7 +143,7 @@
   window.addEventListener('payroll-source-invalidated',event=>{const context=active;if(!allowed(context)||event.detail?.namespace!==context.namespace)return;const year=context.year;deactivate();load(year,{force:true}).catch(error=>{if(active)failed(active,error);});});
   window.addEventListener('kyum-permissions-refreshed',()=>{const context=active,auth=window.CustomerAuth?.getState?.()||{};if(context&&(!permission()||fingerprint()!==context.permission||auth.user?.id!==context.owner.user||auth.profile?.id!==auth.user?.id||auth.profile?.is_active===false)){deactivate();window.dispatchEvent(new CustomEvent('payroll-reports-invalidated'));}});
   window.KYUMSyncEngine?.register?.('payroll_reports',async event=>{const context=active;if(!allowed(context))return;if(memoryContext===context&&status?.source==='network'&&!status.stale&&['foreground','view'].includes(event?.reason)&&Date.now()-Number(status.metadata?.updatedAt||0)<60000)return memory;try{return await fetchYear(context);}catch(error){failed(context,error);throw error;}},{isActive:()=>allowed(active)});
-  window.PayrollReportsService=Object.freeze({version:'18.56.155-PAYROLL01',normalizeYear,load,deactivate,buildMatrix,
+  window.PayrollReportsService=Object.freeze({version:'18.56.156-PAYROLL02',normalizeYear,load,deactivate,buildMatrix,invalidateHistory,
     getData:()=>allowed(memoryContext)?memory:null,getReadStatus:()=>allowed(active)&&status?{...status}:null,
-    getDiagnostics:()=>({active:allowed(active),year:allowed(active)?active.year:null,inFlight:flights.size>0,requestSlots:leased,version:'18.56.155-PAYROLL01'})});
+    getDiagnostics:()=>({active:allowed(active),year:allowed(active)?active.year:null,inFlight:flights.size>0,requestSlots:leased,version:'18.56.156-PAYROLL02'})});
 })();

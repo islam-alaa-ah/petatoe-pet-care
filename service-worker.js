@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-155-payroll-details-annual-report";
+const CACHE_VERSION = "petatoe-pwa-18-56-156-payroll-history-months";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -89,7 +89,9 @@ const CORE_APP_SHELL = [
   "./assets/js/sales-invoices-service.js",
   "./assets/js/vehicle-treasury-service.js",
   "./assets/js/payroll-service.js",
+  "./assets/js/payroll-history-service.js",
   "./assets/js/payroll-reports-service.js",
+  "./assets/js/payroll-history-ui.js",
   "./assets/js/sea-vibe-payroll-service.js",
   "./assets/js/sea-vibe-service.js",
   "./assets/js/installations-service-contract.js",

@@ -21,6 +21,6 @@ export function uiFixture(options={}){
  Object.assign(h.document,{getElementById:id=>nodes.get(id)||null,documentElement:new Node('html'),body:new Node('body'),querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}});
  const local=new Map();h.context.localStorage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,String(v))};h.context.navigator.language='ar-SA';h.context.AbortController=AbortController;
  h.window.KYUMSmartCache.removePrefix=async(prefix,options)=>{for(const key of h.cache.keys())if(key.startsWith(options.namespace+':'+prefix))h.cache.delete(key);};
- h.window.CustomerPermissions.applyActionVisibility=()=>{};h.load('assets/js/localization-center.js');h.load('assets/js/payroll-service.js');h.load('assets/js/payroll-reports-service.js');h.load('assets/js/payroll.js');
+ h.window.CustomerPermissions.applyActionVisibility=()=>{};h.load('assets/js/localization-center.js');h.load('assets/js/payroll-service.js');if(options.historyEnabled)h.load('assets/js/payroll-history-service.js');h.load('assets/js/payroll-reports-service.js');h.load('assets/js/payroll.js');if(options.historyEnabled)h.load('assets/js/payroll-history-ui.js');
  return {...h,nodes,current,reports,async settle(){await flush();await flush();},async activate(){nodes.get('payrollManagementMonth').value='2026-12';await h.window.PayrollUI.activate('payrollManagement');await flush();}};
 }
