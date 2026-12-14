@@ -2424,7 +2424,7 @@
         <div class="sea-vibe-toolbar"><div><h3 data-petatoe-i18n="seaVibe.trips.title">الرحلات</h3><p data-petatoe-i18n="seaVibe.trips.subtitle">إدارة رحلات SEA VIBE وقيمتها ومصروفاتها.</p></div><button id="seaVibeAddTripBtn" class="primary-btn" type="button" data-permission-screen="seaVibeTripNew" data-permission-action="add" data-petatoe-i18n="seaVibe.trip.add">إضافة رحلة</button></div>
         <div class="sea-vibe-kpis"><article class="panel"><span data-petatoe-i18n="seaVibe.kpi.totalTrips">إجمالي الرحلات</span><strong id="seaVibeKpiTrips">0</strong></article><article class="panel"><span data-petatoe-i18n="seaVibe.kpi.openTrips">الرحلات المفتوحة</span><strong id="seaVibeKpiOpen">0</strong></article><article class="panel"><span data-petatoe-i18n="seaVibe.kpi.tripValue">إجمالي قيمة الرحلات</span><strong id="seaVibeKpiValue">0</strong></article><article class="panel"><span data-petatoe-i18n="seaVibe.kpi.tripExpenses">مصروفات الرحلات</span><strong id="seaVibeKpiExpenses">0</strong></article><article class="panel"><span data-petatoe-i18n="seaVibe.kpi.tripProfit">صافي ربح الرحلات</span><strong id="seaVibeKpiProfit">0</strong></article></div>
         <div class="panel sea-vibe-filters"><label><span data-petatoe-i18n="seaVibe.common.search">بحث</span><input id="seaVibeTripsSearch" type="search"></label><label><span data-petatoe-i18n="seaVibe.trip.type">نوع الرحلة</span><select id="seaVibeTripsTypeFilter"><option value="" data-petatoe-i18n="appointments.common.all">الكل</option></select></label><label><span data-petatoe-i18n="seaVibe.common.status">الحالة</span><select id="seaVibeTripsStatusFilter"><option value="" data-petatoe-i18n="seaVibe.common.all">الكل</option><option value="open" data-petatoe-i18n="seaVibe.status.open">مفتوحة</option><option value="closed" data-petatoe-i18n="seaVibe.status.closed">مغلقة</option></select></label><label><span data-petatoe-i18n="seaVibe.common.fromDate">من تاريخ</span><input id="seaVibeTripsFrom" type="date"></label><label><span data-petatoe-i18n="seaVibe.common.toDate">إلى تاريخ</span><input id="seaVibeTripsTo" type="date"></label></div>
-        <div id="seaVibeTripsStatus" class="data-status hidden"></div><div class="panel table-wrap"><table class="data-table sea-vibe-table"><thead><tr><th data-petatoe-i18n="seaVibe.trip.serial">سيريال الرحلة</th><th data-petatoe-i18n="seaVibe.common.date">التاريخ</th><th data-petatoe-i18n="seaVibe.trip.time">الوقت</th><th data-petatoe-i18n="seaVibe.trip.duration">المدة</th><th data-petatoe-i18n="seaVibe.trip.people">عدد الأفراد</th><th data-petatoe-i18n="seaVibe.trip.type">نوع الرحلة</th><th data-petatoe-i18n="seaVibe.trip.value">قيمة الرحلة</th><th data-petatoe-i18n="seaVibe.trip.expenses">المصروفات</th><th data-petatoe-i18n="seaVibe.trip.netProfit">صافي الربح</th><th data-petatoe-i18n="seaVibe.common.status">الحالة</th><th data-petatoe-i18n="seaVibe.common.actions">الإجراءات</th></tr></thead><tbody id="seaVibeTripsBody"></tbody></table></div>
+        <div id="seaVibeTripSummaryStatus" class="data-status hidden" role="status" aria-live="polite"></div><div id="seaVibeTripsStatus" class="data-status hidden"></div><div class="panel table-wrap"><table class="data-table sea-vibe-table"><thead><tr><th data-petatoe-i18n="seaVibe.trip.serial">سيريال الرحلة</th><th data-petatoe-i18n="seaVibe.common.date">التاريخ</th><th data-petatoe-i18n="seaVibe.trip.time">الوقت</th><th data-petatoe-i18n="seaVibe.trip.duration">المدة</th><th data-petatoe-i18n="seaVibe.trip.people">عدد الأفراد</th><th data-petatoe-i18n="seaVibe.trip.type">نوع الرحلة</th><th data-petatoe-i18n="seaVibe.trip.value">قيمة الرحلة</th><th data-petatoe-i18n="seaVibe.trip.expenses">المصروفات</th><th data-petatoe-i18n="seaVibe.trip.netProfit">صافي الربح</th><th data-petatoe-i18n="seaVibe.common.status">الحالة</th><th data-petatoe-i18n="seaVibe.common.actions">الإجراءات</th></tr></thead><tbody id="seaVibeTripsBody"></tbody></table></div>
       </section>
 
       <section id="seaVibeTripNewView" class="view-section hidden sea-vibe-view" aria-hidden="true">
@@ -5024,7 +5024,7 @@
   <script src="assets/js/permissions.js?v=18.56.141"></script>
   <script src="assets/js/permission-engine.js?v=18.56.141"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=18.56.157-SCHEDULE03"></script>
+  <script src="assets/js/localization-center.js?v=18.56.158-SVTRIP01"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/read-batches.js?v=18.56.157-SCHEDULE03"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.154-READSYNC01"></script>
@@ -5101,7 +5101,8 @@
   <script src="assets/js/payroll.js?v=18.56.156-PAYROLL02"></script>
   <script src="assets/js/payroll-history-ui.js?v=18.56.156-PAYROLL02"></script>
   <script src="assets/js/sea-vibe-payroll.js?v=18.56.141"></script>
-  <script src="assets/js/sea-vibe.js?v=18.56.141"></script>
+  <script src="assets/js/sea-vibe-trip-summary.js?v=18.56.158-SVTRIP01"></script>
+  <script src="assets/js/sea-vibe.js?v=18.56.158-SVTRIP01"></script>
   <script src="assets/js/installations-module.js?v=18.56.141"></script>
   <script src="assets/js/installation-scheduling.js?v=18.56.141"></script>
   <script src="assets/js/installation-execution.js?v=18.56.142"></script>
@@ -5110,7 +5111,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.157-SCHEDULE03"></script>
+  <script src="assets/js/pwa.js?v=18.56.158-SVTRIP01"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>

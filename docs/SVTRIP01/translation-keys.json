@@ -1,0 +1,248 @@
+[
+  [
+    "seaVibe.tripSummary.title",
+    "label",
+    "ملخص الرحلة {number}",
+    "Trip Summary {number}"
+  ],
+  [
+    "seaVibe.tripSummary.customer",
+    "label",
+    "اسم العميل",
+    "Customer name"
+  ],
+  [
+    "seaVibe.tripSummary.customerNumber",
+    "label",
+    "رقم العميل",
+    "Customer number"
+  ],
+  [
+    "seaVibe.tripSummary.date",
+    "label",
+    "تاريخ الرحلة",
+    "Trip date"
+  ],
+  [
+    "seaVibe.tripSummary.time",
+    "label",
+    "وقت الانطلاق",
+    "Departure time"
+  ],
+  [
+    "seaVibe.tripSummary.duration",
+    "label",
+    "مدة الرحلة",
+    "Trip duration"
+  ],
+  [
+    "seaVibe.tripSummary.halfHour",
+    "label",
+    "نصف ساعة",
+    "Half an hour"
+  ],
+  [
+    "seaVibe.tripSummary.hours",
+    "label",
+    "{count} ساعات",
+    "{count} hours"
+  ],
+  [
+    "seaVibe.tripSummary.type",
+    "label",
+    "نوع الرحلة",
+    "Trip type"
+  ],
+  [
+    "seaVibe.tripSummary.people",
+    "label",
+    "عدد الأفراد",
+    "People"
+  ],
+  [
+    "seaVibe.tripSummary.tripValue",
+    "label",
+    "قيمة الرحلة",
+    "Trip value"
+  ],
+  [
+    "seaVibe.tripSummary.expenseTotal",
+    "label",
+    "إجمالي المصروفات",
+    "Total expenses"
+  ],
+  [
+    "seaVibe.tripSummary.netProfit",
+    "label",
+    "صافي الربح",
+    "Net profit"
+  ],
+  [
+    "seaVibe.tripSummary.netLoss",
+    "label",
+    "صافي الخسارة",
+    "Net loss"
+  ],
+  [
+    "seaVibe.tripSummary.sar",
+    "label",
+    "ريال سعودي",
+    "Saudi Riyal"
+  ],
+  [
+    "seaVibe.tripSummary.status",
+    "label",
+    "حالة الرحلة",
+    "Trip status"
+  ],
+  [
+    "seaVibe.tripSummary.closed",
+    "label",
+    "مغلقة",
+    "Closed"
+  ],
+  [
+    "seaVibe.tripSummary.open",
+    "label",
+    "مفتوحة",
+    "Open"
+  ],
+  [
+    "seaVibe.tripSummary.expenseDetails",
+    "label",
+    "تفاصيل المصروفات",
+    "Expense details"
+  ],
+  [
+    "seaVibe.tripSummary.item",
+    "label",
+    "البند",
+    "Item"
+  ],
+  [
+    "seaVibe.tripSummary.description",
+    "label",
+    "البيان",
+    "Description"
+  ],
+  [
+    "seaVibe.tripSummary.amount",
+    "label",
+    "المبلغ «ر.س»",
+    "Amount (SAR)"
+  ],
+  [
+    "seaVibe.tripSummary.notes",
+    "label",
+    "ملاحظات الرحلة",
+    "Trip notes"
+  ],
+  [
+    "seaVibe.tripSummary.internal",
+    "label",
+    "ملخص داخلي",
+    "Internal summary"
+  ],
+  [
+    "seaVibe.tripSummary.generatedAt",
+    "label",
+    "تاريخ الإصدار",
+    "Issued at"
+  ],
+  [
+    "seaVibe.tripSummary.page",
+    "label",
+    "صفحة {number} من {total}",
+    "Page {number} of {total}"
+  ],
+  [
+    "seaVibe.tripSummary.noExpenses",
+    "message",
+    "لا توجد مصروفات مسجلة لهذه الرحلة.",
+    "No expenses are recorded for this trip."
+  ],
+  [
+    "seaVibe.tripSummary.otherExpense",
+    "label",
+    "مصروف مسجل",
+    "Recorded expense"
+  ],
+  [
+    "seaVibe.tripSummary.continued",
+    "label",
+    "تابع",
+    "Continued"
+  ],
+  [
+    "seaVibe.tripSummary.preparing",
+    "message",
+    "جاري تجهيز ملخص الرحلة...",
+    "Preparing the trip summary..."
+  ],
+  [
+    "seaVibe.tripSummary.downloaded",
+    "message",
+    "تم تجهيز وتحميل ملخص الرحلة.",
+    "The trip summary has been prepared and downloaded."
+  ],
+  [
+    "seaVibe.tripSummary.permission",
+    "error",
+    "لا توجد صلاحية لعرض وتصدير ملخص الرحلة.",
+    "You do not have permission to view and export the trip summary."
+  ],
+  [
+    "seaVibe.tripSummary.onlineRequired",
+    "error",
+    "اتصل بالإنترنت لتحميل ملخص الرحلة ببيانات حديثة.",
+    "Connect to the internet to download the trip summary with current data."
+  ],
+  [
+    "seaVibe.tripSummary.cancelled",
+    "error",
+    "تغير الحساب أو سياق الشاشة. أعد فتح الرحلة وحاول مرة أخرى.",
+    "The account or screen context changed. Reopen the trip and try again."
+  ],
+  [
+    "seaVibe.tripSummary.unsynced",
+    "error",
+    "يجب مزامنة الرحلة وحفظ سيريالها على الخادم أولًا.",
+    "Synchronize the trip and save its serial on the server first."
+  ],
+  [
+    "seaVibe.tripSummary.incomplete",
+    "error",
+    "بيانات ملخص الرحلة غير مكتملة. لم يتم إصدار تقرير جزئي.",
+    "Trip summary data is incomplete. A partial report was not issued."
+  ],
+  [
+    "seaVibe.tripSummary.changed",
+    "error",
+    "تغيرت بيانات الرحلة أو لم تتطابق تفاصيل المصروفات مع الإجمالي. حدث الرحلات ثم أعد المحاولة.",
+    "The trip changed or expense details do not match the total. Refresh trips and try again."
+  ],
+  [
+    "seaVibe.tripSummary.readFailed",
+    "error",
+    "تعذر قراءة بيانات ملخص الرحلة. راجع الاتصال والصلاحيات ثم أعد المحاولة.",
+    "The trip summary could not be read. Check your connection and permissions, then try again."
+  ],
+  [
+    "seaVibe.tripSummary.pdfUnavailable",
+    "error",
+    "أدوات إنشاء PDF غير جاهزة. حدث الصفحة وأعد المحاولة.",
+    "PDF tools are not ready. Reload the page and try again."
+  ],
+  [
+    "seaVibe.tripSummary.layoutFailed",
+    "error",
+    "تعذر تنسيق ملخص الرحلة بالكامل. لم يتم تحميل تقرير ناقص.",
+    "The complete trip summary could not be formatted. An incomplete report was not downloaded."
+  ],
+  [
+    "seaVibe.tripSummary.failed",
+    "error",
+    "تعذر تحميل ملخص الرحلة. أعد المحاولة.",
+    "The trip summary could not be downloaded. Try again."
+  ]
+]

@@ -1,0 +1,18 @@
+// Compare the changed surface to a verified 18.56.157 source tree. Read-only.
+import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';import {acorn} from './read-sync-fixture.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url)),base=path.resolve(process.env.SV_SUMMARY_BASELINE||path.join(root,'../baseline-157'));
+const read=(dir,p)=>fs.readFileSync(path.join(dir,p),'utf8'),hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function functions(code){const result=new Map();function walk(node){if(!node?.type)return;if(node.type==='FunctionDeclaration'&&node.id)result.set(node.id.name,code.slice(node.start,node.end));for(const value of Object.values(node))if(Array.isArray(value))value.forEach(walk);else if(value?.type)walk(value);}walk(acorn.parse(code,{ecmaVersion:'latest'}));return result;}
+const old=functions(read(base,'assets/js/sea-vibe.js')),next=functions(read(root,'assets/js/sea-vibe.js'));
+let preservedFunctions=0;for(const [name,body] of old){if(name==='renderTrips')continue;assert.equal(next.get(name),body,name);preservedFunctions++;}
+const contract=JSON.parse(read(root,'docs/SVTRIP01/protected-files.json'));for(const file of contract.files)assert.equal(hash(path.join(root,file.path)),file.sha256,file.path);
+const source=read(root,'assets/js/sea-vibe-trip-summary.js'),index=read(root,'index.html'),sw=read(root,'service-worker.js');
+const ast=acorn.parse(source,{ecmaVersion:'latest'}),forbidden=[];
+function walk(node){if(!node?.type)return;if(node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&['insert','update','upsert','delete','rpc','enqueue','syncNow','replay'].includes(node.callee.property.name))forbidden.push(node.callee.property.name);for(const value of Object.values(node))if(Array.isArray(value))value.forEach(walk);else if(value?.type)walk(value);}walk(ast);assert.deepEqual(forbidden,[]);
+assert.ok(index.indexOf('assets/js/sea-vibe-trip-summary.js')<index.indexOf('assets/js/sea-vibe.js?v='));assert.ok(index.includes('id="seaVibeTripSummaryStatus"'));assert.ok(sw.includes('./assets/js/sea-vibe-trip-summary.js')&&sw.includes('./assets/images/sea-vibe-report-logo.webp'));
+assert.equal(hash(path.join(root,'assets/images/sea-vibe-report-logo.webp')),'fcb18c0ecba82b6e2c3424af5a5125a552a64a178967f5fca86ec497c2e99d60');
+const labels=JSON.parse(read(root,'docs/SVTRIP01/translation-keys.json'));assert.equal(new Set(labels.map(row=>row[0])).size,labels.length);assert.ok(labels.every(row=>row[2]&&row[3]));
+for(const row of labels)assert.ok(read(root,'assets/js/localization-center.js').includes(JSON.stringify(row[0])));
+for(const file of ['assets/js/sea-vibe.js','assets/js/sea-vibe-trip-summary.js','assets/js/localization-center.js','assets/js/pwa.js','service-worker.js'])acorn.parse(read(root,file),{ecmaVersion:'latest'});
+const sql=[];function sqlWalk(dir){for(const name of fs.readdirSync(dir)){const file=path.join(dir,name);if(fs.statSync(file).isDirectory())sqlWalk(file);else sql.push(path.relative(path.join(base,'supabase'),file));}}sqlWalk(path.join(base,'supabase'));for(const file of sql)assert.equal(hash(path.join(root,'supabase',file)),hash(path.join(base,'supabase',file)),file);
+console.log(JSON.stringify({phase:'SEA-VIBE-TRIP-SUMMARY-01',release:'18.56.158',baselineRelease:'18.56.157',status:'SOURCE_CONTRACT_PASS',preservedExistingUiFunctions:preservedFunctions,protectedFiles:contract.files.length,unchangedSupabaseFiles:sql.length,translationKeys:labels.length,logoOriginalBytes:true,financialMutationCallsAdded:0,productionRequestsExecuted:false,browserVerification:'PENDING_RUNTIME_UNAVAILABLE'},null,2));

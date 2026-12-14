@@ -1,0 +1,545 @@
+{
+  "baselineRelease": "18.56.157",
+  "files": [
+    {
+      "path": "assets/js/activity-service.js",
+      "sha256": "7a4b352fb9d093194cc1b632e52c8ca88712e1e748ad693541d053d2cc66e6ce"
+    },
+    {
+      "path": "assets/js/advanced-analytics-customers.js",
+      "sha256": "536569f25246fa809c64dfb1815909b423d81ff9d96540d156e55732a1089a4b"
+    },
+    {
+      "path": "assets/js/advanced-analytics-insights.js",
+      "sha256": "a1e828944f5c20220a7281c4cef07ddfffbee2043a3a43f15f55707dafc55ac5"
+    },
+    {
+      "path": "assets/js/advanced-analytics-operations.js",
+      "sha256": "a7eb8ea2afdf758d37fb110d687503b95d634e06593514422ba0b3c26b26b1c6"
+    },
+    {
+      "path": "assets/js/advanced-analytics-peaks.js",
+      "sha256": "2a5f80e8b644bf035ddd8cb7b1e5b13cf44235165a892946c325f1e675aad403"
+    },
+    {
+      "path": "assets/js/advanced-analytics-service-finance.js",
+      "sha256": "fd75d57f6ea62e65b40c51e3a9a1217cdc2cadc58d5daadb8dfb325c83ff32bf"
+    },
+    {
+      "path": "assets/js/advanced-analytics-services.js",
+      "sha256": "fa92b9b6312a1ad87438ef2984a2b809771c04fd404a10b1ae1fc0db710458c8"
+    },
+    {
+      "path": "assets/js/advanced-analytics.js",
+      "sha256": "e9af41e4776bd0e4e21d3f86de5f61dacfaa60efa0d7a9d26c90a7cec4661cb1"
+    },
+    {
+      "path": "assets/js/app.js",
+      "sha256": "ed3ebc13777fc720ee388f282929b1197998ed48d3feb1a9c7e341e6ca79846f"
+    },
+    {
+      "path": "assets/js/appointment-contact-data-service.js",
+      "sha256": "833028b9dc896321e7d0d3818ce1df6f44adb00d99c296509ad7a8891a17e51a"
+    },
+    {
+      "path": "assets/js/appointment-contact-data.js",
+      "sha256": "7e1ece2377f39dcf0f33e478f30bcfc3665f337849ad1603a364bc634ba4b178"
+    },
+    {
+      "path": "assets/js/appointment-historical-import-service.js",
+      "sha256": "99cae986fabb5d0abe2fa08461ba9a6489eb8c6f3b85b06d1491a1819c361d3e"
+    },
+    {
+      "path": "assets/js/appointment-historical-import.js",
+      "sha256": "22db351c4b0c9c83aad6e03930d5d02b8bb2d6d11ba524f02b8dbf5916c9fa0f"
+    },
+    {
+      "path": "assets/js/attachment-management.js",
+      "sha256": "9501a86457512a64b2d41f9be4d4f754d29ec05e41fc34b3006cb3f0b71cb13f"
+    },
+    {
+      "path": "assets/js/attachment-pdf.mjs",
+      "sha256": "d155655d65d72488235222f7f7a01f097e6408a4eea869d939a76769ee3e63ad"
+    },
+    {
+      "path": "assets/js/attachment-upload.js",
+      "sha256": "801dc4acdd24733f0576ae1c64dba7cc5ab7b9bfdde67ff2b06d90d137d0a0fe"
+    },
+    {
+      "path": "assets/js/auth-session.js",
+      "sha256": "0b296376fa1ecfceb7bdf22faaf2ade153ddba6444be80881b18e5aa9e393ce6"
+    },
+    {
+      "path": "assets/js/backup-service.js",
+      "sha256": "f77462df6dcab909f5bff2ae89f4886642ec15e823c4afc0047f26d0babab470"
+    },
+    {
+      "path": "assets/js/cache-dependency-engine.js",
+      "sha256": "b0d01040bbeb323b8986988424b00ad874d242debdedb2e5ff21c9d00b1a4529"
+    },
+    {
+      "path": "assets/js/cars-teams-reports.js",
+      "sha256": "4131c8eceeccb7161609e8dae94af0573f3924f185c1cabbe401eb8f09a9e95a"
+    },
+    {
+      "path": "assets/js/customer-excel-actions-hotfix.js",
+      "sha256": "c0dbde2f7719e194aa564bedafd538c56be431af1269c2a4c303871a8e3d0878"
+    },
+    {
+      "path": "assets/js/customer-excel-center.js",
+      "sha256": "73e27055393326270f55bf7e5707330b49586237dd8aa2254436cf41f4f60ffe"
+    },
+    {
+      "path": "assets/js/customer-reports-overview.js",
+      "sha256": "c9b3cf6bcf7c9467fd1ee4dfd6884a0bbf8fae22390736bd3df14b7351fa1146"
+    },
+    {
+      "path": "assets/js/customer360-engine.js",
+      "sha256": "cae7d84f48a4298fd6cac2d81df10a04ceb6e4dda83b0640dccc74fd9952872d"
+    },
+    {
+      "path": "assets/js/customer360-export.js",
+      "sha256": "3328ad62d1a3c7ead199378697b171f205b55f592c76a37e31ab666edf045edd"
+    },
+    {
+      "path": "assets/js/customers-service.js",
+      "sha256": "00757ea06136003c5538fc08cc0a65fae1b8aeda3f82a0c3d9fb0469f880387c"
+    },
+    {
+      "path": "assets/js/daily-activity-service.js",
+      "sha256": "2c0c1bddee6ecccab6c8432c8f25a0f779d9bf6eef5f2e2515b24071165c4c78"
+    },
+    {
+      "path": "assets/js/daily-alerts-service.js",
+      "sha256": "85d39135dd0a0729196d540b18e5d4e75d1d09f7dfb5fa9c9fcdcb57ab36852a"
+    },
+    {
+      "path": "assets/js/daily-last-sale-report.js",
+      "sha256": "25502dcfd93570d4741ef5d50f680c95ea7f6885a09199355c6e77f83c1743d9"
+    },
+    {
+      "path": "assets/js/daily-operations-service.js",
+      "sha256": "7643a4b625df5af445e3462a9320ab0630911f14a3ac80376f9755cf7ec1478d"
+    },
+    {
+      "path": "assets/js/daily-performance-service.js",
+      "sha256": "9aa5e91c30ae045ac96fe624961e1213ce3cab73abee0a8f67383c81acd787c8"
+    },
+    {
+      "path": "assets/js/daily-suggestions-service.js",
+      "sha256": "d40fc915c22d085decbf84f92ae5462040a97c6fb36963ea74ee59baa73ec174"
+    },
+    {
+      "path": "assets/js/data-access-scope.js",
+      "sha256": "73c9754937cfdea09d1c8c0dc4e3506f82f325940250b63b2bd3a12a66bf534e"
+    },
+    {
+      "path": "assets/js/diagnostics-engine.js",
+      "sha256": "f1a5ceaff2f154e6805b5c1ac44b7f42d7c49ef968e176ac049f544f07b98d73"
+    },
+    {
+      "path": "assets/js/diagnostics-service.js",
+      "sha256": "f8f35c90dc52abd23ad3b0ed1183b0af2929e132dc19f6b14ff5c052e009f515"
+    },
+    {
+      "path": "assets/js/employee-report-settings-service.js",
+      "sha256": "6c8f5b6e0701e0440e315e1a16cff6c46e00035d2389f89e34f814431347c23c"
+    },
+    {
+      "path": "assets/js/export-center.js",
+      "sha256": "869c19e39556a5c2dcbb2cea7ab9938ec59e146161bbd90f21ab6257817c7d96"
+    },
+    {
+      "path": "assets/js/followups-service.js",
+      "sha256": "b28aa716434dcdbac9bfedf8acf7c9194434b7b71fcc8be6bfcf95dae8377bbf"
+    },
+    {
+      "path": "assets/js/geographic-address.js",
+      "sha256": "a6ef745838a6d1bdeb6372f217f824f338911874e9f75edaf6867e21e9ddd39d"
+    },
+    {
+      "path": "assets/js/health-alerts-engine.js",
+      "sha256": "0c4177b2d9b0a913a67c2114ed13adf5e2e3bc5da8f0d786b1b442ec3eb629c2"
+    },
+    {
+      "path": "assets/js/installation-completion.js",
+      "sha256": "f812447631ad4c3be3cf5477de03ecea615e86aad3752a4ffe77989255c3c12c"
+    },
+    {
+      "path": "assets/js/installation-dashboard-settings.js",
+      "sha256": "0dfb79bbfbcd8d634a008fb78140b0121cf804215257daa2050c59361b201a09"
+    },
+    {
+      "path": "assets/js/installation-execution.js",
+      "sha256": "1cf6e26181045be0c8e7b35fa7c4fc1b4a12c856c6e1eae287b442baeeb62f59"
+    },
+    {
+      "path": "assets/js/installation-operations-reports.js",
+      "sha256": "2f2114bc53920a91f0ca6d1105783b3d512dcbc70604d773e153e24aeb5fe8cc"
+    },
+    {
+      "path": "assets/js/installation-scheduling.js",
+      "sha256": "f2b1c45f5a93aa8b6aa0775069f6d8459e61dc252d2d8c049b40b756df90c7d5"
+    },
+    {
+      "path": "assets/js/installation-settings-management.js",
+      "sha256": "51090cc23258b5b121c3c1c862c885586a4306ee42ca512924ea182170c937c4"
+    },
+    {
+      "path": "assets/js/installations-module.js",
+      "sha256": "9c2be707b71b067a6f3009c54470375dcdc2f5e609109171071a5ca62ba11b4a"
+    },
+    {
+      "path": "assets/js/installations-service-contract.js",
+      "sha256": "f084a4011a4f00d5590dc274e05338540fc29fe035a073ed5369176a190be25f"
+    },
+    {
+      "path": "assets/js/installations-service.js",
+      "sha256": "baad4c86f6f81f2bbc3fce29f93421bda82e73a7ff5e4935384baa7e04e6840b"
+    },
+    {
+      "path": "assets/js/localization-center-service.js",
+      "sha256": "9c901c296c27fa3e724c5de47270cab91ef0e296afe23d782034548867cca1b3"
+    },
+    {
+      "path": "assets/js/mobile.js",
+      "sha256": "d2a801aa0311aa3aced7edbf4434be4608bef4483849ab695388edfdce291b40"
+    },
+    {
+      "path": "assets/js/native.js",
+      "sha256": "317c94a074d54c723cbeead6a2bb7987e9f0b3a256b43a0a87710fdb2d8800cb"
+    },
+    {
+      "path": "assets/js/notification-center-service.js",
+      "sha256": "274fbfecd28bf7318b817f6adbbea04ae94d01526e842d6ddb259f7a7941de2d"
+    },
+    {
+      "path": "assets/js/notification-center.js",
+      "sha256": "f4b7468e207b0b134633cccac719dd84e9136e4195e7e5828e9ffbe01803d8d3"
+    },
+    {
+      "path": "assets/js/obligations-export.js",
+      "sha256": "048cb662b053141db38f063bdca29b1ab4b57b5c67a5ae5ca37cdc470cb480dc"
+    },
+    {
+      "path": "assets/js/obligations-mobile.js",
+      "sha256": "1705e3e894d10afdf102a5ffd0427e18985948a5e19e940580896c127161394a"
+    },
+    {
+      "path": "assets/js/obligations-service.js",
+      "sha256": "c9769ff2a51fa80b11d476c91b33f0645f80c748eae8f40906aa6c5b3658e5d0"
+    },
+    {
+      "path": "assets/js/obligations.js",
+      "sha256": "7abf09d6ed8d9e7aaf65bf4b3dfa128aa7caeebec6b5c7b34d5867b28fe7f2c2"
+    },
+    {
+      "path": "assets/js/offline-queue.js",
+      "sha256": "23b8876335cfce562f09094412bf34727daa60b5815434af9906aade801523fd"
+    },
+    {
+      "path": "assets/js/offline-read-cache.js",
+      "sha256": "51a4461e8a6ab5e9cd1582418cd5b360916e87567aeaa901697765c30f979394"
+    },
+    {
+      "path": "assets/js/offline-session-store.js",
+      "sha256": "36fb9de76943857309d0061595bbc3460cbe09f349ee728e3b704db87fd0a2e4"
+    },
+    {
+      "path": "assets/js/payroll-history-service.js",
+      "sha256": "f7b5b268ad5f6ce5b9ee0a6d4bef1f588ee80fcb3d0dc2d7af8bd5de9eb10ab6"
+    },
+    {
+      "path": "assets/js/payroll-history-ui.js",
+      "sha256": "6887d22e1a185da2ac921b5b8c71a4bd3ff7de6739f482b25852594478ef3851"
+    },
+    {
+      "path": "assets/js/payroll-reports-service.js",
+      "sha256": "42070a0894f9cfa1e6ddd4df2d51d6ede2f50b90e035675aa92482e4c27f6021"
+    },
+    {
+      "path": "assets/js/payroll-service.js",
+      "sha256": "64b5f22f0971a85c184a47e362c0e6744bf3fb7a43f63ba50886650a722cfc2a"
+    },
+    {
+      "path": "assets/js/payroll.js",
+      "sha256": "7fdb8c9a06e454d8f73b1a822571a5d794da182106ac93051ab5eaca021ea7de"
+    },
+    {
+      "path": "assets/js/performance-monitor.js",
+      "sha256": "0cb4db5431a73bf641d3d1bb7ae6d4e35c54ff7ec17ad9cf6ea42115c04370eb"
+    },
+    {
+      "path": "assets/js/permission-engine.js",
+      "sha256": "581d921650554a483b8774c6f9fb13f2d764833427bd36f7d009ed2a0df0c8b6"
+    },
+    {
+      "path": "assets/js/permissions-service.js",
+      "sha256": "e214a971a0740da9cae7b82ed2956a7998ea0095e9575e59def664b47926372a"
+    },
+    {
+      "path": "assets/js/permissions.js",
+      "sha256": "433c463180df94420c706fe55a5a13b3b8d69c6d1c92b59c0ad4674946e91f34"
+    },
+    {
+      "path": "assets/js/quotations-service.js",
+      "sha256": "926a363e590a1acf887542bdffcd8cce6594e48f44ea401460807c0c25479f8d"
+    },
+    {
+      "path": "assets/js/read-batches.js",
+      "sha256": "1a61ce9213dfd453559d926b0b2a1cfb1ea9295c2fa9e87ce6426fb5df71b646"
+    },
+    {
+      "path": "assets/js/reference-data-service.js",
+      "sha256": "ab7551f2703e5849259bd0f183983f14abb8f332bfaf7ae0214a6e0d2ba2e11c"
+    },
+    {
+      "path": "assets/js/reports-engine.js",
+      "sha256": "d1470edc0fdfd2983665227e865788637a103213fd4670e52f6702f4f974e9df"
+    },
+    {
+      "path": "assets/js/representative-excel-center.js",
+      "sha256": "de72d490a8394310d3aaaecd4e4e55fdff528281b0c2f0282080118a53c83418"
+    },
+    {
+      "path": "assets/js/sales-invoices-service.js",
+      "sha256": "1c561e3b23e12878152a29c83f99e4e93b9a51289dc4b94c1030f370a7e4d5ed"
+    },
+    {
+      "path": "assets/js/sales-invoices.js",
+      "sha256": "c9a9cbb6f08dfacce5948b53e97e1365c52852de6840c194a4f8d6c2b3beca18"
+    },
+    {
+      "path": "assets/js/sales-reports.js",
+      "sha256": "c20990c1d88a851c873f1c7afb49c37077a91313641af07608b44e08647c57c5"
+    },
+    {
+      "path": "assets/js/sea-vibe-payroll-service.js",
+      "sha256": "257b8fcb57195d55df64d74579d256e0c05a4d0cc129f5e553346e183606e2da"
+    },
+    {
+      "path": "assets/js/sea-vibe-payroll.js",
+      "sha256": "1ba9ad9b56ef7c6e66bff675891b73a7b2de070e65f898705c4e40d81a50b67d"
+    },
+    {
+      "path": "assets/js/sea-vibe-service.js",
+      "sha256": "95b1ca6a1319fe4ee54db0376948fb6b4ab832461b15eeed39801e67cc623c47"
+    },
+    {
+      "path": "assets/js/services-reports.js",
+      "sha256": "5f4e06371aafb713fca8e468b2def6eea97bfd4ac202bce67eeaf50a064dc50c"
+    },
+    {
+      "path": "assets/js/smart-cache.js",
+      "sha256": "380eaaee3475531ce5df7e940c010df8728e754c6c5b2db6a3530f24f6ba5aed"
+    },
+    {
+      "path": "assets/js/supabase-client.js",
+      "sha256": "34cc429b1c11af202dbd80f5c932f0c977c24d72f673ece4d0e1451d13cd3539"
+    },
+    {
+      "path": "assets/js/supabase-config.js",
+      "sha256": "51aa593b799e16a572f1ea822214d800ac8dbbe8af266dbac05027eddeff3071"
+    },
+    {
+      "path": "assets/js/sync-engine.js",
+      "sha256": "f056d80997d41fb89a4b09a96dd73fdad4f108b2de4989c902f269264558ae3b"
+    },
+    {
+      "path": "assets/js/sync-recovery-center.js",
+      "sha256": "b2934cd4afc33f519115f0effa79d86181de27f93e7098bd485622e67da37bae"
+    },
+    {
+      "path": "assets/js/sync-retention.js",
+      "sha256": "1a2b338c6a9f5b636ae762c8b9bfa96c3f6c290ac044a072019b22e210f42bf4"
+    },
+    {
+      "path": "assets/js/system-health-service.js",
+      "sha256": "eb0cbc6db2b530886190393e81f1404dc6181f57f587d008156b09c1dd62cff3"
+    },
+    {
+      "path": "assets/js/system-settings-service.js",
+      "sha256": "e3032c2c016ad9fc569dda9c875cd145e8d0917e05510ba39e9584c51568bc4d"
+    },
+    {
+      "path": "assets/js/translation-center.js",
+      "sha256": "a44d39b383a3c6b26be9ed563b0a0358b972245a4048e5b1be4d3018d108333d"
+    },
+    {
+      "path": "assets/js/users-service.js",
+      "sha256": "18ce46c692ce3dbdd63f785bb26c906788649e723eeaec6bc88579cc1d874c4d"
+    },
+    {
+      "path": "assets/js/vehicle-treasury-service.js",
+      "sha256": "bcdd7837846c277ec07a96f25129047b787ffe3de51b7765829d7867d5b0e3b3"
+    },
+    {
+      "path": "assets/js/vehicle-treasury.js",
+      "sha256": "85a9179bfd4c9a910057d224789ef5b5ff4204c9be5ac90af7ea3389a3b03e10"
+    },
+    {
+      "path": "assets/js/whatsapp-template-service.js",
+      "sha256": "b3818328ffe6ed9aade0ff0abfe757eef2cfc9992778ac16019ef4b9d82f6292"
+    },
+    {
+      "path": "assets/css/advanced-analytics.css",
+      "sha256": "b1f9b77779bd071f863c29c1047431ff29ea9b25eee28f8739f500458d0ca07d"
+    },
+    {
+      "path": "assets/css/app.js",
+      "sha256": "99bb983a64b289486858d456eb99475c211f8a6e06a03db5f4c95c38027436df"
+    },
+    {
+      "path": "assets/css/appointment-contact-data.css",
+      "sha256": "7a4c9f399b0abbcb3c246c2dfb92d02bd1086310fb7b940f8c9db681f3f44998"
+    },
+    {
+      "path": "assets/css/appointment-historical-import.css",
+      "sha256": "7ce2090087fd219c3b8dd2c61e3121b3cad700a22e4189d810e2e58ab651f1f6"
+    },
+    {
+      "path": "assets/css/attachment-management.css",
+      "sha256": "b805f0716b51efe60115ce32ab381e961722192813fe52f5b06db27248a85d36"
+    },
+    {
+      "path": "assets/css/cars-teams-reports.css",
+      "sha256": "e7ced6b4a3a4dc8a10c295b63a3107abcf6d6c7ceb1880bf03790434e8c667f4"
+    },
+    {
+      "path": "assets/css/core-screens-responsive.css",
+      "sha256": "88f0d64b1f87ed7c8f6291dd6c53ff58e06049752f3bd793b75bfd8aefbf668a"
+    },
+    {
+      "path": "assets/css/customer-reports-overview.css",
+      "sha256": "72b5909b93bb5e0fb3b645cb7d23d3d788a3531450c8b31df44a9129e2b6efbc"
+    },
+    {
+      "path": "assets/css/daily-reports-responsive.css",
+      "sha256": "45d842ee53219ed305ea7a1ba4a9886a45c1abc8aceefd42b1a4637a16a6ef89"
+    },
+    {
+      "path": "assets/css/global-typography-certification.css",
+      "sha256": "ca9feb22f41af9247d49b34932630251393c3c9ddfb2dc58eb65601c89ddbf2f"
+    },
+    {
+      "path": "assets/css/installation-completion.css",
+      "sha256": "c0e14d746ad063dda6f52d43638d2144cfeadb0daa7a12a937d2395debf64cf6"
+    },
+    {
+      "path": "assets/css/installation-dashboard-settings.css",
+      "sha256": "919bb775a5cbff28c4b3810f10c044a45e804197e2da185931c72df717dead80"
+    },
+    {
+      "path": "assets/css/installation-execution.css",
+      "sha256": "5631cdf6cf01ec904ce0f08213b30cbe7f424b899081236f259abb30ebb5b10a"
+    },
+    {
+      "path": "assets/css/installation-operations-reports.css",
+      "sha256": "1c956c9157564dd03a35bfde5a4bfa794d851313fc39c66741a1de65a81316bd"
+    },
+    {
+      "path": "assets/css/installation-request-inline-dialogs.css",
+      "sha256": "48d504456fd29a1e3844e727016124505cc21e43014af72ed90c748a7d681ec8"
+    },
+    {
+      "path": "assets/css/installation-requests.css",
+      "sha256": "bd3c9d57a66cf98e4047bc7cdca0d7d136884f7f3e12246700fafb2b219e9fee"
+    },
+    {
+      "path": "assets/css/installation-scheduling.css",
+      "sha256": "af8fb10d16a82ffd31a1e08a5616653a728d5622ac394dd2b18eab18b9a85ff9"
+    },
+    {
+      "path": "assets/css/installations-foundation.css",
+      "sha256": "5d9081dd4bc4029026c7cf4d7813cc6eb819df7676b6ce8f335a19ecf8416c7f"
+    },
+    {
+      "path": "assets/css/localization-center-service.js",
+      "sha256": "b5db15cdd19b044fa6a7f6573b443cbffc1c391e8bca3f28e46da5415e552579"
+    },
+    {
+      "path": "assets/css/localization-center.js",
+      "sha256": "0f70feb08db30675098c4a9d539d9332196bb070f3f244ea393ab65f9f05697a"
+    },
+    {
+      "path": "assets/css/mobile-shell-touch-certification.css",
+      "sha256": "83e8d9131dc69d37d426bc31e841926565c2341181864d45fc0a8abc076060a3"
+    },
+    {
+      "path": "assets/css/mobile-theme-canonical.css",
+      "sha256": "e9dca673442183e1a3c0aec6be1c10e9ca32cf2d484943dfa2ef8665f17849e4"
+    },
+    {
+      "path": "assets/css/mobile.css",
+      "sha256": "af0031268455c6b26bd730c786027aa1462502de7d74ee3aaf8ad4a542f361b6"
+    },
+    {
+      "path": "assets/css/notification-center.css",
+      "sha256": "c10877e4cbb36d668ddbd1984b6faf54ac862e4f704dfb98e259e433356de09f"
+    },
+    {
+      "path": "assets/css/obligations-mobile.css",
+      "sha256": "543c65e355a1425d94060c5e76929274736154db8aac73d0195fd52d2ed31f05"
+    },
+    {
+      "path": "assets/css/obligations.css",
+      "sha256": "ee0e0c06378160c618dca08b0275c7f1f42462b0a4cb283f72b56282e8c7f8ee"
+    },
+    {
+      "path": "assets/css/payroll.css",
+      "sha256": "c53ad05c4496254b9050be9a897b686955bb00a9f594ec01f10840be1f936485"
+    },
+    {
+      "path": "assets/css/petatoe-navigation-shell.css",
+      "sha256": "6d1844b3977c6c29cea32c423312c3b6cb494bdf21bd81ab09addd84c5a71aa3"
+    },
+    {
+      "path": "assets/css/pwa.js",
+      "sha256": "b6cd9d52a55da5c1b02c91ece22ea32d1f32bbfb782854b731971b724f331f7f"
+    },
+    {
+      "path": "assets/css/responsive-foundation.css",
+      "sha256": "17e0553d0cc3933e1ba141342301bff3a71db00ce43fa58212aadcdd9f7e0462"
+    },
+    {
+      "path": "assets/css/sales-invoices.css",
+      "sha256": "6ba236bea7a5a257e9f49b3b19b4bc49c13d92fdc511b7538c77737ed5ab2998"
+    },
+    {
+      "path": "assets/css/sales-reports.css",
+      "sha256": "c47aeb124a49e8e4ad25d2b83305f566dc3abfb5abc69c4dcd4534bae3a1c658"
+    },
+    {
+      "path": "assets/css/sea-vibe.css",
+      "sha256": "b79c0a3f64f73b3ebf04d311cae49274392480c5415d2f1e75302b67af7b3205"
+    },
+    {
+      "path": "assets/css/services-reports.css",
+      "sha256": "4843497068fa8302444978887a1fcd89a675e617bfdb02b874a8463c9039aeca"
+    },
+    {
+      "path": "assets/css/style.css",
+      "sha256": "4a2087a86b742cb87e8344b2c1323b98248eab344ed7786e7ecad4001227eb4c"
+    },
+    {
+      "path": "assets/css/supabase-client.js",
+      "sha256": "f045739c14b22887d98c335c46bbcfd2eaf28cb4d9cfc8a2cb6ac847087124e1"
+    },
+    {
+      "path": "assets/css/supabase-config.js",
+      "sha256": "54441c03e4de34d6d0ff442c8994d8528820fe7c493ee619f4314c471ca5f2ca"
+    },
+    {
+      "path": "assets/css/tablet-desktop-certification.css",
+      "sha256": "54efded8b00c871885ac689d7751b25681dfb5f84d995ae48b084133e2929769"
+    },
+    {
+      "path": "assets/css/translation-center.css",
+      "sha256": "c8be0a2e8d021a4fea988737cfb47bb7cfebfde4be83ca50b5224a080c0b7003"
+    },
+    {
+      "path": "assets/css/vehicle-treasury.css",
+      "sha256": "302d73169ea19b2491f94d928fb50dbf3371dd36c9d75efd016ce07706f48436"
+    }
+  ]
+}

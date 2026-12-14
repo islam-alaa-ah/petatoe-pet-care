@@ -1,19 +1,19 @@
 {
-  "version": "18.56.157",
-  "build": 185757,
+  "version": "18.56.158",
+  "build": 185758,
   "forceUpdate": false,
-  "releaseDate": "2026-12-02",
-  "title": "تصحيح قراءة جدول المواعيد",
-  "titleEn": "Schedule RPC Response Contract Fix",
+  "releaseDate": "2026-12-14",
+  "title": "ملخص رحلات SEA VIBE",
+  "titleEn": "SEA VIBE Trip Summary",
   "notes": [
-    "تصحيح استدعاء JSON لجدولة وتوزيع المواعيد دون ترتيب أو تقسيم SQL غير صالح.",
-    "الاحتفاظ بتقسيم قراءات الجداول وحماية طول الطلبات وإصلاحات المزامنة السابقة.",
-    "اختبارات لنوع استجابة RPC ومنع تكرار نفس الخطأ مع الحفاظ على البيانات والصلاحيات."
+    "تحميل ملخص PDF لكل رحلة بشعار SEA VIBE واسم العميل ورقمه.",
+    "عرض بنود المصروفات الفعلية مع مراجعة تطابق الإجماليات قبل إصدار التقرير.",
+    "دعم العربية والإنجليزية وصلاحية التصدير مع الحفاظ على إصلاحات المواعيد والمزامنة والرواتب."
   ],
   "notesEn": [
-    "Read the complete JSON scheduling response without invalid SQL order or range modifiers.",
-    "Preserve table pagination, bounded lookup URLs and previous synchronization fixes.",
-    "Add RPC response-contract regressions while retaining data and permission behavior."
+    "Download a SEA VIBE branded trip PDF with the customer name and number.",
+    "Include recorded expense details and verify totals before issuing the report.",
+    "Support Arabic, English and export permission while preserving scheduling, synchronization and payroll fixes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-157-schedule-json-contract"
+  "cacheToken": "petatoe-pwa-18-56-158-sea-vibe-trip-summary"
 }
