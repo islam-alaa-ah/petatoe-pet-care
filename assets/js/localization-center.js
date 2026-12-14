@@ -6680,12 +6680,196 @@
     if(value.startsWith('seaVibe.page.treasury.')||value.startsWith('seaVibe.treasury.'))return{screenKey:'seaVibeTreasury',moduleName:'seaVibe'};
     if(value.startsWith('seaVibe.page.zawel.')||value.startsWith('seaVibe.zawel.'))return{screenKey:'seaVibeZawel',moduleName:'seaVibe'};
     if(value.startsWith('seaVibe.page.fuel.')||value.startsWith('seaVibe.fuel.'))return{screenKey:'seaVibeFuel',moduleName:'seaVibe'};
+    if(value.startsWith('seaVibe.tripExpenses.'))return{screenKey:'seaVibeTripNew',moduleName:'seaVibe'};
     if(value.startsWith('seaVibe.tripSummary.'))return{screenKey:'seaVibeTrips',moduleName:'seaVibe'};
     if(value.startsWith('seaVibe.'))return{screenKey:'seaVibeShared',moduleName:'seaVibe'};
     return{screenKey:'shared',moduleName:'core'};
   };
   const screenKeyFor=key=>routeFor(key).screenKey;
   const moduleNameFor=key=>routeFor(key).moduleName;
+  // SEA VIBE trip entry — manual expense controls and durable resume messages.
+  rows.push(...[
+  [
+    "seaVibe.tripExpenses.title",
+    "label",
+    "مصروفات إضافية",
+    "Additional expenses"
+  ],
+  [
+    "seaVibe.tripExpenses.add",
+    "label",
+    "إضافة مصروف",
+    "Add expense"
+  ],
+  [
+    "seaVibe.tripExpenses.hint",
+    "message",
+    "تضاف هذه المصروفات إلى الرحلة عند حفظها.",
+    "These expenses are added to the trip when it is saved."
+  ],
+  [
+    "seaVibe.tripExpenses.row",
+    "label",
+    "مصروف {number}",
+    "Expense {number}"
+  ],
+  [
+    "seaVibe.tripExpenses.remove",
+    "label",
+    "حذف المصروف {number}",
+    "Remove expense {number}"
+  ],
+  [
+    "seaVibe.tripExpenses.item",
+    "label",
+    "المصروف",
+    "Expense"
+  ],
+  [
+    "seaVibe.tripExpenses.selectItem",
+    "label",
+    "اختر المصروف",
+    "Select expense"
+  ],
+  [
+    "seaVibe.tripExpenses.amount",
+    "label",
+    "القيمة",
+    "Amount"
+  ],
+  [
+    "seaVibe.tripExpenses.payment",
+    "label",
+    "طريقة الدفع",
+    "Payment method"
+  ],
+  [
+    "seaVibe.tripExpenses.notes",
+    "label",
+    "ملاحظات",
+    "Notes"
+  ],
+  [
+    "seaVibe.tripExpenses.permission",
+    "error",
+    "لا توجد صلاحية لإضافة الرحلة ومصروفاتها.",
+    "You do not have permission to add the trip and its expenses."
+  ],
+  [
+    "seaVibe.tripExpenses.cancelled",
+    "error",
+    "تغير الحساب أو الشاشة. أعد فتح إضافة الرحلة لاستكمال الحفظ.",
+    "The account or screen changed. Reopen Add Trip to resume saving."
+  ],
+  [
+    "seaVibe.tripExpenses.onlineRequired",
+    "error",
+    "اتصل بالإنترنت لحفظ الرحلة مع المصروفات الإضافية أو استكمال حفظها.",
+    "Connect to the internet to save or resume the trip with additional expenses."
+  ],
+  [
+    "seaVibe.tripExpenses.storage",
+    "error",
+    "تعذر حفظ حالة الاستكمال على هذا الجهاز. راجع مساحة التخزين وإعدادات المتصفح ثم أعد المحاولة.",
+    "The resume state could not be saved on this device. Check browser storage and try again."
+  ],
+  [
+    "seaVibe.tripExpenses.invalidDraft",
+    "error",
+    "بيانات استكمال الرحلة غير مكتملة. راجع الرحلات والمصروفات المسجلة قبل إنشاء طلب آخر.",
+    "The trip resume data is incomplete. Review recorded trips and expenses before creating another request."
+  ],
+  [
+    "seaVibe.tripExpenses.expiredDraft",
+    "error",
+    "طلب الاستكمال أقدم من مدة الاستكمال المسموحة. راجع الرحلة والمصروفات المسجلة قبل إعادة الإدخال.",
+    "The resume request is older than the supported replay period. Review recorded trip expenses before re-entering them."
+  ],
+  [
+    "seaVibe.tripExpenses.itemRequired",
+    "error",
+    "اختر مصروفًا نشطًا مسموحًا للرحلات في كل سطر.",
+    "Select an active expense allowed for trips in each row."
+  ],
+  [
+    "seaVibe.tripExpenses.invalidAmount",
+    "error",
+    "أدخل قيمة مصروف أكبر من صفر وبحد أقصى منزلتين عشريتين.",
+    "Enter an expense amount greater than zero with no more than two decimal places."
+  ],
+  [
+    "seaVibe.tripExpenses.invalidPayment",
+    "error",
+    "اختر طريقة دفع نشطة أو اتركها فارغة.",
+    "Select an active payment method or leave it blank."
+  ],
+  [
+    "seaVibe.tripExpenses.resumeExpenses",
+    "label",
+    "استكمال حفظ المصروفات",
+    "Resume saving expenses"
+  ],
+  [
+    "seaVibe.tripExpenses.retry",
+    "label",
+    "إعادة محاولة الحفظ",
+    "Retry saving"
+  ],
+  [
+    "seaVibe.tripExpenses.saveTrip",
+    "label",
+    "حفظ الرحلة",
+    "Save trip"
+  ],
+  [
+    "seaVibe.tripExpenses.pendingExpenses",
+    "message",
+    "تم حفظ الرحلة، ويوجد طلب محفوظ لاستكمال مصروفاتها. اضغط استكمال حفظ المصروفات.",
+    "The trip was saved and has expenses awaiting completion. Select Resume Saving Expenses."
+  ],
+  [
+    "seaVibe.tripExpenses.pendingTrip",
+    "message",
+    "يوجد طلب حفظ سابق لم يكتمل تأكيده. أعد المحاولة لاستكماله.",
+    "A previous save request has not been fully confirmed. Retry to complete it."
+  ],
+  [
+    "seaVibe.tripExpenses.saving",
+    "message",
+    "جاري الحفظ، انتظر اكتمال العملية.",
+    "Saving. Wait for completion."
+  ],
+  [
+    "seaVibe.tripExpenses.newOnly",
+    "error",
+    "تضاف هذه المصروفات أثناء إنشاء رحلة جديدة.",
+    "These expenses are added while creating a new trip."
+  ],
+  [
+    "seaVibe.tripExpenses.savingTrip",
+    "message",
+    "جاري حفظ الرحلة...",
+    "Saving the trip..."
+  ],
+  [
+    "seaVibe.tripExpenses.savingExpenses",
+    "message",
+    "تم حفظ الرحلة. جاري حفظ المصروفات الإضافية...",
+    "The trip was saved. Saving additional expenses..."
+  ],
+  [
+    "seaVibe.tripExpenses.incomplete",
+    "error",
+    "لم يتم تأكيد رقم الرحلة من الخادم. أعد محاولة الحفظ.",
+    "The server did not confirm the trip ID. Retry saving."
+  ],
+  [
+    "seaVibe.tripExpenses.partial",
+    "error",
+    "تم حفظ الرحلة، ولم يتأكد اكتمال حفظ مصروفاتها. بيانات الاستكمال محفوظة؛ اضغط استكمال حفظ المصروفات.",
+    "The trip was saved, but its expenses are not fully confirmed. Resume data is retained; select Resume Saving Expenses."
+  ]
+]);
   // SEA VIBE trip summary — local defaults preserve the translation center workflow.
   rows.push(...[
   [
@@ -6817,7 +7001,7 @@
   [
     "seaVibe.tripSummary.amount",
     "label",
-    "المبلغ «ر.س»",
+    "المبلغ",
     "Amount (SAR)"
   ],
   [

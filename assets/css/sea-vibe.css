@@ -346,3 +346,27 @@ html[data-theme="dark"] .sea-vibe-journal-auto-tax-row td{background:rgba(47,128
 }
 
 @media (max-width:1180px){.sea-vibe-financial-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sea-vibe-financial-filters-asof{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sea-vibe-financial-filters .primary-btn{width:100%}}
+.sea-vibe-view .sea-vibe-trip-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"view edit" "status summary";gap:7px;width:300px;max-width:100%;min-width:230px}
+.sea-vibe-view .sea-vibe-trip-actions button{width:100%;min-width:0;min-height:42px;margin:0;white-space:normal;line-height:1.5;padding:9px 12px}
+.sea-vibe-trip-actions [data-sv-trip-action="view"]{grid-area:view}.sea-vibe-trip-actions [data-sv-trip-action="edit"]{grid-area:edit}.sea-vibe-trip-actions [data-sv-trip-action="status"]{grid-area:status}.sea-vibe-trip-actions [data-sv-trip-action="summary"]{grid-area:summary}
+#seaVibeTripEntryFields{border:0;padding:0;margin:0;min-width:0}
+#seaVibeTripManualExpenses{min-width:0;border-top:1px solid var(--border,#dbe5f2);padding-top:14px}
+#seaVibeTripManualExpenses .sea-vibe-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#seaVibeTripManualExpenses h4{margin:0}
+.sea-vibe-trip-expense-hint{color:var(--muted,#526783);font-size:.85rem;margin:6px 0 12px}
+.sea-vibe-trip-expense-row{padding:14px;margin-bottom:10px;background:var(--surface-2,var(--surface,#f3f7fd));border:1px solid var(--border,#dbe5f2);border-radius:14px;min-width:0}
+.sea-vibe-trip-expense-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;gap:10px}
+.sea-vibe-trip-expense-head .icon-btn{min-width:38px;width:38px;height:38px}
+.sea-vibe-trip-expense-fields{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(110px,.65fr) minmax(150px,.9fr) minmax(180px,1.4fr);gap:12px;align-items:end}
+.sea-vibe-trip-expense-fields label{min-width:0;display:flex;flex-direction:column;gap:7px}
+.sea-vibe-trip-expense-fields input,.sea-vibe-trip-expense-fields select{min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:767px){
+ .sea-vibe-view .sea-vibe-trip-actions{width:100%;min-width:0;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .sea-vibe-view .sea-vibe-trip-actions button{min-height:44px;font-size:.8rem;padding:8px}
+ #seaVibeTripManualExpenses .sea-vibe-section-head{align-items:stretch;flex-direction:column}
+ #seaVibeTripAddExpenseBtn{width:100%;min-height:44px}
+ .sea-vibe-trip-expense-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .sea-vibe-trip-expense-fields label:first-child,.sea-vibe-trip-expense-fields label:last-child{grid-column:1/-1}
+ .sea-vibe-trip-expense-row{padding:11px}.sea-vibe-trip-expense-hint{font-size:.78rem}
+}
+@media(min-width:768px) and (max-width:1100px){.sea-vibe-trip-expense-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

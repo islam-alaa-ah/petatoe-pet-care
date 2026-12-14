@@ -1,19 +1,19 @@
 {
-  "version": "18.56.158",
-  "build": 185758,
+  "version": "18.56.159",
+  "build": 185759,
   "forceUpdate": false,
   "releaseDate": "2026-12-14",
-  "title": "ملخص رحلات SEA VIBE",
-  "titleEn": "SEA VIBE Trip Summary",
+  "title": "مصروفات الرحلة وتنسيق الملخص",
+  "titleEn": "Trip Expenses and Summary Layout",
   "notes": [
-    "تحميل ملخص PDF لكل رحلة بشعار SEA VIBE واسم العميل ورقمه.",
-    "عرض بنود المصروفات الفعلية مع مراجعة تطابق الإجماليات قبل إصدار التقرير.",
-    "دعم العربية والإنجليزية وصلاحية التصدير مع الحفاظ على إصلاحات المواعيد والمزامنة والرواتب."
+    "تصحيح محاذاة رقم العميل وإظهار عمود المبلغ في ملخص الرحلة.",
+    "ترتيب إجراءات الرحلة في صفين وإضافة مصروفات أثناء إنشاء الرحلة.",
+    "الاحتفاظ بطلب الاستكمال ومفاتيح الحفظ لمنع تكرار الرحلة والمصروفات عند إعادة المحاولة."
   ],
   "notesEn": [
-    "Download a SEA VIBE branded trip PDF with the customer name and number.",
-    "Include recorded expense details and verify totals before issuing the report.",
-    "Support Arabic, English and export permission while preserving scheduling, synchronization and payroll fixes."
+    "Align the customer number and render the amount column in trip PDFs.",
+    "Arrange trip actions in two rows and add expenses when creating a trip.",
+    "Retain resume state and replay keys to avoid duplicate trips and expenses on retries."
   ],
-  "cacheToken": "petatoe-pwa-18-56-158-sea-vibe-trip-summary"
+  "cacheToken": "petatoe-pwa-18-56-159-sea-vibe-trip-entry"
 }

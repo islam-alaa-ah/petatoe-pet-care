@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="assets/css/services-reports.css?v=A16_2" />
   <link rel="stylesheet" href="assets/css/sales-reports.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/payroll.css?v=18.56.156-PAYROLL02" />
-  <link rel="stylesheet" href="assets/css/sea-vibe.css?v=18.56.141" />
+  <link rel="stylesheet" href="assets/css/sea-vibe.css?v=18.56.159-SVTRIP02" />
   <link rel="stylesheet" href="assets/css/vehicle-treasury.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/global-typography-certification.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/notification-center.css?v=18.56.141" />
@@ -2429,12 +2429,12 @@
 
       <section id="seaVibeTripNewView" class="view-section hidden sea-vibe-view" aria-hidden="true">
         <div class="sea-vibe-toolbar"><div><h3 data-petatoe-i18n="seaVibe.tripNew.title">إضافة رحلة جديدة</h3><p data-petatoe-i18n="seaVibe.tripNew.subtitle">أدخل بيانات الرحلة الأساسية.</p></div><button id="seaVibeTripBackBtn" class="secondary-btn" type="button" data-petatoe-i18n="seaVibe.common.backTrips">العودة للرحلات</button></div>
-        <form id="seaVibeTripForm" class="panel sea-vibe-form"><input id="seaVibeTripId" type="hidden"><input id="seaVibeTripCustomerId" type="hidden"><div class="form-grid">
+        <form id="seaVibeTripForm" class="panel sea-vibe-form"><input id="seaVibeTripId" type="hidden"><input id="seaVibeTripCustomerId" type="hidden"><fieldset id="seaVibeTripEntryFields" class="form-grid">
           <label><span data-petatoe-i18n="seaVibe.trip.type">نوع الرحلة</span><select id="seaVibeTripType" required></select></label>
           <label><span data-petatoe-i18n="seaVibe.trip.serial">سيريال الرحلة</span><input id="seaVibeTripSerialPreview" readonly></label>
           <label id="seaVibeTripCustomerNumberField"><span data-petatoe-i18n="seaVibe.customer.number">رقم العميل</span><div id="seaVibeTripCustomerNumberCombo" class="searchable-select" data-open="false"><input id="seaVibeTripCustomerNumberSearch" class="searchable-select-input" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="seaVibeTripCustomerNumberOptions" data-petatoe-i18n-placeholder="seaVibe.customer.searchNumber" placeholder="ابحث برقم العميل"><button id="seaVibeTripCustomerNumberToggle" class="searchable-select-toggle" type="button" tabindex="-1" aria-label="فتح قائمة العملاء" data-petatoe-i18n-aria="seaVibe.customer.openListAria">⌄</button><div id="seaVibeTripCustomerNumberOptions" class="searchable-select-options hidden" role="listbox"></div></div></label>
           <label id="seaVibeTripCustomerNameField"><span data-petatoe-i18n="seaVibe.customer.name">اسم العميل</span><div id="seaVibeTripCustomerNameCombo" class="searchable-select" data-open="false"><input id="seaVibeTripCustomerNameSearch" class="searchable-select-input" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="seaVibeTripCustomerNameOptions" data-petatoe-i18n-placeholder="seaVibe.customer.searchName" placeholder="ابحث باسم العميل"><button id="seaVibeTripCustomerNameToggle" class="searchable-select-toggle" type="button" tabindex="-1" aria-label="فتح قائمة العملاء" data-petatoe-i18n-aria="seaVibe.customer.openListAria">⌄</button><div id="seaVibeTripCustomerNameOptions" class="searchable-select-options hidden" role="listbox"></div></div></label>
-          <label><span data-petatoe-i18n="seaVibe.common.date">التاريخ</span><input id="seaVibeTripDate" type="date" required></label><label><span data-petatoe-i18n="seaVibe.trip.startTime">وقت البداية</span><input id="seaVibeTripStartTime" type="time" required></label><label><span data-petatoe-i18n="seaVibe.trip.duration">مدة الرحلة</span><select id="seaVibeTripDuration" required></select></label><label><span data-petatoe-i18n="seaVibe.trip.endTime">وقت النهاية</span><input id="seaVibeTripEndTime" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.people">عدد الأفراد</span><select id="seaVibeTripPeople" required></select></label><label><span data-petatoe-i18n="seaVibe.trip.value">قيمة الرحلة</span><input id="seaVibeTripValue" type="number" min="0" step="0.01" required></label><label><span data-petatoe-i18n="seaVibe.trip.permitFee">رسوم تصريح الإبحار</span><input id="seaVibeTripPermitFee" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.permitPoints">نقاط تصريح الإبحار</span><input id="seaVibeTripPermitPoints" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.fuelCost">تكلفة البنزين</span><input id="seaVibeTripFuelCost" readonly></label><div id="seaVibeTripAutoExpensesPreview" class="full-span"></div><label class="full-span"><span data-petatoe-i18n="seaVibe.common.notes">ملاحظات</span><textarea id="seaVibeTripNotes" rows="3"></textarea></label></div><div id="seaVibeTripFormStatus" class="data-status hidden"></div><div class="dialog-actions"><button class="secondary-btn" type="button" id="seaVibeTripCancelBtn" data-petatoe-i18n="common.cancel">إلغاء</button><button class="primary-btn" type="submit" data-permission-screen="seaVibeTripNew" data-permission-action="add" data-petatoe-i18n="seaVibe.trip.save">حفظ الرحلة</button></div></form>
+          <label><span data-petatoe-i18n="seaVibe.common.date">التاريخ</span><input id="seaVibeTripDate" type="date" required></label><label><span data-petatoe-i18n="seaVibe.trip.startTime">وقت البداية</span><input id="seaVibeTripStartTime" type="time" required></label><label><span data-petatoe-i18n="seaVibe.trip.duration">مدة الرحلة</span><select id="seaVibeTripDuration" required></select></label><label><span data-petatoe-i18n="seaVibe.trip.endTime">وقت النهاية</span><input id="seaVibeTripEndTime" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.people">عدد الأفراد</span><select id="seaVibeTripPeople" required></select></label><label><span data-petatoe-i18n="seaVibe.trip.value">قيمة الرحلة</span><input id="seaVibeTripValue" type="number" min="0" step="0.01" required></label><label><span data-petatoe-i18n="seaVibe.trip.permitFee">رسوم تصريح الإبحار</span><input id="seaVibeTripPermitFee" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.permitPoints">نقاط تصريح الإبحار</span><input id="seaVibeTripPermitPoints" readonly></label><label><span data-petatoe-i18n="seaVibe.trip.fuelCost">تكلفة البنزين</span><input id="seaVibeTripFuelCost" readonly></label><div id="seaVibeTripAutoExpensesPreview" class="full-span"></div><section id="seaVibeTripManualExpenses" class="full-span sea-vibe-trip-manual-expenses" data-permission-screen="seaVibeExpenseNew" data-permission-action="add"><div class="sea-vibe-section-head"><h4 data-petatoe-i18n="seaVibe.tripExpenses.title">مصروفات إضافية</h4><button id="seaVibeTripAddExpenseBtn" class="secondary-btn" type="button" data-permission-screen="seaVibeExpenseNew" data-permission-action="add" data-petatoe-i18n="seaVibe.tripExpenses.add">إضافة مصروف</button></div><p class="sea-vibe-trip-expense-hint" data-petatoe-i18n="seaVibe.tripExpenses.hint">تضاف هذه المصروفات إلى الرحلة عند حفظها.</p><div id="seaVibeTripManualExpenseRows" aria-live="polite"></div></section><label class="full-span"><span data-petatoe-i18n="seaVibe.common.notes">ملاحظات</span><textarea id="seaVibeTripNotes" rows="3"></textarea></label></fieldset><div id="seaVibeTripFormStatus" class="data-status hidden"></div><div class="dialog-actions"><button class="secondary-btn" type="button" id="seaVibeTripCancelBtn" data-petatoe-i18n="common.cancel">إلغاء</button><button class="primary-btn" type="submit" data-permission-screen="seaVibeTripNew" data-permission-action="add" data-petatoe-i18n="seaVibe.trip.save">حفظ الرحلة</button></div></form>
       </section>
 
       <section id="seaVibeTripDetailsView" class="view-section hidden sea-vibe-view" aria-hidden="true">
@@ -5024,7 +5024,7 @@
   <script src="assets/js/permissions.js?v=18.56.141"></script>
   <script src="assets/js/permission-engine.js?v=18.56.141"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=18.56.158-SVTRIP01"></script>
+  <script src="assets/js/localization-center.js?v=18.56.159-SVTRIP02"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/read-batches.js?v=18.56.157-SCHEDULE03"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.154-READSYNC01"></script>
@@ -5101,8 +5101,10 @@
   <script src="assets/js/payroll.js?v=18.56.156-PAYROLL02"></script>
   <script src="assets/js/payroll-history-ui.js?v=18.56.156-PAYROLL02"></script>
   <script src="assets/js/sea-vibe-payroll.js?v=18.56.141"></script>
-  <script src="assets/js/sea-vibe-trip-summary.js?v=18.56.158-SVTRIP01"></script>
-  <script src="assets/js/sea-vibe.js?v=18.56.158-SVTRIP01"></script>
+  <script src="assets/js/sea-vibe-trip-pdf.js?v=18.56.159-SVTRIP02"></script>
+  <script src="assets/js/sea-vibe-trip-expenses.js?v=18.56.159-SVTRIP02"></script>
+  <script src="assets/js/sea-vibe-trip-summary.js?v=18.56.159-SVTRIP02"></script>
+  <script src="assets/js/sea-vibe.js?v=18.56.159-SVTRIP02"></script>
   <script src="assets/js/installations-module.js?v=18.56.141"></script>
   <script src="assets/js/installation-scheduling.js?v=18.56.141"></script>
   <script src="assets/js/installation-execution.js?v=18.56.142"></script>
@@ -5111,7 +5113,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.158-SVTRIP01"></script>
+  <script src="assets/js/pwa.js?v=18.56.159-SVTRIP02"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>
