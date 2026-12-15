@@ -16,3 +16,5 @@ html[data-theme="dark"] .daftra-foundation-view{--df-bg:#14263b;--df-border:#344
 .daftra-settings-actions button{min-height:44px}
 .daftra-settings-status{min-height:1.5em;color:var(--df-muted);overflow-wrap:anywhere}
 @media(max-width:767px){.daftra-foundation-grid{grid-template-columns:1fr;gap:10px}.daftra-settings-actions button{flex:1 1 120px}.daftra-foundation-panel{padding:14px}}
+
+.daftra-engine-table-wrap{overflow-x:auto;margin-top:12px}.daftra-engine-table{width:100%;border-collapse:collapse;color:var(--df-text);font-size:.85rem}.daftra-engine-table td,.daftra-engine-table th{border-bottom:1px solid var(--df-border);padding:9px;text-align:start;white-space:nowrap}.daftra-engine-table th{background:var(--df-bg)}.daftra-foundation-card .daftra-settings-actions{margin-top:12px}

@@ -64,6 +64,7 @@
     } finally { if (current(seq, user)) { busy = false; render(); } }
   }
   function onViewChanged(name) {
+    window.DaftraEngineUI?.onViewChanged?.(name);
     active = name === SCREEN;
     account = identity();
     invalidate();

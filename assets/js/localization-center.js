@@ -51,6 +51,37 @@
     ["daftra.daftraAlerts.title", "title", "التنبيهات والتوصيات", "Alerts & Recommendations"],
     ["daftra.daftraAlerts.feature1", "label", "التنبيهات المالية والتشغيلية", "Financial and operational alerts"],
     ["daftra.daftraAlerts.feature2", "label", "تنبيهات المخزون والتوصيات", "Inventory alerts and recommendations"],
+    ["daftra.engine.notice", "label", "قراءة فقط. لا يتم إصدار مستندات أو تغيير أرصدة دفترة.", "Read-only. No Daftra documents or balances are changed."],
+    ["daftra.engine.connection", "label", "اختبار الاتصال", "Connection test"],
+    ["daftra.engine.connectionNote", "label", "طلب قراءة واحد من الخادم دون عرض بيانات العملاء.", "One server-side read without exposing customer data."],
+    ["daftra.engine.probe", "label", "اختبار الاتصال", "Test connection"],
+    ["daftra.engine.simulation", "label", "محاكاة محلية", "Local simulation"],
+    ["daftra.engine.simNote", "label", "مثال افتراضي 400 ريال شامل الضريبة. يلزم حفظ وضع المحاكاة؛ مرة لكل مستخدم وإصدار إعداد.", "Synthetic SAR 400 VAT-inclusive example; simulation mode required; once per user and settings revision."],
+    ["daftra.engine.enqueue", "label", "إضافة للطابور", "Enqueue example"],
+    ["daftra.engine.process", "label", "معالجة المثال", "Process example"],
+    ["daftra.engine.refresh", "label", "تحديث السجل", "Refresh log"],
+    ["daftra.engine.log", "label", "آخر 30 عملية", "Last 30 operations"],
+    ["daftra.engine.kind", "label", "النوع", "Type"],
+    ["daftra.engine.state", "label", "الحالة", "Status"],
+    ["daftra.engine.result", "label", "النتيجة", "Result"],
+    ["daftra.engine.date", "label", "التاريخ", "Date"],
+    ["daftra.engine.loading", "label", "جاري التحقق...", "Checking..."],
+    ["daftra.engine.loaded", "label", "تم تحديث السجل", "Log refreshed"],
+    ["daftra.engine.queued", "label", "في الطابور", "Queued"],
+    ["daftra.engine.running", "label", "قيد التنفيذ", "Running"],
+    ["daftra.engine.completed", "label", "مكتمل", "Completed"],
+    ["daftra.engine.failed", "label", "فشل", "Failed"],
+    ["daftra.engine.unknown", "label", "نتيجة غير مؤكدة", "Unknown outcome"],
+    ["daftra.engine.ok", "label", "الاتصال ناجح", "Connection successful"],
+    ["daftra.engine.not_configured", "label", "مفتاح الاتصال غير مضبوط", "API key not configured"],
+    ["daftra.engine.upstream_auth", "label", "رفض المصادقة أو الصلاحيات", "Upstream authorization denied"],
+    ["daftra.engine.upstream_rate", "label", "تجاوز حد الطلبات", "Upstream rate limit"],
+    ["daftra.engine.upstream_http", "label", "خطأ اتصال من دفترة", "Daftra HTTP error"],
+    ["daftra.engine.upstream_format", "label", "استجابة غير مطابقة", "Unexpected response format"],
+    ["daftra.engine.upstream_timeout", "label", "انتهت مهلة الاتصال", "Connection timed out"],
+    ["daftra.engine.upstream_network", "label", "تعذر الاتصال", "Network error"],
+    ["daftra.engine.simulated", "label", "اكتملت المحاكاة دون إصدار مستند", "Simulation completed without issuing a document"],
+    ["daftra.engine.unconfirmed", "label", "لم يتم تأكيد النتيجة. حدّث السجل قبل أي محاولة جديدة.", "Outcome not confirmed. Refresh log before retrying."],
     ["daftra.daftraCenter.title", "title", "مركز التكامل والمطابقة", "Integration & Reconciliation"],
     ["daftra.daftraCenter.feature1", "label", "مطابقة العملاء والأصناف والخدمات", "Customer, product and service mapping"],
     ["daftra.daftraCenter.feature2", "label", "مطابقة الفواتير التاريخية", "Historical invoice reconciliation"],
@@ -6668,6 +6699,7 @@
   ];
   const routeFor=(key)=>{
     const value=String(key||'');
+    if(value.startsWith('daftra.engine.'))return{screenKey:'daftraCenter',moduleName:'daftra'};
     if(value.startsWith('daftra.'))return{screenKey:'daftraSettings',moduleName:'daftra'};
     if(value.startsWith('obligations.'))return{screenKey:'obligations',moduleName:'obligations'};
     if(value.startsWith('attachments.'))return{screenKey:'attachmentManagement',moduleName:'system'};

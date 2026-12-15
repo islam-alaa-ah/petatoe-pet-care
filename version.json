@@ -1,19 +1,17 @@
 {
-  "version": "18.56.160",
-  "build": 185760,
+  "version": "18.56.161",
+  "build": 185761,
   "forceUpdate": false,
   "releaseDate": "2026-12-15",
-  "title": "تأسيس التكامل مع دفترة وذكاء الأعمال — P09.02",
-  "titleEn": "DAFTRA & Business Intelligence Foundation — P09.02",
+  "title": "محرك التكامل الآمن — P09.03A",
+  "titleEn": "Secure read-only integration engine — P09.03A",
   "notes": [
-    "إضافة تبويب مستقل وشاشات تأسيسية بصلاحيات منفصلة.",
-    "إعداد مركزي لوضع التشغيل مع قفل التكامل الفعلي حتى الاعتماد.",
-    "لا تغيير في دورة المواعيد والفواتير الحالية."
+    "اختبار اتصال للقراءة فقط وطابور محاكاة محلية.",
+    "الفوترة التلقائية مغلقة والتشغيل اليدوي دون تغيير."
   ],
   "notesEn": [
-    "Adds a separate module and foundation screens with independent permissions.",
-    "Central operating-mode preference with live integration locked until approval.",
-    "Existing appointment and invoice workflows are unchanged."
+    "Read-only connection probe and local simulation queue.",
+    "Live billing remains locked; manual workflow unchanged."
   ],
-  "cacheToken": "petatoe-pwa-18-56-160-daftra-foundation"
+  "cacheToken": "petatoe-pwa-18-56-161-daftra-engine"
 }
