@@ -1,0 +1,57 @@
+{
+  "phase": "P09.03C",
+  "base": "18.56.162",
+  "version": "18.56.163",
+  "build": 185763,
+  "status": "SOURCE_READY_LIVE_VERIFICATION_REQUIRED",
+  "baseline_files": 1408,
+  "modified": {
+    "version.json": {
+      "before": "fb22f9976d67cb9ea1e23ffd567b27db1104414b3bd925e5eb268f207adc2109",
+      "after": "973f7c97512685b3c5722ac4e32b20ab1d23fce04f8a756a91a0704fcbd29ea0"
+    },
+    "service-worker.js": {
+      "before": "858e365e905cdb9e0c17f937f0980c9ba3819c44fbe24a4cdb1a49d1c756ec90",
+      "after": "837288b3a5354d7be2baac6b1e5d9f237d46572ef44755c37b9526c201f0b1c5"
+    },
+    "index.html": {
+      "before": "78771bd8b407102502dec3c83062587907fad9bf3a8844788f8ba7a9b334db7f",
+      "after": "e684b758b2ce9fe59b5458fcb5b3e32cbae08530c66be1830b209df4419ceb7f"
+    },
+    "package.json": {
+      "before": "046333a283496ed69e192f4708d85d67bbf5689a13b6b378e9320c6ed3fe8a6d",
+      "after": "62887b9f88d024e8797ff40771bf3ef6fcb56c9123f9e1621335488e2dc3d07f"
+    },
+    "assets/css/daftra-foundation.css": {
+      "before": "eb64be6b26b42be293e3585b630c2c62b662146e234a423b4db719bb0737eb41",
+      "after": "8a949ebf5ac1043b70c2d7c29caf783bc75a8fcf0df07e8b6d67d9ec90c3ca9c"
+    },
+    "assets/js/pwa.js": {
+      "before": "5efb05a00a2800268c8afe6d82117dca591419a16d76c8f75619c176fa830e41",
+      "after": "6dc541c46fe071c07d9de08e82431e05cb73fc06130a86cfb0314da5685113d6"
+    },
+    "assets/js/localization-center.js": {
+      "before": "64fa74ca5cfda5b7681760fcb7b5235eb5cac34a25109ce3e20ba20d3af1b90e",
+      "after": "74b0f587d9719383f75d502c04814e345c6d3c648b188a60498069db845ae932"
+    },
+    "assets/js/daftra-read-sync.js": {
+      "before": "885d65f431a69f57855650130c4c8554b8c5b3e8ff0cead4b2eee2e38c82f9fc",
+      "after": "6d51909c29b26fe5ab9535b8db11490aab1e3b6c167bd3aa78864bf081b81401"
+    }
+  },
+  "added": {
+    "P09_03C_README_AR.md": "1b788f25c6ae8af2daf68057164ca87b21613c101c13bd532d6a5365d747fcf0",
+    "P09_03C_TEST_RESULTS.txt": "45d247e44a21de78d83276c673be056526d30f926c41f1e1d48b969f5db12665",
+    "scripts/p09-03c-auto-check.mjs": "8293eeec9880d49a80989359390bb5366b89d656ddc6a275b085317d7f4e0d5e",
+    "scripts/p09-03c-visual-check.py": "1709fc50bbcb734c59607a2e9a7b20727160d1297b6cc23d922b66a6e14f1623",
+    "supabase/verification/p09_03c_live_readonly.sql": "5cb3c8967c807f0e451a791c1cdb68809f7c51109462894da716828dae360c86",
+    "supabase/verification/p09_03c_precheck.sql": "247ec269ee74af8ae94af05d56c435db455f11d2b018f162e8d46598067809c2"
+  },
+  "deleted": [],
+  "external_writes": false,
+  "sql_executed": false,
+  "edge_changes": false,
+  "visual_dom_mock_checked": true,
+  "live_api_tested": false,
+  "exclusive_cycle_lease": false
+}

@@ -1,0 +1,178 @@
+=== scripts/p09-03c-auto-check.mjs
+PASS no reads/timers when outside center
+PASS opening screen reads status only, no auto
+PASS sequential pages, one request per timer, final partial page stops
+PASS double start and manual next during auto do not overlap
+PASS pause while waiting cancels timer and resume keeps page
+PASS pause while in flight allows completion, schedules no next
+PASS navigation cancels continuation
+PASS hidden tab cancels continuation
+PASS offline cancels continuation
+PASS permission loss cancels continuation
+PASS user switch cancels continuation
+PASS error stops without retry loop
+PASS upstream stops without retry loop
+PASS noid stops without retry loop
+PASS external cursor change stops before upstream call
+PASS external running batch stops before upstream call
+PASS failed status during auto stops and clears controls
+PASS view-only cannot start or confirm
+PASS modal cancel no requests, confirm starts new cycle once
+PASS completed zero-result scope shows 100, no auto
+PASS unknown total renders indeterminate progress
+PASS server contract unchanged in client: exact action/cycle/page only
+22/22 PASS (mock timers and client state, not live production)
+EXIT=0
+=== scripts/p09-02-foundation-check.mjs
+PASS no background calls; non-settings routes do not fetch
+PASS authorized settings read
+PASS save simulation preference exactly once, effective manual
+PASS integration request rejected client-side
+PASS stale revision requires reload
+PASS read-only role cannot write
+PASS no view permission prevents reads
+PASS offline prevents server call and write
+PASS network error fail closed, refresh recovers
+PASS save error does not retry
+PASS static routing, permissions registrations and server guard contract
+EXIT=0
+=== scripts/p09-03-engine-check.mjs
+PASS one fixed GET with header, no redirect, no PII result
+PASS missing secret no network
+PASS HTTP 401
+PASS HTTP 403
+PASS HTTP 429
+PASS HTTP 500
+PASS invalid success body
+PASS HTML masquerade
+PASS bounded response
+PASS timeout no retry
+PASS network failure no retry
+PASS SQL contracts: unique simulation, row lock, revision, ownership, RLS, no live writes
+PASS no background reads outside center
+PASS manual mode blocks simulation
+PASS double probe is one invocation
+PASS simulation queues once and processes once
+PASS read-only account cannot invoke actions
+PASS no permission or offline means no request
+PASS failed read clears model and no retry
+19/19 PASS (mock + static; no production API/SQL execution)
+EXIT=0
+=== scripts/p09-03b-read-check.mjs
+PASS fixed GET URL and branch, bounded page, no redirect
+PASS projection strips PII and preserves decimals
+PASS page progression and final page
+PASS empty page zero or one total pages
+PASS recent window fixed and validated
+PASS duplicate and out-of-order ids rejected
+PASS bad branch rejected
+PASS invalid or ignored page/limit rejected
+PASS invalid dates and money rejected
+PASS missing key or invalid cursor no requests
+PASS HTTP 401 no retry
+PASS HTTP 403 no retry
+PASS HTTP 429 no retry
+PASS HTTP 404 no retry
+PASS HTTP 500 retry once, then success
+PASS network retry bounded
+PASS timeout retry bounded
+PASS format and body size fail without retry
+PASS SQL static contracts: lock, stale cursor, server-only finish, unique page and document, no existing-table writes
+PASS no background calls outside center
+PASS one request per double click with expected cursor
+PASS view-only role cannot start reads
+PASS offline and no permission no calls
+PASS failed status disables actions
+PASS completed cursor allows explicit fresh cycles only
+25/25 PASS (mock + static; not production SQL/API)
+EXIT=0
+=== scripts/permission-matrix-full-authority-check.mjs
+PASS: CRM scope save is atomic RPC
+PASS: Appointment scope save is atomic RPC
+PASS: Scope save still requires users.edit
+PASS: Canonical appointment access mode exists
+PASS: All appointments bypass team binding for non-viewer
+PASS: Groomer Driver remains team-only
+PASS: Selected and own remain representative scoped
+PASS: CRM scope RPC authorized by users.edit
+PASS: Appointment scope RPC authorized by users.edit
+PASS: Historical scope policies are normalized
+PASS: User scope RLS follows users view edit
+PASS: Appointment scope RLS follows users view edit
+
+12/12 PASS
+EXIT=0
+=== scripts/permission-matrix-authority-check.mjs
+PASS: Backup client uses canonical backups key
+PASS: Backup runtime does not use Super Admin gate
+PASS: System settings edit uses matrix
+PASS: System health runtime uses matrix
+PASS: Daily team visibility uses matrix
+PASS: Backup Edge Function uses matrix row
+PASS: Manage User Edge Function uses users action permission
+PASS: User data access RLS aligned to users.view/edit
+PASS: System health RPC aligned to matrix
+PASS: Permissions screen appointment names updated
+PASS: Permissions screen contracts name updated
+
+11/11 PASS
+EXIT=0
+=== scripts/role-agnostic-permissions-check.mjs
+PASS - canonical resolver registered
+PASS - customers use canonical scope
+PASS - followups use canonical scope
+PASS - quotations use canonical scope
+PASS - sales representative baseline removed
+PASS - legacy role action visibility removed
+PASS - import mapping canonical
+PASS - daily rows permission-owned visibility
+PASS - representative dropdown canonical scoped
+PASS - restrictive default scope
+PASS - resolver in html
+PASS - resolver in app shell
+12/12 PASS
+EXIT=0
+=== scripts/current-invoice-conversion-certification-check.mjs
+PASS - completion screen uses current appointment completion identity
+PASS - completion supports confirm-only and later invoice conversion
+PASS - completion supports direct confirmation plus invoice creation
+PASS - invoice date is part of confirmation/conversion contract
+PASS - invoice number is a free business identifier
+PASS - completion queue excludes invoiced execution groups canonically
+PASS - group invoice authority expands invoice anchor to same execution group
+PASS - legacy quotation conversion event remains supported
+Current invoice conversion certification: 8/8 PASS
+EXIT=0
+=== scripts/phase-p5-13-8-52-invoice-tax-inclusive-rounded-check.mjs
+PASS - canonical invoice financials RPC is used
+PASS - completion service exports canonical financials reader
+PASS - confirmed visit modal reads canonical final including tax
+PASS - invoice display is rounded to whole SAR
+PASS - scheduled date remains the invoice date default
+PASS - modal async failure is surfaced safely
+PASS - release version at or beyond phase 52
+
+7/7 checks passed
+EXIT=0
+=== scripts/current-navigation-header-certification-check.mjs
+FAIL - release token is current and navigation asset matches
+PASS - approved header brand exists
+PASS - approved gold rails exist
+PASS - approved blue reference arc exists
+PASS - menu and user identity contract exists
+PASS - no search control was reintroduced
+PASS - mobile responsive header contract exists
+PASS - sidebar logout remains compact and bounded
+PASS - mobile bottom navigation remains present
+PASS - legacy scroll header control stays visually removed
+Current navigation/header certification: 9/10 PASS
+EXIT=1
+Syntax PASS assets/js/daftra-read-sync.js
+Syntax PASS assets/js/localization-center.js
+Syntax PASS assets/js/pwa.js
+Syntax PASS service-worker.js
+=== isolated Chromium visual/control checks
+1440 light PASS errors []
+1440 dark PASS errors []
+390 light PASS errors []
+390 dark PASS errors []

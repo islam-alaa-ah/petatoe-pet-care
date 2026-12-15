@@ -1,17 +1,17 @@
 {
-  "version": "18.56.162",
-  "build": 185762,
+  "version": "18.56.163",
+  "build": 185763,
   "forceUpdate": false,
   "releaseDate": "2026-12-15",
-  "title": "مزامنة القراءة الآمنة — P09.03B",
-  "titleEn": "Bounded read sync — P09.03B",
+  "title": "المزامنة المتتابعة والتحكم — P09.03C",
+  "titleEn": "Sequential sync control — P09.03C",
   "notes": [
-    "قراءة مستندات المبيعات على دفعات وحفظ رؤوس المستندات دون تكرار.",
-    "الفوترة التلقائية مغلقة والتشغيل اليدوي دون تغيير."
+    "قراءة متتابعة اختيارية مع إيقاف واستكمال وتقدم الدورة.",
+    "لا تغيير للخادم أو الفوترة اليدوية."
   ],
   "notesEn": [
-    "Bounded sales document header sync with deduplicated cache.",
-    "Live billing remains locked; manual workflow unchanged."
+    "Opt-in sequential reading with pause, resume and cycle progress.",
+    "No server or manual billing changes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-162-daftra-read-sync"
+  "cacheToken": "petatoe-pwa-18-56-163-daftra-auto-sync"
 }
