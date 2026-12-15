@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-159-sea-vibe-trip-entry";
+const CACHE_VERSION = "petatoe-pwa-18-56-160-daftra-foundation";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -12,6 +12,8 @@ const CORE_APP_SHELL = [
   "./offline.html",
   "./site.webmanifest",
   "./version.json",
+  "./assets/css/daftra-foundation.css",
+  "./assets/js/daftra-foundation.js",
   "./assets/css/obligations.css",
   "./assets/css/obligations-mobile.css",
   "./assets/js/obligations-service.js",

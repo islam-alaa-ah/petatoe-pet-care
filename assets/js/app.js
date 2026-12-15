@@ -170,6 +170,14 @@ let editingFollowupId = null;
 let editingQuotationId = null;
 
 const views = {
+  daftraExecutive: document.getElementById("daftraExecutiveView"),
+  daftraSales: document.getElementById("daftraSalesView"),
+  daftraInventory: document.getElementById("daftraInventoryView"),
+  daftraAnalytics: document.getElementById("daftraAnalyticsView"),
+  daftraZatca: document.getElementById("daftraZatcaView"),
+  daftraAlerts: document.getElementById("daftraAlertsView"),
+  daftraCenter: document.getElementById("daftraCenterView"),
+  daftraSettings: document.getElementById("daftraSettingsView"),
   obligations: document.getElementById("obligationsView"),
   dailyOperations: document.getElementById("dailyOperationsView"),
   dashboard: document.getElementById("dashboardView"),
@@ -314,6 +322,14 @@ const pageMeta = {
 };
 
 const PAGE_META_I18N_KEYS = Object.freeze({
+  daftraExecutive: ["daftra.daftraExecutive.title", "daftra.foundation.subtitle"],
+  daftraSales: ["daftra.daftraSales.title", "daftra.foundation.subtitle"],
+  daftraInventory: ["daftra.daftraInventory.title", "daftra.foundation.subtitle"],
+  daftraAnalytics: ["daftra.daftraAnalytics.title", "daftra.foundation.subtitle"],
+  daftraZatca: ["daftra.daftraZatca.title", "daftra.foundation.subtitle"],
+  daftraAlerts: ["daftra.daftraAlerts.title", "daftra.foundation.subtitle"],
+  daftraCenter: ["daftra.daftraCenter.title", "daftra.foundation.subtitle"],
+  daftraSettings: ["daftra.daftraSettings.title", "daftra.foundation.subtitle"],
   users: pageMeta.users,
   permissions: pageMeta.permissions,
   activityLog: pageMeta.activityLog,
@@ -1650,6 +1666,7 @@ function switchView(requestedName, options = {}) {
     window.SeaVibeUI?.activate?.(name);
   }
 
+  window.DaftraFoundationUI?.onViewChanged?.(name);
   renderActivePageMeta(name);
   requestAnimationFrame(() => {
     window.PerformanceMonitor?.recordRender(
@@ -2482,7 +2499,7 @@ function renderPermissionsMatrix(role) {
       ${permissionScreens.filter(screen => screen.group_name === group).map(screen => {
         const row = map.get(screen.screen_key) || {};
         const am1AdminOnly = screen.screen_key === "attachmentManagement";
-        return `<div class="permission-row" data-screen-key="${screen.screen_key}"><strong>${escapeHtml(am1AdminOnly ? l1T("attachments.page.title") : screen.screen_name)}${am1AdminOnly ? `<small>${escapeHtml(l1T("attachments.adminOnly"))}</small>` : ""}</strong>${
+        return `<div class="permission-row" data-screen-key="${screen.screen_key}"><strong>${escapeHtml(am1AdminOnly ? l1T("attachments.page.title") : screen.group_name === "DAFTRA & Business Intelligence" ? l1T(`daftra.${screen.screen_key}.title`) : screen.screen_name)}${am1AdminOnly ? `<small>${escapeHtml(l1T("attachments.adminOnly"))}</small>` : ""}</strong>${
           ["can_view","can_add","can_edit","can_delete","can_export"].map(key =>
             `<input type="checkbox" data-permission="${key}" ${(role === "super_admin" || (!am1AdminOnly && row[key])) ? "checked" : ""} ${(role === "super_admin" || am1AdminOnly) ? "disabled" : ""}>`
           ).join("")

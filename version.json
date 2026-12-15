@@ -1,19 +1,19 @@
 {
-  "version": "18.56.159",
-  "build": 185759,
+  "version": "18.56.160",
+  "build": 185760,
   "forceUpdate": false,
-  "releaseDate": "2026-12-14",
-  "title": "مصروفات الرحلة وتنسيق الملخص",
-  "titleEn": "Trip Expenses and Summary Layout",
+  "releaseDate": "2026-12-15",
+  "title": "تأسيس التكامل مع دفترة وذكاء الأعمال — P09.02",
+  "titleEn": "DAFTRA & Business Intelligence Foundation — P09.02",
   "notes": [
-    "تصحيح محاذاة رقم العميل وإظهار عمود المبلغ في ملخص الرحلة.",
-    "ترتيب إجراءات الرحلة في صفين وإضافة مصروفات أثناء إنشاء الرحلة.",
-    "الاحتفاظ بطلب الاستكمال ومفاتيح الحفظ لمنع تكرار الرحلة والمصروفات عند إعادة المحاولة."
+    "إضافة تبويب مستقل وشاشات تأسيسية بصلاحيات منفصلة.",
+    "إعداد مركزي لوضع التشغيل مع قفل التكامل الفعلي حتى الاعتماد.",
+    "لا تغيير في دورة المواعيد والفواتير الحالية."
   ],
   "notesEn": [
-    "Align the customer number and render the amount column in trip PDFs.",
-    "Arrange trip actions in two rows and add expenses when creating a trip.",
-    "Retain resume state and replay keys to avoid duplicate trips and expenses on retries."
+    "Adds a separate module and foundation screens with independent permissions.",
+    "Central operating-mode preference with live integration locked until approval.",
+    "Existing appointment and invoice workflows are unchanged."
   ],
-  "cacheToken": "petatoe-pwa-18-56-159-sea-vibe-trip-entry"
+  "cacheToken": "petatoe-pwa-18-56-160-daftra-foundation"
 }

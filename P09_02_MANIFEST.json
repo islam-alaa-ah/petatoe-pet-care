@@ -1,0 +1,123 @@
+{
+  "phase": "P09.02",
+  "release": "18.56.160",
+  "build": 185760,
+  "baselineRelease": "18.56.159",
+  "baselineBuild": 185759,
+  "baselineZipSha256": "a683e7c7cdd0c729741c6598292c0af8ab9e561800caaff2d05a125cec9eac69",
+  "gate": "SOURCE_READY_SQL_APPLY_AND_LIVE_UI_TEST_REQUIRED",
+  "files": [
+    {
+      "path": "assets/css/daftra-foundation.css",
+      "sha256": "21f197c153a7b903ebaa087ddcbc497c6046c41862bbb452048f000d51d88173",
+      "baselineSha256": null,
+      "sizeBytes": 2170,
+      "status": "new",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/app.js",
+      "sha256": "67b895f094374b9d228cc456ce8eebab65521038fd4a1517b0eef5ebd375ec7f",
+      "baselineSha256": "ed3ebc13777fc720ee388f282929b1197998ed48d3feb1a9c7e341e6ca79846f",
+      "sizeBytes": 491934,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/daftra-foundation.js",
+      "sha256": "5a0c17e641265c30de42e418f048d94f432b75a9f6ab2ab51bbb7e5924d41c9c",
+      "baselineSha256": null,
+      "sizeBytes": 4513,
+      "status": "new",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/localization-center.js",
+      "sha256": "eaa5f94bc30bf2c331c888b46dd8d029d10d98ca8249491de74c527afcfb085f",
+      "baselineSha256": "b30f1613c62cbfc3bbbca1956045de3dc774336100a3e2876b6e790a7c81c121",
+      "sizeBytes": 962778,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "assets/js/pwa.js",
+      "sha256": "2cf4618d9cb36fac065eada94f04ce483b283f8949c2723361292de1e518c1fb",
+      "baselineSha256": "d489137c74abeb17802b4fa3771c5a415129278be7c615b8f92f97fe02e467ef",
+      "sizeBytes": 17485,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "index.html",
+      "sha256": "d86c6eeb7d20eb587584de3c2c1400c19403783e5386d71b9e51d29ea2f3de48",
+      "baselineSha256": "2cb612aea3a96a705eefe9b8c29ff7ef850cf575e65f0c0a1a1c336b16d3a273",
+      "sizeBytes": 617771,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "package.json",
+      "sha256": "42a26c8846ac579ae9ea9aaabed9c0449e49f9260ff88cf0cf8eb3f722f03a8e",
+      "baselineSha256": "395bc953c249db79d8ccb36b4ab28d14c4dc875bd211ea8a2e027a2a31c4af17",
+      "sizeBytes": 9890,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "scripts/p09-02-foundation-check.mjs",
+      "sha256": "8408c9ea505597d399b9b906e416381bdc62e9c7a535a32cc3b422af0b34b424",
+      "baselineSha256": null,
+      "sizeBytes": 5050,
+      "status": "new",
+      "runtimeFile": false
+    },
+    {
+      "path": "service-worker.js",
+      "sha256": "10093ae00209cc499b28a663013fcb00286dcc41529d85a04d85f963dee130ad",
+      "baselineSha256": "eb8b5ceaf18a7768c20285dc397f19d60071fbccc2ee8941810ab969dd452321",
+      "sizeBytes": 14326,
+      "status": "modified",
+      "runtimeFile": true
+    },
+    {
+      "path": "supabase/migrations/phase_p09_02_daftra_foundation.sql",
+      "sha256": "986316c7f0a49915c89598009661f8cd651e648efa31f31cdad3d2d9303b5a5e",
+      "baselineSha256": null,
+      "sizeBytes": 6152,
+      "status": "new",
+      "runtimeFile": false
+    },
+    {
+      "path": "supabase/verification/p09_02_precheck.sql",
+      "sha256": "526e6f4599892eccc58f5c816d1675b8400a29f6ff7fd81a0d3e0e4af017e7d2",
+      "baselineSha256": null,
+      "sizeBytes": 1184,
+      "status": "new",
+      "runtimeFile": false
+    },
+    {
+      "path": "supabase/verification/p09_02_rollback.sql",
+      "sha256": "dc3502c21a16ba250443e679b84a577cd2d2413106e5fcf7392a416495934ddd",
+      "baselineSha256": null,
+      "sizeBytes": 902,
+      "status": "new",
+      "runtimeFile": false
+    },
+    {
+      "path": "supabase/verification/p09_02_verify.sql",
+      "sha256": "b27ac63df6c3bca9364f94d637bd625af8beae185c7e674b6fdd0d823fc3ada4",
+      "baselineSha256": null,
+      "sizeBytes": 1876,
+      "status": "new",
+      "runtimeFile": false
+    },
+    {
+      "path": "version.json",
+      "sha256": "84e4a09f8c28bdce5495eeb76cf56b2ebf36af8f76a9693a0d437eb2f48f516d",
+      "baselineSha256": "b0ca0b9cc31016ee55a3b496fc737316344346b24fec77d898a62b03dddefcff",
+      "sizeBytes": 900,
+      "status": "modified",
+      "runtimeFile": true
+    }
+  ]
+}
