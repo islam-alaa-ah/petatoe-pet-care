@@ -1,17 +1,17 @@
 {
-  "version": "18.56.161",
-  "build": 185761,
+  "version": "18.56.162",
+  "build": 185762,
   "forceUpdate": false,
   "releaseDate": "2026-12-15",
-  "title": "محرك التكامل الآمن — P09.03A",
-  "titleEn": "Secure read-only integration engine — P09.03A",
+  "title": "مزامنة القراءة الآمنة — P09.03B",
+  "titleEn": "Bounded read sync — P09.03B",
   "notes": [
-    "اختبار اتصال للقراءة فقط وطابور محاكاة محلية.",
+    "قراءة مستندات المبيعات على دفعات وحفظ رؤوس المستندات دون تكرار.",
     "الفوترة التلقائية مغلقة والتشغيل اليدوي دون تغيير."
   ],
   "notesEn": [
-    "Read-only connection probe and local simulation queue.",
+    "Bounded sales document header sync with deduplicated cache.",
     "Live billing remains locked; manual workflow unchanged."
   ],
-  "cacheToken": "petatoe-pwa-18-56-161-daftra-engine"
+  "cacheToken": "petatoe-pwa-18-56-162-daftra-read-sync"
 }

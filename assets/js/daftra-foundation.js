@@ -65,6 +65,7 @@
   }
   function onViewChanged(name) {
     window.DaftraEngineUI?.onViewChanged?.(name);
+    window.DaftraReadSyncUI?.onViewChanged?.(name);
     active = name === SCREEN;
     account = identity();
     invalidate();

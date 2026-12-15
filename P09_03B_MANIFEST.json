@@ -1,0 +1,58 @@
+{
+  "phase": "P09.03B",
+  "base": "18.56.161",
+  "version": "18.56.162",
+  "build": 185762,
+  "status": "SOURCE_READY_PRODUCTION_GATES_REQUIRED",
+  "baseline_files": 1396,
+  "modified": {
+    "assets/css/daftra-foundation.css": {
+      "before": "fd506f812efe5abde66480bb4fce6c3c5e4169b060036c510d0bda750a281fd0",
+      "after": "eb64be6b26b42be293e3585b630c2c62b662146e234a423b4db719bb0737eb41"
+    },
+    "assets/js/daftra-foundation.js": {
+      "before": "c24df7cf3ec935d5e07f8971fd23ff796c9888af31299019bb94f36de6b94034",
+      "after": "47b930c1be3cf28d9716426b03b3a59bc45d27bc9f698008a867d7c3e3ae74d0"
+    },
+    "assets/js/localization-center.js": {
+      "before": "f83bcca4762ce8b1ec3c5de98093a48e7c3224c8a0c8eb6af75fb514f18be3cc",
+      "after": "64fa74ca5cfda5b7681760fcb7b5235eb5cac34a25109ce3e20ba20d3af1b90e"
+    },
+    "assets/js/pwa.js": {
+      "before": "645bf0415d910dc5beeaa158aa63927423875cfbf327fba2c222a3b723ef2ef9",
+      "after": "5efb05a00a2800268c8afe6d82117dca591419a16d76c8f75619c176fa830e41"
+    },
+    "index.html": {
+      "before": "b199e9ce70f2119f62d3dcc6436e1dcd6ba38f80a07e99a9fc3fadf34540db1a",
+      "after": "78771bd8b407102502dec3c83062587907fad9bf3a8844788f8ba7a9b334db7f"
+    },
+    "package.json": {
+      "before": "163db09a3ce4b692172c2965798d8cefcf70bedd4f8bf54a0a1faff39b285264",
+      "after": "046333a283496ed69e192f4708d85d67bbf5689a13b6b378e9320c6ed3fe8a6d"
+    },
+    "service-worker.js": {
+      "before": "b040af18ba6c26f4da72ee7c8eb8bd8db96b8c1577355a3191a0db9e2068869b",
+      "after": "858e365e905cdb9e0c17f937f0980c9ba3819c44fbe24a4cdb1a49d1c756ec90"
+    },
+    "version.json": {
+      "before": "62dd6746b120335fdc2dbbabfeea8edc9c3ae514121ca137c4e683ffdb9b9efd",
+      "after": "fb22f9976d67cb9ea1e23ffd567b27db1104414b3bd925e5eb268f207adc2109"
+    }
+  },
+  "added": {
+    "assets/js/daftra-read-sync.js": "885d65f431a69f57855650130c4c8554b8c5b3e8ff0cead4b2eee2e38c82f9fc",
+    "scripts/p09-03b-read-check.mjs": "d16856ed10298c4c474ca41836c83e065c2e07f9244396943d6fe8044f7a2ae1",
+    "supabase/functions/daftra-read-sync/index.ts": "82a8fe8dd0a496425baa392533f2f81cde0e4d631162ac0767563427ff08e243",
+    "supabase/functions/daftra-read-sync/read.mjs": "e9f9961490a24a3beadcfc190c97604dbfebc845b1d074b5b32c1ebe64a423b5",
+    "supabase/migrations/phase_p09_03b_daftra_read_sync.sql": "1642073b2a42c1ecc501b85793788a618b9a94daa68f4ba094a0478954ca9e74",
+    "supabase/verification/p09_03b_live_readonly.sql": "e8cbdc0041ca79049f2af27c3a3950ff4b2a20f1043cba3fb94f85e217ddd572",
+    "supabase/verification/p09_03b_precheck.sql": "4f978af34d8c713e2b4d89da9bf97d70510f6ba434a9bea87116311236d11f3a",
+    "supabase/verification/p09_03b_rollback_disable.sql": "2fbc9b82f649905fbd6246156d7269383bc51a768bae34175b6c943a21a4a530",
+    "supabase/verification/p09_03b_verify.sql": "cd7d6d5e313b055a7ec3402cf03144774b5508860b5131edf89cce7211c1494c"
+  },
+  "deleted": [],
+  "external_writes": false,
+  "sql_executed": false,
+  "visual_tested": false,
+  "live_api_tested": false
+}
