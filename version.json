@@ -1,17 +1,17 @@
 {
-  "version": "18.56.163",
-  "build": 185763,
+  "version": "18.56.164",
+  "build": 185764,
   "forceUpdate": false,
-  "releaseDate": "2026-12-15",
-  "title": "المزامنة المتتابعة والتحكم — P09.03C",
-  "titleEn": "Sequential sync control — P09.03C",
+  "releaseDate": "2026-12-16",
+  "title": "المزامنة الخلفية — P09.03E",
+  "titleEn": "Background synchronization — P09.03E",
   "notes": [
-    "قراءة متتابعة اختيارية مع إيقاف واستكمال وتقدم الدورة.",
-    "لا تغيير للخادم أو الفوترة اليدوية."
+    "مزامنة خلفية مجدولة للقراءة فقط.",
+    "مراجعة تاريخية بحد ثابت، دفعات 50 مستندًا."
   ],
   "notesEn": [
-    "Opt-in sequential reading with pause, resume and cycle progress.",
-    "No server or manual billing changes."
+    "Scheduled read-only background synchronization.",
+    "Fixed historical cutoff, 50-document batches."
   ],
-  "cacheToken": "petatoe-pwa-18-56-163-daftra-auto-sync"
+  "cacheToken": "petatoe-pwa-18-56-164-daftra-background-sync"
 }

@@ -35,3 +35,7 @@ html[data-theme="dark"] .daftra-foundation-view{--df-bg:#14263b;--df-border:#344
 #daftraCenterView .daftra-read-dialog p{color:var(--df-muted);line-height:1.7}
 @media(max-width:900px){#daftraCenterView .daftra-read-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){#daftraCenterView .daftra-read-metrics{grid-template-columns:minmax(0,1fr)}}
+
+/* E.03E: explicit scoped disabled styling and header contrast. */
+#daftraCenterView #daftraReadSync button:disabled{opacity:.45!important;cursor:not-allowed!important;filter:grayscale(.7);pointer-events:none}
+#daftraCenterView .daftra-engine-table thead tr th{color:#fff!important;background:#173f70!important;-webkit-text-fill-color:#fff!important}

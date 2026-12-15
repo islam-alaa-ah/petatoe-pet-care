@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-163-daftra-auto-sync";
+const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-background-sync";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
