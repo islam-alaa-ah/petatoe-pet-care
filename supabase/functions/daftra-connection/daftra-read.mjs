@@ -1,0 +1,22 @@
+// Server-only read adapter. No write transport or browser entry point.
+const endpoints=Object.freeze({catalog:'/api2/products',taxes:'/api2/taxes/1.json',stores:'/api2/stores',treasuries:'/api2/treasuries.json',sources:'/v2/api/entity/order_source/list/1',gateways:'/v2/api/entity/site_payment_gateway/list/1',invoices:'/api2/invoices',clients:'/api2/clients',payments:'/api2/invoice_payments.json',refunds:'/api2/refund_receipts.json',requisitions:'/api2/requisitions',stock:'/api2/stock_transactions'});
+const origins=Object.freeze({sandbox:'https://dev-islam-alaa-106.daftra.me',production:'https://petatoecare.daftra.com'});
+const positive=(v)=>{if(!/^[1-9]\d{0,8}$/.test(String(v)))throw Error('INVALID_QUERY');return String(v)};
+export function buildReadURL(environment,resource,{page=1,storeId,productId}={}){
+ if(!Object.hasOwn(origins,environment)||!Object.hasOwn(endpoints,resource))throw Error('READ_ROUTE_DENIED');
+ const u=new URL(endpoints[resource],origins[environment]);u.searchParams.set('page',positive(page));u.searchParams.set(['gateways','sources'].includes(resource)?'per_page':'limit','100');u.searchParams.set('request_branch_id','1');
+ if(resource==='requisitions'){if(storeId===undefined)throw Error('STORE_REQUIRED');u.searchParams.set('store_id',positive(storeId));}else if(storeId!==undefined)throw Error('INVALID_QUERY');
+ if(resource==='stock'){if(productId===undefined)throw Error('PRODUCT_REQUIRED');u.searchParams.set('product_id',positive(productId));}else if(productId!==undefined)throw Error('INVALID_QUERY');
+ if(['invoices','refunds'].includes(resource))u.searchParams.set('recursive','1');return u.href;
+}
+export function createReadAdapter({environment,key,fetcher=fetch,timeoutMs=10000}){
+ if(!Object.hasOwn(origins,environment)||typeof key!=='string'||!key.trim()||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw Error('CONFIG_HOLD');
+ return Object.freeze({async read(resource,query){const url=buildReadURL(environment,resource,query);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{const r=await fetcher(url,{method:'GET',headers:{apikey:key.trim(),Accept:'application/json'},redirect:'error',cache:'no-store',signal:controller.signal});if(!r.ok)return {ok:false,code:'HTTP_'+r.status};if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return {ok:false,code:'FORMAT_HOLD'};
+ const reader=r.body?.getReader();if(!reader)return {ok:false,code:'FORMAT_HOLD'};let size=0;const decoder=new TextDecoder();let raw='';try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4194304){await reader.cancel();return {ok:false,code:'SIZE_HOLD'};}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
+ let data;try{data=JSON.parse(raw);}catch{return {ok:false,code:'FORMAT_HOLD'};}
+ // Endpoint-specific normalization remains a separate gate. Never equate HTTP 200 with successful operation.
+ if(!data||typeof data!=='object'||Array.isArray(data)||data.result==='failed'||data.success===false||Number(data.code)>=400)return {ok:false,code:'UPSTREAM_HOLD'};
+ return {ok:true,data};
+ }catch{return {ok:false,code:controller.signal.aborted?'TIMEOUT_HOLD':'NETWORK_HOLD'};}finally{clearTimeout(timer);}}});
+}

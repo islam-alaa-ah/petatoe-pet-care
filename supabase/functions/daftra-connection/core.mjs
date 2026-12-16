@@ -1,0 +1,46 @@
+import {createReadAdapter} from './daftra-read.mjs';
+import {collectResource} from './catalog-snapshot.mjs';
+import {reviewPaymentRoutes} from './mapping-preflight.mjs';
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
+const id=v=>typeof v==='string'&&/^[1-9]\d{0,14}$/.test(v);
+const dec=v=>typeof v==='string'&&/^\d{1,12}(?:\.\d{1,6})?$/.test(v);
+const norm=v=>typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/gu,' '):'';
+const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
+const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllowed:false,localConfirmationAllowed:false}),{status,headers});
+const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
+const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
+function validScope(s,b){return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&dec(s.gross)&&dec(s.net)&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&dec(l.quantity)&&Number(l.quantity)>0&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
+export function createConnectionHandler({authenticate,readScope,getKey,fetcher=fetch,timeoutMs=5000}={}){
+ if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
+ return async req=>{
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+  if(req.method!=='POST')return reply({code:'METHOD_NOT_ALLOWED'},405);
+  const token=req.headers.get('authorization');if(!token||!/^Bearer [^\s]+$/.test(token))return reply({code:'UNAUTHORIZED'},401);
+  try{
+   const caller=await authenticate(token);if(!caller)return reply({code:'UNAUTHORIZED'},401);
+   if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return reply({code:'INPUT_HOLD'},415);
+   const reader=req.body?.getReader();if(!reader)return reply({code:'INPUT_HOLD'},400);
+   let n=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>1024){await reader.cancel();return reply({code:'INPUT_HOLD'},413);}chunks.push(value);}
+   let body;try{const bytes=new Uint8Array(n);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return reply({code:'INPUT_HOLD'},400);}
+   if(!body||Array.isArray(body)||Object.keys(body).length!==2||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+   const {data:s,error}=await readScope(caller,{p_request:body.requestId,p_visit:body.visitId});
+   if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
+   if(!validScope(s,body))return reply({code:'CRM_SCOPE_HOLD'},503);
+   const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
+   const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
+   // Existing bounded, read-only transport. At most three pages per resource; no retry or dispatch.
+   const results=Object.fromEntries(await Promise.all(resources.map(async r=>[r,await collectResource(adapter,r,{maxPages:3})])));
+   const rows=r=>results[r].state==='read_complete'?results[r].rows:[];
+   const itemMatches=s.lines.filter(l=>{const x=unique(rows('catalog'),l.candidateId);return l.active&&x&&norm(l.candidateName)&&norm(x.name)===norm(l.candidateName)&&String(x.branch_id)==='1'&&String(x.deactivate)==='0'&&String(x.tax1)==='1'&&(x.tax2===null||String(x.tax2)==='0');}).length;
+   const source=unique(rows('sources'),s.sourceId);const store=unique(rows('stores'),s.storeId);
+   const sourceMatched=!!source&&String(source.status)==='1'&&String(source.branch_id)==='1'&&!!norm(s.sourceName)&&norm(source.name)===norm(s.sourceName);
+   const storeMatched=!!store&&String(store.branch_id)==='1'&&((s.storeId==='2'&&norm(store.name)==='VAN A')||(s.storeId==='3'&&norm(store.name)==='VAN B'));
+   const tax=unique(rows('taxes'),'1');const taxMatched=!!tax&&Number(tax.value)===15&&String(tax.included)==='1'&&String(tax.is_active)==='1'&&Number(s.taxRate)===15;
+   const payment=reviewPaymentRoutes(rows('gateways'),rows('treasuries'));
+   const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
+   const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
+   const complete=resources.every(r=>results[r].state==='read_complete');
+   return reply({code:complete?'P09_CONNECTION_READ_COMPLETE':'P09_CONNECTION_READ_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,executionDate:s.executionDate,gross:s.gross,net:s.net,existingInvoice:s.existingInvoice,customerLink:s.customerLinkCount===1?'local_link_present':s.customerLinkCount===0?'missing':'conflict',customerRemoteVerified:false,items:{matched:itemMatches,total:s.lines.length},sourceMatched,storeMatched,taxMatched,routesMatched,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
+  }catch{return reply({code:'CONNECTION_HOLD'},503);}
+ };
+}
