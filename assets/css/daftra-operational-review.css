@@ -1,0 +1,23 @@
+/* P09.06 RC — isolated review panel, inherited light/dark palette */
+#p0906OperationalReview{border-top:1px solid var(--df-border);margin-top:22px;padding:18px 0;min-width:0;color:var(--df-text)}
+#p0906OperationalReview[hidden]{display:none!important}
+#p0906OperationalReview .p0906-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#p0906OperationalReview .p0906-heading h4{margin:0;font-size:1.05rem}
+#p0906OperationalReview .p0906-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#p0906OperationalReview .p0906-group{margin:14px 0}
+#p0906OperationalReview .p0906-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#p0906OperationalReview .p0906-info{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--df-border);min-width:0}
+#p0906OperationalReview .p0906-info span{font-size:.85rem;color:var(--df-muted)}
+#p0906OperationalReview .p0906-info strong{font-size:.9rem;overflow-wrap:anywhere}
+#p0906OperationalReview .p0906-group p{margin:10px 0;line-height:1.5}
+#p0906OperationalReview .daftra-engine-table-wrap{max-width:100%;overflow:auto}
+@media(max-width:767px){#p0906OperationalReview .p0906-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#p0906OperationalReview .p0906-details{grid-template-columns:1fr}#p0906OperationalReview .p0906-heading button{width:100%}}
+
+/* R21: scoped confirmation layout, inherits current light/dark theme. */
+.p09-confirmation .p09-confirmation-options,.p09-confirmation .p09-confirmation-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-block:.75rem}
+.p09-confirmation .p09-confirmation-status{grid-template-columns:repeat(3,minmax(0,1fr));}
+.p09-confirmation .p09-confirmation-option,.p09-confirmation .p09-confirmation-status>div{display:flex;flex-direction:column;gap:.4rem;padding:.75rem;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);border-radius:.65rem;min-width:0;overflow-wrap:anywhere;}
+.p09-confirmation .p09-confirmation-option small,.p09-confirmation .p09-confirmation-status span{font-size:.82em;opacity:.82;line-height:1.5;}
+.p09-confirmation .p09-confirmation-option button{align-self:start;cursor:not-allowed;}
+.p09-confirmation .p09-confirmation-status strong{font-size:.9em;line-height:1.5;}
+@media(max-width:640px){.p09-confirmation .p09-confirmation-options,.p09-confirmation .p09-confirmation-status{grid-template-columns:minmax(0,1fr);}}
