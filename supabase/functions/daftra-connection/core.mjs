@@ -51,7 +51,9 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const itemMatches=s.lines.filter(l=>{const x=unique(rows('catalog'),l.candidateId);return l.active&&x&&norm(l.candidateName)&&norm(x.name)===norm(l.candidateName)&&String(x.branch_id)==='1'&&String(x.deactivate)==='0'&&String(x.tax1)==='1'&&(x.tax2===null||String(x.tax2)==='0');}).length;
    const source=unique(rows('sources'),s.sourceId);const store=unique(rows('stores'),s.storeId);
    const sourceMatched=!!source&&String(source.status)==='1'&&String(source.branch_id)==='1'&&!!norm(s.sourceName)&&norm(source.name)===norm(s.sourceName);
-   const storeMatched=!!store&&String(store.branch_id)==='1'&&((s.storeId==='2'&&norm(store.name)==='VAN A')||(s.storeId==='3'&&norm(store.name)==='VAN B'));
+   const storeRoutes={'1':{id:'2',name:'VAN A - AXB 2558'},'2':{id:'3',name:'VAN B - SXB 6066'}};
+   const storeRoute=Object.hasOwn(storeRoutes,s.sourceId)?storeRoutes[s.sourceId]:null;
+   const storeMatched=sourceMatched&&!!store&&!!storeRoute&&s.storeId===storeRoute.id&&String(store.branch_id)==='1'&&String(store.active)==='1'&&norm(store.name)===storeRoute.name;
    const tax=unique(rows('taxes'),'1');const taxMatched=!!tax&&Number(tax.value)===15&&String(tax.included)==='1'&&String(tax.is_active)==='1'&&Number(s.taxRate)===15;
    const payment=reviewPaymentRoutes(rows('gateways'),rows('treasuries'));
    const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
