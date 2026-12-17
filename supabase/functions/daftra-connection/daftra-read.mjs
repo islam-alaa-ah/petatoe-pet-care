@@ -1,10 +1,10 @@
 // Server-only read adapter. No write transport or browser entry point.
-const endpoints=Object.freeze({catalog:'/api2/products',taxes:'/api2/taxes/1.json',stores:'/api2/stores',treasuries:'/api2/treasuries.json',sources:'/v2/api/entity/order_source/list/1',gateways:'/v2/api/entity/site_payment_gateway/list/1',invoices:'/api2/invoices',clients:'/api2/clients',payments:'/api2/invoice_payments.json',refunds:'/api2/refund_receipts.json',requisitions:'/api2/requisitions',stock:'/api2/stock_transactions'});
+const endpoints=Object.freeze({catalog:'/api2/products',taxes:'/api2/taxes.json',stores:'/api2/stores',treasuries:'/api2/treasuries.json',sources:'/v2/api/entity/order_sources/list/1',gateways:'/v2/api/entity/site_payment_gateway/list/1',invoices:'/api2/invoices',clients:'/api2/clients',payments:'/api2/invoice_payments.json',refunds:'/api2/refund_receipts.json',requisitions:'/api2/requisitions',stock:'/api2/stock_transactions'});
 const origins=Object.freeze({sandbox:'https://dev-islam-alaa-106.daftra.me',production:'https://petatoecare.daftra.com'});
 const positive=(v)=>{if(!/^[1-9]\d{0,8}$/.test(String(v)))throw Error('INVALID_QUERY');return String(v)};
 export function buildReadURL(environment,resource,{page=1,storeId,productId}={}){
  if(!Object.hasOwn(origins,environment)||!Object.hasOwn(endpoints,resource))throw Error('READ_ROUTE_DENIED');
- const u=new URL(endpoints[resource],origins[environment]);u.searchParams.set('page',positive(page));u.searchParams.set(['gateways','sources'].includes(resource)?'per_page':'limit','100');u.searchParams.set('request_branch_id','1');
+ const u=new URL(endpoints[resource],origins[environment]);if(resource==='taxes'){if(positive(page)!=='1')throw Error('INVALID_QUERY');}else{u.searchParams.set('page',positive(page));u.searchParams.set(['gateways','sources'].includes(resource)?'per_page':'limit','100');}u.searchParams.set('request_branch_id','1');
  if(resource==='requisitions'){if(storeId===undefined)throw Error('STORE_REQUIRED');u.searchParams.set('store_id',positive(storeId));}else if(storeId!==undefined)throw Error('INVALID_QUERY');
  if(resource==='stock'){if(productId===undefined)throw Error('PRODUCT_REQUIRED');u.searchParams.set('product_id',positive(productId));}else if(productId!==undefined)throw Error('INVALID_QUERY');
  if(['invoices','refunds'].includes(resource))u.searchParams.set('recursive','1');return u.href;
