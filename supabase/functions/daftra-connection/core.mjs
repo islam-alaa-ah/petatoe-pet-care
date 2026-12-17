@@ -1,3 +1,4 @@
+import {buildInvoiceReview} from './invoice-payment-builder.mjs';
 import {reviewCustomer} from './customer-preflight.mjs';
 import {reviewAppointmentFinancials} from './appointment-financial-review.mjs';
 import {createReadAdapter} from './daftra-read.mjs';
@@ -12,7 +13,7 @@ const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllo
 const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
 const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
 function validScope(s,b){const pending=s?.quantityState==='pending_confirmation';return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&(pending?s.gross===null&&s.net===null:(s.quantityState===undefined||s.quantityState==='executed_recorded')&&dec(s.gross)&&dec(s.net))&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&(pending?l.quantity===null:dec(l.quantity)&&Number(l.quantity)>0)&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
-export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
+export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
  if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
  return async req=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -52,10 +53,12 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     return reply({...await reviewCustomer(s,adapter),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
    const financialReview=body?.action==='financial_preflight';
-   if(!body||Array.isArray(body)||Object.keys(body).length!==(financialReview?3:2)||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
-   const {data:s,error}=await readScope(caller,{p_request:body.requestId,p_visit:body.visitId});
+   const invoiceReview=body?.action==='invoice_preflight';
+   if(invoiceReview&&typeof readInvoiceScope!=='function')return reply({code:'CONFIG_HOLD'},503);
+   if(!body||Array.isArray(body)||Object.keys(body).length!==((financialReview||invoiceReview)?3:2)||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+   const {data:s,error}=await (invoiceReview?readInvoiceScope:readScope)(caller,{p_request:body.requestId,p_visit:body.visitId});
    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
-   if(!validScope(s,body))return reply({code:'CRM_SCOPE_HOLD'},503);
+   if(!validScope(s,body)||(invoiceReview&&s.invoiceScopeCode!=='P09_INVOICE_SCOPE'))return reply({code:'CRM_SCOPE_HOLD'},503);
    const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
    const adapter=createReadAdapter({environment:'production',key,sourceTokenProvider:getSourceToken,fetcher,timeoutMs});
    // Existing bounded, read-only transport. At most three pages per resource; no retry or dispatch.
@@ -72,6 +75,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
    const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
    const complete=resources.every(r=>results[r].state==='read_complete');
+   if(invoiceReview)return reply(buildInvoiceReview(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
    if(financialReview)return reply(reviewAppointmentFinancials(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
    return reply({code:complete?'P09_CONNECTION_READ_COMPLETE':'P09_CONNECTION_READ_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,executionDate:s.executionDate,quantityState:s.quantityState??'executed_recorded',financialPreviewReady:s.quantityState!=='pending_confirmation',gross:s.gross,net:s.net,existingInvoice:s.existingInvoice,customerLink:s.customerLinkCount===1?'local_link_present':s.customerLinkCount===0?'missing':'conflict',customerRemoteVerified:false,items:{matched:itemMatches,total:s.lines.length},sourceMatched,storeMatched,taxMatched,routesMatched,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
   }catch{return reply({code:'CONNECTION_HOLD'},503);}
