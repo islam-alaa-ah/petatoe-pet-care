@@ -19,8 +19,14 @@ export async function reviewRemoteDuplicate(s,adapter,{maxPages=8}={}){
   let total,pages;const seen=new Set();
   try{for(let page=1;page<=maxPages;page++){
    const r=await adapter.read('invoice_headers',{page,...filter});const b=r?.data,p=b?.pagination;
-   if(!r?.ok||!b||('result' in b&&b.result!=='successful')||('code' in b&&Number(b.code)!==200)||!Array.isArray(b.data)||!p||![p.page,p.page_count,p.total_results].every(count)||Number(p.page)!==page)return false;
-   const t=Number(p.total_results),pc=Number(p.page_count);
+   if(!r?.ok||!b||('result' in b&&b.result!=='successful')||('code' in b&&Number(b.code)!==200)||!Array.isArray(b.data)||!p||![p.page,p.page_count,p.total_results].every(count))return false;
+   const t=Number(p.total_results),pc=Number(p.page_count),returnedPage=Number(p.page);
+   // Daftra returns page=0/page_count=0 for a valid empty first-page search.
+   // Never accept a zero page after a nonempty page, or contradictory metadata.
+   if(returnedPage===0)return page===1&&pc===0&&t===0&&b.data.length===0&&p.next==null&&p.prev==null;
+   if(returnedPage!==page)return false;
+   if(t===0&&(b.data.length!==0||pc>1||p.next!=null||p.prev!=null))return false;
+   if(t>0&&pc===0)return false;
    if((page>1&&(t!==total||pc!==pages))||page>Math.max(1,pc)||(pc===0&&t!==0))return false;
    total=t;pages=pc;
    for(const entry of b.data){const x=entry?.Invoice;
