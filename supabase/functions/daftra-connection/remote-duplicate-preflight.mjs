@@ -1,6 +1,6 @@
 import {reviewDuplicate} from './duplicate-preflight.mjs';
 import {phone} from './customer-preflight.mjs';
-const BUILD_TAG='P09_STEP02E_B1_2_DIAGNOSTICS';
+const BUILD_TAG='P09_STEP02E_B1_3_EMPTY_RESPONSE_FIX';
 const adapterCodes=new Set(['FORMAT_HOLD','SIZE_HOLD','UPSTREAM_HOLD','TIMEOUT_HOLD','NETWORK_HOLD','SOURCE_OAUTH_REQUIRED']);
 const safeCount=v=>count(v)?Number(v):null;
 const safeHttp=v=>Number.isInteger(v)&&v>=100&&v<=599?v:null;
@@ -37,7 +37,15 @@ export async function reviewRemoteDuplicate(s,adapter,{maxPages=8}={}){
    if(!b||typeof b!=='object')return fail('BODY_INVALID');
    if('result' in b&&b.result!=='successful')return fail('RESULT_NOT_SUCCESSFUL');
    if('code' in b&&Number(b.code)!==200)return fail('ENVELOPE_CODE_NOT_200');
-   if(!Array.isArray(b.data))return fail('DATA_NOT_ARRAY');
+   // Normalize only explicitly empty payloads with independently consistent success metadata.
+   const raw=b.data;
+   d.dataShape=!Object.hasOwn(b,'data')?'missing':raw===null?'null':Array.isArray(raw)?'array':typeof raw==='object'&&Object.keys(raw).length===0?'empty_object':typeof raw==='object'?'object':typeof raw;
+   d.emptyDataNormalized=false;
+   if(!Array.isArray(raw)){
+    const knownEmpty=Object.hasOwn(b,'data')&&(raw===null||(raw!==null&&typeof raw==='object'&&Object.getPrototypeOf(raw)===Object.prototype&&Object.keys(raw).length===0));
+    if(!knownEmpty||d.httpStatus!==200||b.result!=='successful'||!['200',200].includes(b.code)||b.success===false||page!==1||!p||![p.page,p.page_count,p.total_results].every(count)||Number(p.page)!==0||Number(p.page_count)!==0||Number(p.total_results)!==0||p.next!=null||p.prev!=null)return fail('DATA_NOT_ARRAY');
+    d.emptyDataNormalized=true;d.dataCount=0;return true;
+   }
    if(!p||![p.page,p.page_count,p.total_results].every(count))return fail('PAGINATION_INVALID');
    const t=Number(p.total_results),pc=Number(p.page_count),returnedPage=Number(p.page);
    // Daftra returns page=0/page_count=0 for a valid empty first-page search.
