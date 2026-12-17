@@ -10,12 +10,12 @@ export async function collectResource(adapter,resource,{maxPages=20}={}){
  const r=await adapter.read(resource,{page});if(!r.ok)return hold(r.code);
  const b=r.data;
  if(resource==='taxes'){
- if(b.result!=='successful'||Number(b.code)!==200||!Array.isArray(b.data)||!b.pagination)return hold('TAX_ENVELOPE_HOLD');
+ if((b.result!=null&&b.result!=='successful')||(b.code!=null&&Number(b.code)!==200)||!Array.isArray(b.data)||!b.pagination)return hold('TAX_ENVELOPE_HOLD');
  const p=b.pagination;if(int(p.page)!==1||![0,1].includes(int(p.page_count))|| (p.total_results!=null&&int(p.total_results)!==b.data.length)||p.next!=null||p.prev!=null)return hold('PAGINATION_HOLD');
  for(const entry of b.data){const row=entry?.Tax;if(!row||typeof row!=='object'||Array.isArray(row))return hold('ROW_HOLD');const id=int(row.id);if(!id||seen.has(id))return hold('DUPLICATE_HOLD');seen.add(id);if(row.branch_id!=null&&int(row.branch_id)!==1)return hold('BRANCH_HOLD');const safe={};for(const k of fields.taxes)if(Object.hasOwn(row,k)){const v=row[k];if(v!==null&&!['number','boolean','string'].includes(typeof v))return hold('ROW_HOLD');safe[k]=v;}rows.push(safe);}
  const t=rows.find(x=>Number(x.id)===1);if(!t||t.value==null||Number(t.value)!==15||String(t.is_active)!=='1'||String(t.included)!=='1')return hold('TAX_DEFINITION_HOLD');return {state:'read_complete',rows};}
- if(['gateways','sources'].includes(resource)&&Array.isArray(b.data)&&Object.hasOwn(b,'current_page')){
- const t=int(b.total),n=int(b.last_page),per=int(b.per_page);if(!per||int(b.current_page)!==page||n>maxPages||page>Math.max(1,n)||(page>1&&(t!==total||n!==pages))||n!==Math.max(1,Math.ceil(t/per))&&!(t===0&&n===0))return hold('PAGINATION_HOLD');total=t;pages=n;
+ if(['gateways','sources'].includes(resource)&&Array.isArray(b.data)&&(Object.hasOwn(b,'current_page')||Object.hasOwn(b.pagination??{},'current_page'))){
+ const pg=Object.hasOwn(b,'current_page')?b:b.pagination;const t=int(pg.total),n=int(pg.last_page),per=int(pg.per_page);if(!per||int(pg.current_page)!==page||n>maxPages||page>Math.max(1,n)||(page>1&&(t!==total||n!==pages))||n!==Math.max(1,Math.ceil(t/per))&&!(t===0&&n===0))return hold('PAGINATION_HOLD');total=t;pages=n;
  if(b.data.length!==Math.min(per,Math.max(0,t-(page-1)*per)))return hold('COUNT_HOLD');
  for(const row of b.data){if(!row||typeof row!=='object'||Array.isArray(row))return hold('ROW_HOLD');const id=int(row.id);if(!id||seen.has(id))return hold('DUPLICATE_HOLD');seen.add(id);if(row.branch_id!=null&&int(row.branch_id)!==1)return hold('BRANCH_HOLD');const safe={};for(const k of fields[resource])if(Object.hasOwn(row,k)){const v=row[k];if(v!==null&&!['number','boolean','string'].includes(typeof v))return hold('ROW_HOLD');safe[k]=v;}rows.push(safe);}
  if(page===Math.max(1,n))return rows.length===t?{state:'read_complete',rows}:hold('COUNT_HOLD');continue;

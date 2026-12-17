@@ -29,7 +29,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'MODE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
     if(gate?.code!=='P09_CONNECTION_CHECK_SCOPE'||gate.mode!=='manual'||gate.revision!==4||gate.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
     const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
-    const adapter=createReadAdapter({environment:'production',key,sourceToken:getSourceToken(),fetcher,timeoutMs});
+    const adapter=createReadAdapter({environment:'production',key,sourceTokenProvider:getSourceToken,fetcher,timeoutMs});
     const results=Object.fromEntries(await Promise.all(resources.map(async r=>[r,await collectResource(adapter,r,{maxPages:3})])));
     // Probe client endpoint without returning any customer information.
     const client=await adapter.read('clients',{page:1});
@@ -44,7 +44,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
    if(!validScope(s,body))return reply({code:'CRM_SCOPE_HOLD'},503);
    const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
-   const adapter=createReadAdapter({environment:'production',key,sourceToken:getSourceToken(),fetcher,timeoutMs});
+   const adapter=createReadAdapter({environment:'production',key,sourceTokenProvider:getSourceToken,fetcher,timeoutMs});
    // Existing bounded, read-only transport. At most three pages per resource; no retry or dispatch.
    const results=Object.fromEntries(await Promise.all(resources.map(async r=>[r,await collectResource(adapter,r,{maxPages:3})])));
    const rows=r=>results[r].state==='read_complete'?results[r].rows:[];
