@@ -1,3 +1,4 @@
+import {reviewVatRounding} from './vat-rounding-review.mjs';
 // Internal read-only draft, never a Daftra API payload. Exact integer arithmetic.
 const scale=1000000n;
 function decimal(v){if(typeof v!=='string'||!/^\d{1,12}(?:\.\d{1,6})?$/.test(v))return null;const [a,b='']=v.split('.');return BigInt(a)*scale+BigInt(b.padEnd(6,'0'));}
@@ -38,5 +39,5 @@ export function buildInvoiceReview(s,e){
  else {const [methodId,treasuryId]=routes[c.method];payment={amount:money(a),payments:[{amount:money(a),date:c.date,methodId,treasuryId}],authority:'single_visit_collection_snapshot',provisional:true};}
  // A cumulative snapshot cannot prove immutable individual collection events.
  hold('COLLECTION_EVENT_HISTORY_UNVERIFIED');hold('CUSTOMER_REMOTE_VERIFICATION_REQUIRED');hold('MAPPING_APPROVAL_REQUIRED');hold('REMOTE_DUPLICATE_CHECK_REQUIRED');hold('POSTING_NOT_VERIFIED');
- return {code:'P09_INVOICE_PAYMENT_PREFLIGHT_REVIEW',requestId:s.requestId,visitId:s.visitId,mode:s.mode,revision:s.revision,quantityState:s.quantityState,invoiceDraft:invoice,paymentDraft:payment,blockers:[...blockers],writeAttempts:0,dispatchAllowed:false,localConfirmationAllowed:false,financialPostingVerified:false,mappingApproved:false};
+ return {code:'P09_INVOICE_PAYMENT_PREFLIGHT_REVIEW',requestId:s.requestId,visitId:s.visitId,mode:s.mode,revision:s.revision,quantityState:s.quantityState,invoiceDraft:invoice,paymentDraft:payment,vatRoundingReview:reviewVatRounding(s,e),blockers:[...blockers],writeAttempts:0,dispatchAllowed:false,localConfirmationAllowed:false,financialPostingVerified:false,mappingApproved:false};
 }
