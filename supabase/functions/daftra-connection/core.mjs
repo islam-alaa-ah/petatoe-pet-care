@@ -57,14 +57,14 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
     return reply({...await reviewRemoteDuplicate(s,adapter),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
-   if(body?.action==='remote_invoice_readback_preflight'||body?.action==='invoice_lifecycle_preflight'||body?.action==='linked_documents_preflight'||body?.action==='linked_documents_coverage_preflight'){
+   if(body?.action==='remote_invoice_readback_preflight'||body?.action==='invoice_lifecycle_preflight'||body?.action==='linked_documents_preflight'||body?.action==='linked_documents_coverage_preflight'||body?.action==='financial_recovery_preflight'){
     if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
     if(typeof readLedgerPlanScope!=='function'||typeof readPrivateInvoicePlan!=='function')return reply({code:'CONFIG_HOLD'},503);
     const args={p_request:body.requestId,p_visit:body.visitId};
     const {data:s,error}=await readLedgerPlanScope(caller,args);
     if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
     if(s?.code!=='P09_LEDGER_PLAN_SCOPE'||s.requestId!==body.requestId||s.visitId!==body.visitId||s.mode!=='manual'||s.revision!==4||s.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
-    const result=await reviewRemoteInvoice(s,async()=>{const x=await readPrivateInvoicePlan(caller,args);if(x.error)throw Error('PRIVATE_PLAN_HOLD');return x.data;},()=>createReadAdapter({environment:'production',key:getKey(),fetcher,timeoutMs}),{lifecycle:body.action!=='remote_invoice_readback_preflight',linked:['linked_documents_preflight','linked_documents_coverage_preflight'].includes(body.action),coverage:body.action==='linked_documents_coverage_preflight'});
+    const result=await reviewRemoteInvoice(s,async()=>{const x=await readPrivateInvoicePlan(caller,args);if(x.error)throw Error('PRIVATE_PLAN_HOLD');return x.data;},()=>createReadAdapter({environment:'production',key:getKey(),fetcher,timeoutMs}),{lifecycle:body.action!=='remote_invoice_readback_preflight',linked:['linked_documents_preflight','linked_documents_coverage_preflight','financial_recovery_preflight'].includes(body.action),coverage:['linked_documents_coverage_preflight','financial_recovery_preflight'].includes(body.action),consolidated:body.action==='financial_recovery_preflight'});
     // No raw plan, remote rows, remote IDs or secrets cross this API boundary.
     return reply({...result,requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
