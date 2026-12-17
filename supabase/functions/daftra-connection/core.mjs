@@ -1,3 +1,4 @@
+import {reviewRemoteInvoice} from './remote-invoice-readback.mjs';
 import {reviewInvoiceReconciliation} from './invoice-reconciliation.mjs';
 import {reviewRecovery} from './recovery-preflight.mjs';
 import {reviewRemoteDuplicate} from './remote-duplicate-preflight.mjs';
@@ -17,7 +18,7 @@ const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllo
 const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
 const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
 function validScope(s,b){const pending=s?.quantityState==='pending_confirmation';return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&(pending?s.gross===null&&s.net===null:(s.quantityState===undefined||s.quantityState==='executed_recorded')&&dec(s.gross)&&dec(s.net))&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&(pending?l.quantity===null:dec(l.quantity)&&Number(l.quantity)>0)&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
-export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,readLedgerPlanScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
+export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,readLedgerPlanScope,readPrivateInvoicePlan,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
  if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
  return async req=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -55,6 +56,17 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED'},503);
     const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
     return reply({...await reviewRemoteDuplicate(s,adapter),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
+   }
+   if(body?.action==='remote_invoice_readback_preflight'){
+    if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+    if(typeof readLedgerPlanScope!=='function'||typeof readPrivateInvoicePlan!=='function')return reply({code:'CONFIG_HOLD'},503);
+    const args={p_request:body.requestId,p_visit:body.visitId};
+    const {data:s,error}=await readLedgerPlanScope(caller,args);
+    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
+    if(s?.code!=='P09_LEDGER_PLAN_SCOPE'||s.requestId!==body.requestId||s.visitId!==body.visitId||s.mode!=='manual'||s.revision!==4||s.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
+    const result=await reviewRemoteInvoice(s,async()=>{const x=await readPrivateInvoicePlan(caller,args);if(x.error)throw Error('PRIVATE_PLAN_HOLD');return x.data;},()=>createReadAdapter({environment:'production',key:getKey(),fetcher,timeoutMs}));
+    // No raw plan, remote rows, remote IDs or secrets cross this API boundary.
+    return reply({...result,requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
    if(body?.action==='ledger_plan_preflight'){
     if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
