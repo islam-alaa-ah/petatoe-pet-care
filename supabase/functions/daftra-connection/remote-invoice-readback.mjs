@@ -1,3 +1,4 @@
+import {reviewLinkedDocuments} from './linked-documents.mjs';
 import {reviewInvoiceLifecycle} from './invoice-lifecycle.mjs';
 import {reconcileInvoice} from './invoice-readback.mjs';
 import {reviewRecovery} from './recovery-preflight.mjs';
@@ -23,9 +24,10 @@ export function validateStoredIntent(e,requestId,visitId){try{
  }catch{return null;}}
 const headerFields=['id','po_number','notes','client_id','store_id','order_source_id','branch_id','date','currency_code','draft','type','no','deleted_at','summary_total','summary_subtotal','summary_discount','discount','discount_amount','adjustment_value','shipping_amount','retention_value'];
 function normalize(entry){const x=entry?.Invoice;if(!obj(x)||!headerFields.every(k=>Object.hasOwn(x,k))||!id(String(x.id))||String(x.branch_id)!=='1'||!date(x.date))return null;const row={...x};for(const k of ['InvoiceItem','InvoiceTax']){if(Object.hasOwn(x,k)&&Object.hasOwn(entry,k))return null;row[k]=Object.hasOwn(x,k)?x[k]:entry[k];if(!Array.isArray(row[k]))return null;}if(!row.InvoiceItem.every(l=>obj(l)&&['id','invoice_id','store_id','product_id','tax1','tax2','quantity','unit_price','discount','discount_type'].every(k=>Object.hasOwn(l,k)))||!row.InvoiceTax.every(t=>obj(t)&&['invoice_id','included','tax_id','invoice_value'].every(k=>Object.hasOwn(t,k))))return null;return row;}
-export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8,lifecycle=false}={}){
+export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8,lifecycle=false,linked=false}={}){
  const r=reviewRecovery({...scope,code:'P09_DUPLICATE_SCOPE'}), b={...base(),ledgerState:r.ledgerState??null,ledgerOperationCount:r.ledgerOperationCount??null};
  if(lifecycle)Object.assign(b,{code:'P09_INVOICE_LIFECYCLE_REVIEW',buildTag:'P09_STEP02F_B4_LIFECYCLE_SCREEN',lifecycleHeaderVerified:false,linkedDocumentsVerified:false,zatcaVerified:false,lifecycleVerified:false,unlockAllowed:false,replacementAllowed:false,lifecycleReason:'NOT_EVALUATED'});
+ if(linked)Object.assign(b,{code:"P09_LINKED_DOCUMENTS_REVIEW",buildTag:"P09_STEP02F_B4_2_LINKED_SCREEN",linkedSearchComplete:false,linkedCandidateCount:0,linkedReason:"NOT_EVALUATED"});
  const hold=(reason,extra={})=>({...b,...extra,reason,nextAction:'MANUAL_REVIEW'});
  if(r.reason==='EVIDENCE_INVALID')return hold('EVIDENCE_INVALID');
  if(r.reason==='NO_EXISTING_OPERATION'&&scope.planReason==='NO_EXISTING_OPERATION'&&scope.storedPlanIntegrityVerified===false)return {...b,status:'REVIEW_REQUIRED',reason:'NO_EXISTING_OPERATION',nextAction:'RETURN_TO_DUPLICATE_PREFLIGHT'};
@@ -57,6 +59,7 @@ export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8
  const life=lifecycle?reviewInvoiceLifecycle(candidates[0]):{};
  if(lifecycle)Object.assign(extra,life);
  const result=reconcileInvoice(intent,candidates,true);if(result.state!=='remote_verified')return hold('INVOICE_CONTENT_HOLD',extra);
+ if(linked&&life.lifecycleHeaderVerified===true){let links;try{links=await reviewLinkedDocuments(candidates[0],makeAdapter());}catch{links={linkedReason:'LINK_READ_HOLD'};}return hold(links.linkedReason,{...extra,...links,contentMatch:true,nextAction:'MANUAL_LINKED_DOCUMENT_REVIEW'});}
  if(lifecycle)return hold(life.lifecycleReason,{...extra,contentMatch:true,nextAction:'MANUAL_LIFECYCLE_REVIEW'});
  return {...b,...extra,status:'REVIEW_REQUIRED',reason:'CONTENT_MATCH_PROVISIONAL',contentMatch:true,nextAction:'VERIFY_DOCUMENT_LIFECYCLE_AND_UNITS'};
 }
