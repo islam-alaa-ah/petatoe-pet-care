@@ -9,5 +9,7 @@ Deno.serve(createConnectionHandler({
   return error||!data.user?null:caller;
  },
  readScope:(caller:ReturnType<typeof createClient>,args:{p_request:string,p_visit:string})=>caller.rpc('daftra_p09_connection_scope',args),
- getKey:()=>Deno.env.get('DAFTRA_API_KEY')
+ readConnectionScope:(caller:ReturnType<typeof createClient>)=>caller.rpc('daftra_p09_connection_check_scope'),
+ getKey:()=>Deno.env.get('DAFTRA_API_KEY'),
+ getSourceToken:()=>Deno.env.get('DAFTRA_SOURCE_OAUTH_TOKEN')
 }));

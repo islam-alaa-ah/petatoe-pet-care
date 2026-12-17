@@ -11,7 +11,7 @@ export async function collectResource(adapter,resource,{maxPages=20}={}){
  const b=r.data;
  if(resource==='taxes'){
  if(b.result!=='successful'||Number(b.code)!==200||!Array.isArray(b.data)||!b.pagination)return hold('TAX_ENVELOPE_HOLD');
- const p=b.pagination;if(int(p.page)!==1||int(p.page_count)!==1||int(p.total_results)!==b.data.length||p.next!=null)return hold('PAGINATION_HOLD');
+ const p=b.pagination;if(int(p.page)!==1||![0,1].includes(int(p.page_count))|| (p.total_results!=null&&int(p.total_results)!==b.data.length)||p.next!=null||p.prev!=null)return hold('PAGINATION_HOLD');
  for(const entry of b.data){const row=entry?.Tax;if(!row||typeof row!=='object'||Array.isArray(row))return hold('ROW_HOLD');const id=int(row.id);if(!id||seen.has(id))return hold('DUPLICATE_HOLD');seen.add(id);if(row.branch_id!=null&&int(row.branch_id)!==1)return hold('BRANCH_HOLD');const safe={};for(const k of fields.taxes)if(Object.hasOwn(row,k)){const v=row[k];if(v!==null&&!['number','boolean','string'].includes(typeof v))return hold('ROW_HOLD');safe[k]=v;}rows.push(safe);}
  const t=rows.find(x=>Number(x.id)===1);if(!t||t.value==null||Number(t.value)!==15||String(t.is_active)!=='1'||String(t.included)!=='1')return hold('TAX_DEFINITION_HOLD');return {state:'read_complete',rows};}
  if(['gateways','sources'].includes(resource)&&Array.isArray(b.data)&&Object.hasOwn(b,'current_page')){
@@ -27,4 +27,4 @@ export async function collectResource(adapter,resource,{maxPages=20}={}){
  if(!b.data.length||rows.length>=total)return hold('PAGINATION_HOLD');
  }return hold('PAGE_LIMIT_HOLD');}catch{return hold('FORMAT_HOLD');}
 }
-export async function collectSnapshot({environment,key,fetcher}){const adapter=createReadAdapter({environment,key,fetcher});const results={};for(const r of Object.keys(fields))results[r]=await collectResource(adapter,r);return {environment,observedAt:new Date().toISOString(),results,approvalGranted:false,dispatchAllowed:false,writeAttempts:0};}
+export async function collectSnapshot({environment,key,sourceToken,fetcher}){const adapter=createReadAdapter({environment,key,sourceToken,fetcher});const results={};for(const r of Object.keys(fields))results[r]=await collectResource(adapter,r);return {environment,observedAt:new Date().toISOString(),results,approvalGranted:false,dispatchAllowed:false,writeAttempts:0};}

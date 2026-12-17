@@ -9,10 +9,10 @@ export function buildReadURL(environment,resource,{page=1,storeId,productId}={})
  if(resource==='stock'){if(productId===undefined)throw Error('PRODUCT_REQUIRED');u.searchParams.set('product_id',positive(productId));}else if(productId!==undefined)throw Error('INVALID_QUERY');
  if(['invoices','refunds'].includes(resource))u.searchParams.set('recursive','1');return u.href;
 }
-export function createReadAdapter({environment,key,fetcher=fetch,timeoutMs=10000}){
+export function createReadAdapter({environment,key,sourceToken,fetcher=fetch,timeoutMs=10000}){
  if(!Object.hasOwn(origins,environment)||typeof key!=='string'||!key.trim()||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000)throw Error('CONFIG_HOLD');
- return Object.freeze({async read(resource,query){const url=buildReadURL(environment,resource,query);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
- try{const r=await fetcher(url,{method:'GET',headers:{apikey:key.trim(),Accept:'application/json'},redirect:'error',cache:'no-store',signal:controller.signal});if(!r.ok)return {ok:false,code:'HTTP_'+r.status};if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return {ok:false,code:'FORMAT_HOLD'};
+ return Object.freeze({async read(resource,query){const url=buildReadURL(environment,resource,query);if(resource==='sources'&&(typeof sourceToken!=='string'||!sourceToken.trim()||/\s/.test(sourceToken.trim())))return {ok:false,code:'SOURCE_OAUTH_REQUIRED'};const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{const r=await fetcher(url,{method:'GET',headers:{...(resource==='sources'?{Authorization:'Bearer '+sourceToken.trim()}:{apikey:key.trim()}),Accept:'application/json'},redirect:'error',cache:'no-store',signal:controller.signal});if(!r.ok)return {ok:false,code:'HTTP_'+r.status};if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))return {ok:false,code:'FORMAT_HOLD'};
  const reader=r.body?.getReader();if(!reader)return {ok:false,code:'FORMAT_HOLD'};let size=0;const decoder=new TextDecoder();let raw='';try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4194304){await reader.cancel();return {ok:false,code:'SIZE_HOLD'};}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
  let data;try{data=JSON.parse(raw);}catch{return {ok:false,code:'FORMAT_HOLD'};}
  // Endpoint-specific normalization remains a separate gate. Never equate HTTP 200 with successful operation.

@@ -10,7 +10,7 @@ const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllo
 const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
 const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
 function validScope(s,b){const pending=s?.quantityState==='pending_confirmation';return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&(pending?s.gross===null&&s.net===null:(s.quantityState===undefined||s.quantityState==='executed_recorded')&&dec(s.gross)&&dec(s.net))&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&(pending?l.quantity===null:dec(l.quantity)&&Number(l.quantity)>0)&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
-export function createConnectionHandler({authenticate,readScope,getKey,fetcher=fetch,timeoutMs=5000}={}){
+export function createConnectionHandler({authenticate,readScope,readConnectionScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
  if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
  return async req=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -22,12 +22,29 @@ export function createConnectionHandler({authenticate,readScope,getKey,fetcher=f
    const reader=req.body?.getReader();if(!reader)return reply({code:'INPUT_HOLD'},400);
    let n=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>1024){await reader.cancel();return reply({code:'INPUT_HOLD'},413);}chunks.push(value);}
    let body;try{const bytes=new Uint8Array(n);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return reply({code:'INPUT_HOLD'},400);}
+   if(body && !Array.isArray(body) && body.action==='connection_check'){
+    if(Object.keys(body).length!==1)return reply({code:'INPUT_HOLD'},400);
+    if(typeof readConnectionScope!=='function')return reply({code:'CONFIG_HOLD'},503);
+    const {data:gate,error}=await readConnectionScope(caller);
+    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'MODE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
+    if(gate?.code!=='P09_CONNECTION_CHECK_SCOPE'||gate.mode!=='manual'||gate.revision!==4||gate.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
+    const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
+    const adapter=createReadAdapter({environment:'production',key,sourceToken:getSourceToken(),fetcher,timeoutMs});
+    const results=Object.fromEntries(await Promise.all(resources.map(async r=>[r,await collectResource(adapter,r,{maxPages:3})])));
+    // Probe client endpoint without returning any customer information.
+    const client=await adapter.read('clients',{page:1});
+    const b=client.data;const clientOK=client.ok&&b?.result==='successful'&&Number(b.code)===200&&Array.isArray(b.data)&&b.data.every(x=>x?.Client&&/^[1-9]\d*$/.test(String(x.Client.id)))&&Number(b.pagination?.page)===1&&Number.isSafeInteger(Number(b.pagination?.total_results))&&Number(b.pagination.total_results)>=b.data.length;
+    const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
+    summary.clients={state:clientOK?'sample_read_complete':'hold',...(clientOK?{sampleCount:b.data.length}:{code:client.ok?'CLIENT_ENVELOPE_HOLD':client.code})};
+    const complete=clientOK&&resources.every(r=>results[r].state==='read_complete');
+    return reply({code:complete?'P09_CONNECTION_CHECK_COMPLETE':'P09_CONNECTION_CHECK_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',mode:gate.mode,revision:gate.revision,appointmentScopeVerified:false,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
+   }
    if(!body||Array.isArray(body)||Object.keys(body).length!==2||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
    const {data:s,error}=await readScope(caller,{p_request:body.requestId,p_visit:body.visitId});
    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
    if(!validScope(s,body))return reply({code:'CRM_SCOPE_HOLD'},503);
    const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED',crm:'connected'},503);
-   const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
+   const adapter=createReadAdapter({environment:'production',key,sourceToken:getSourceToken(),fetcher,timeoutMs});
    // Existing bounded, read-only transport. At most three pages per resource; no retry or dispatch.
    const results=Object.fromEntries(await Promise.all(resources.map(async r=>[r,await collectResource(adapter,r,{maxPages:3})])));
    const rows=r=>results[r].state==='read_complete'?results[r].rows:[];
