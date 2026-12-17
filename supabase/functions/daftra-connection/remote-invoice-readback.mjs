@@ -1,3 +1,4 @@
+import {reviewInvoiceLifecycle} from './invoice-lifecycle.mjs';
 import {reconcileInvoice} from './invoice-readback.mjs';
 import {reviewRecovery} from './recovery-preflight.mjs';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
@@ -22,8 +23,9 @@ export function validateStoredIntent(e,requestId,visitId){try{
  }catch{return null;}}
 const headerFields=['id','po_number','notes','client_id','store_id','order_source_id','branch_id','date','currency_code','draft','type','no','deleted_at','summary_total','summary_subtotal','summary_discount','discount','discount_amount','adjustment_value','shipping_amount','retention_value'];
 function normalize(entry){const x=entry?.Invoice;if(!obj(x)||!headerFields.every(k=>Object.hasOwn(x,k))||!id(String(x.id))||String(x.branch_id)!=='1'||!date(x.date))return null;const row={...x};for(const k of ['InvoiceItem','InvoiceTax']){if(Object.hasOwn(x,k)&&Object.hasOwn(entry,k))return null;row[k]=Object.hasOwn(x,k)?x[k]:entry[k];if(!Array.isArray(row[k]))return null;}if(!row.InvoiceItem.every(l=>obj(l)&&['id','invoice_id','store_id','product_id','tax1','tax2','quantity','unit_price','discount','discount_type'].every(k=>Object.hasOwn(l,k)))||!row.InvoiceTax.every(t=>obj(t)&&['invoice_id','included','tax_id','invoice_value'].every(k=>Object.hasOwn(t,k))))return null;return row;}
-export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8}={}){
+export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8,lifecycle=false}={}){
  const r=reviewRecovery({...scope,code:'P09_DUPLICATE_SCOPE'}), b={...base(),ledgerState:r.ledgerState??null,ledgerOperationCount:r.ledgerOperationCount??null};
+ if(lifecycle)Object.assign(b,{code:'P09_INVOICE_LIFECYCLE_REVIEW',buildTag:'P09_STEP02F_B4_LIFECYCLE_SCREEN',lifecycleHeaderVerified:false,linkedDocumentsVerified:false,zatcaVerified:false,lifecycleVerified:false,unlockAllowed:false,replacementAllowed:false,lifecycleReason:'NOT_EVALUATED'});
  const hold=(reason,extra={})=>({...b,...extra,reason,nextAction:'MANUAL_REVIEW'});
  if(r.reason==='EVIDENCE_INVALID')return hold('EVIDENCE_INVALID');
  if(r.reason==='NO_EXISTING_OPERATION'&&scope.planReason==='NO_EXISTING_OPERATION'&&scope.storedPlanIntegrityVerified===false)return {...b,status:'REVIEW_REQUIRED',reason:'NO_EXISTING_OPERATION',nextAction:'RETURN_TO_DUPLICATE_PREFLIGHT'};
@@ -52,6 +54,9 @@ export async function reviewRemoteInvoice(scope,loadPlan,makeAdapter,{maxPages=8
  const candidates=rows.filter(x=>x.po_number===intent.reference||x.notes===intent.reference);const extra={remoteReadComplete:true,candidateCount:candidates.length,scannedCount:rows.length};
  if(candidates.length!==1)return hold(candidates.length?'MULTIPLE_CANDIDATES':'NO_CANDIDATE_PROVISIONAL',extra);
  if(e.remoteId!==null&&String(e.remoteId)!==String(candidates[0].id))return hold('REMOTE_ID_BINDING_HOLD',extra);
+ const life=lifecycle?reviewInvoiceLifecycle(candidates[0]):{};
+ if(lifecycle)Object.assign(extra,life);
  const result=reconcileInvoice(intent,candidates,true);if(result.state!=='remote_verified')return hold('INVOICE_CONTENT_HOLD',extra);
+ if(lifecycle)return hold(life.lifecycleReason,{...extra,contentMatch:true,nextAction:'MANUAL_LIFECYCLE_REVIEW'});
  return {...b,...extra,status:'REVIEW_REQUIRED',reason:'CONTENT_MATCH_PROVISIONAL',contentMatch:true,nextAction:'VERIFY_DOCUMENT_LIFECYCLE_AND_UNITS'};
 }
