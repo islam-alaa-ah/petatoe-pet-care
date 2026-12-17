@@ -1,3 +1,4 @@
+import {reviewRecovery} from './recovery-preflight.mjs';
 import {reviewRemoteDuplicate} from './remote-duplicate-preflight.mjs';
 import {reviewDuplicate} from './duplicate-preflight.mjs';
 import {buildInvoiceReview} from './invoice-payment-builder.mjs';
@@ -54,13 +55,13 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
     return reply({...await reviewRemoteDuplicate(s,adapter),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
-   if(body?.action==='duplicate_preflight'){
+   if(body?.action==='duplicate_preflight'||body?.action==='recovery_preflight'){
     if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
     if(typeof readDuplicateScope!=='function')return reply({code:'CONFIG_HOLD'},503);
     const {data:s,error}=await readDuplicateScope(caller,{p_request:body.requestId,p_visit:body.visitId});
     if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
     if(s?.code!=='P09_DUPLICATE_SCOPE'||s.requestId!==body.requestId||s.visitId!==body.visitId||s.mode!=='manual'||s.revision!==4||s.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
-    return reply({...reviewDuplicate(s),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
+    return reply({... (body.action==='recovery_preflight'?reviewRecovery(s):reviewDuplicate(s)),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
    if(body?.action==='customer_preflight'){
     if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
