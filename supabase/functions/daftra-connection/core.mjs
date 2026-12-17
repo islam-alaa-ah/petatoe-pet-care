@@ -1,3 +1,4 @@
+import {reviewAppointmentFinancials} from './appointment-financial-review.mjs';
 import {createReadAdapter} from './daftra-read.mjs';
 import {collectResource} from './catalog-snapshot.mjs';
 import {reviewPaymentRoutes} from './mapping-preflight.mjs';
@@ -39,7 +40,8 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     const complete=clientOK&&resources.every(r=>results[r].state==='read_complete');
     return reply({code:complete?'P09_CONNECTION_CHECK_COMPLETE':'P09_CONNECTION_CHECK_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',mode:gate.mode,revision:gate.revision,appointmentScopeVerified:false,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
    }
-   if(!body||Array.isArray(body)||Object.keys(body).length!==2||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+   const financialReview=body?.action==='financial_preflight';
+   if(!body||Array.isArray(body)||Object.keys(body).length!==(financialReview?3:2)||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
    const {data:s,error}=await readScope(caller,{p_request:body.requestId,p_visit:body.visitId});
    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
    if(!validScope(s,body))return reply({code:'CRM_SCOPE_HOLD'},503);
@@ -59,6 +61,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
    const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
    const complete=resources.every(r=>results[r].state==='read_complete');
+   if(financialReview)return reply(reviewAppointmentFinancials(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
    return reply({code:complete?'P09_CONNECTION_READ_COMPLETE':'P09_CONNECTION_READ_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,executionDate:s.executionDate,quantityState:s.quantityState??'executed_recorded',financialPreviewReady:s.quantityState!=='pending_confirmation',gross:s.gross,net:s.net,existingInvoice:s.existingInvoice,customerLink:s.customerLinkCount===1?'local_link_present':s.customerLinkCount===0?'missing':'conflict',customerRemoteVerified:false,items:{matched:itemMatches,total:s.lines.length},sourceMatched,storeMatched,taxMatched,routesMatched,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
   }catch{return reply({code:'CONNECTION_HOLD'},503);}
  };
