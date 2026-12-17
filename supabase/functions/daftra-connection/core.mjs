@@ -17,7 +17,7 @@ const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllo
 const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
 const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
 function validScope(s,b){const pending=s?.quantityState==='pending_confirmation';return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&(pending?s.gross===null&&s.net===null:(s.quantityState===undefined||s.quantityState==='executed_recorded')&&dec(s.gross)&&dec(s.net))&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&(pending?l.quantity===null:dec(l.quantity)&&Number(l.quantity)>0)&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
-export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
+export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,readLedgerPlanScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
  if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
  return async req=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -55,6 +55,19 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
     const key=getKey();if(typeof key!=='string'||!key.trim())return reply({code:'DAFTRA_NOT_CONFIGURED'},503);
     const adapter=createReadAdapter({environment:'production',key,fetcher,timeoutMs});
     return reply({...await reviewRemoteDuplicate(s,adapter),requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
+   }
+   if(body?.action==='ledger_plan_preflight'){
+    if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+    if(typeof readLedgerPlanScope!=='function')return reply({code:'CONFIG_HOLD'},503);
+    const {data:s,error}=await readLedgerPlanScope(caller,{p_request:body.requestId,p_visit:body.visitId});
+    if(error)return reply({code:error.code==='42501'?'FORBIDDEN':error.code==='22023'?'SCOPE_HOLD':'CRM_UNAVAILABLE'},error.code==='42501'?403:error.code==='22023'?400:503);
+    if(s?.code!=='P09_LEDGER_PLAN_SCOPE'||s.requestId!==body.requestId||s.visitId!==body.visitId||s.mode!=='manual'||s.revision!==4||s.dispatchAllowed!==false)return reply({code:'CRM_SCOPE_HOLD'},503);
+    const r=reviewRecovery({...s,code:'P09_DUPLICATE_SCOPE'});
+    const reasons=['NO_EXISTING_OPERATION','INVALID_VISITS','LEDGER_SCOPE_CONFLICT','LEDGER_STATE_INVALID','FINGERPRINT_MISMATCH','AUDIT_MISMATCH','STORED_PLAN_INTEGRITY_PASS'];
+    const pass=s.planReason==='STORED_PLAN_INTEGRITY_PASS'&&s.storedPlanIntegrityVerified===true&&r.ledgerOperationCount===1&&['reserved','sent_unknown','hold','remote_verified','complete'].includes(r.ledgerState);
+    const none=s.planReason==='NO_EXISTING_OPERATION'&&s.storedPlanIntegrityVerified===false&&r.reason==='NO_EXISTING_OPERATION';
+    const reason=pass||none?s.planReason:reasons.includes(s.planReason)&&!['STORED_PLAN_INTEGRITY_PASS','NO_EXISTING_OPERATION'].includes(s.planReason)?s.planReason:'EVIDENCE_INVALID';
+    return reply({code:'P09_LEDGER_PLAN_REVIEW',buildTag:'P09_STEP02F_B2_LEDGER_PLAN',status:pass||none?'REVIEW_REQUIRED':'HOLD',reason,nextAction:pass?'VALIDATE_FINANCIAL_PLAN_SCHEMA':none?'RETURN_TO_DUPLICATE_PREFLIGHT':'MANUAL_REVIEW',storedPlanIntegrityVerified:pass,planFinancialSchemaVerified:false,ledgerState:r.ledgerState??null,ledgerOperationCount:r.ledgerOperationCount??null,writeAttempts:0,dispatchAllowed:false,localConfirmationAllowed:false,retryAllowed:false,reservationAllowed:false,ledgerAdvanceAllowed:false,remoteEvidenceVerified:false,paymentEvidenceVerified:false,financialPostingVerified:false,requestId:body.requestId,visitId:body.visitId,mode:s.mode,revision:s.revision});
    }
    if(body?.action==='duplicate_preflight'||body?.action==='recovery_preflight'||body?.action==='invoice_reconciliation_preflight'){
     if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
