@@ -13,3 +13,13 @@
 #daftraInvoiceWorkspace .diw-details dd{margin:0;font-weight:600}
 #daftraInvoiceWorkspace .daftra-engine-table-wrap{max-width:100%;overflow:auto}
 @media(max-width:640px){#daftraInvoiceWorkspace .diw-metrics,#daftraInvoiceWorkspace .diw-details{grid-template-columns:1fr}#daftraInvoiceWorkspace .diw-toolbar button{width:100%}}
+
+/* P09.06-07E: application-owned, read-only issue review. */
+#daftraInvoiceWorkspace .diw-review-trigger{margin-block-start:.9rem;min-height:44px}
+#daftraInvoiceWorkspace .diw-review-dialog{box-sizing:border-box;width:min(94vw,560px);max-width:94vw;max-height:88vh;max-height:88dvh;overflow:auto;padding:1.25rem;border:1px solid var(--df-border);border-radius:14px;background:var(--df-bg);color:var(--df-text);box-shadow:0 16px 56px #0004}
+#daftraInvoiceWorkspace .diw-review-dialog::backdrop{background:rgba(10,20,35,.65)}
+#daftraInvoiceWorkspace .diw-review-dialog h3{margin:0 0 .85rem;color:inherit}
+#daftraInvoiceWorkspace .diw-review-actions{display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;margin-block-start:1rem}
+#daftraInvoiceWorkspace .diw-review-actions button{min-height:44px}
+#daftraInvoiceWorkspace .diw-review-actions button:disabled{opacity:.65;cursor:not-allowed}
+@media(max-width:640px){#daftraInvoiceWorkspace .diw-review-dialog{padding:1rem}#daftraInvoiceWorkspace .diw-review-actions button{flex:1 1 100%}}

@@ -1,5 +1,4 @@
-Recorded selected regression logs from prior preparation; pilot suite rerun during packaging.
-=== workspace-test.log ===
+Local tests against supplied baseline with four UI changes. No production SQL or remote write performed.
 PASS unique hidden nav, route, localization, cache assets
 PASS no background call on other routes
 PASS permission denied: no data
@@ -14,7 +13,6 @@ PASS late response after account change ignored
 PASS late response after navigating away ignored
 PASS all calls were read-only workspace RPC
 TOTAL 13/13
-=== kernel-test.log ===
 PASS manual denies all writes
 PASS caller approvals rejected
 PASS missing server adapters rejected
@@ -46,7 +44,6 @@ PASS changed verified ledger cannot complete
 PASS local completion receives fresh evidence bound to new revision
 PASS malformed gate revision fails closed
 P09_06_FINAL_EXECUTION_KERNEL: 30/30 PASS; injected fixtures only; no production writes or network
-=== contract-test.log ===
 PASS VAT included: invoice price and total are not taxed twice
 PASS real tax read alone cannot authorize candidate write contract
 PASS exclusive VAT, inactive VAT, wrong branch held
@@ -76,47 +73,149 @@ PASS actual kernel and transport compose through simulated committed state
 PASS composed recovery never resends after simulated ambiguous POST
 PASS separate transport instances respect simulated durable claim consumption
 P09_06_FINAL_WRITE_CONTRACT: 28/28 PASS; synthetic claim and transport only; no external writes
-=== foundation-test.log ===
-PASS no background calls; non-settings routes do not fetch
-PASS authorized settings read
-PASS save simulation preference exactly once, effective manual
-PASS integration request rejected client-side
-PASS stale revision requires reload
-PASS read-only role cannot write
-PASS no view permission prevents reads
-PASS offline prevents server call and write
-PASS network error fail closed, refresh recovers
-PASS save error does not retry
-PASS static routing, permissions registrations and server guard contract
-=== pilot suite rerun ===
-PASS authorized scoped payload, one local RPC and stable operation key
-PASS not armed fails closed
-PASS wrong mode fails closed
-PASS stale revision fails closed
-PASS unsafe dispatch fails closed
-PASS scope not ready fails closed
-PASS wrong request fails closed
-PASS wrong group fails closed
-PASS duplicate service fails closed
-PASS negative quantity fails closed
-PASS role denies before write
-PASS permission denies before write
-PASS offline denies before write
-PASS blocked denies before write
-PASS changeDuringCheck denies before write
-PASS server error never retried
-PASS unexpected response fails closed
-PASS replay accepted without second call
-PASS SQL pilot exact actor/request/visit expiry and revision
-PASS queue guard retained, scoped manual invoice block, disarm preserves evidence
-PASS UI explicit action, no default submit replacement
-PASS installation uses same isolated test before COMMIT
-P090607C_PILOT: 22/22 PASS (service VM + static assertions; no PostgreSQL or external writes)
-=== Syntax checks ===
-PASS service-worker.js
-PASS assets/js/daftra-invoice-workspace.js
-PASS assets/js/installation-completion.js
-PASS assets/js/installations-service-contract.js
-PASS assets/js/installations-service.js
-=== Pending ===
-29 SQL isolated fixtures, cross-session concurrency, production pilot, browser visual regression. No external writes.
+TAP version 13
+# Subtest: 300 net becomes 345 VAT-inclusive, not approved
+ok 1 - 300 net becomes 345 VAT-inclusive, not approved
+  ---
+  duration_ms: 3.839169
+  type: 'test'
+  ...
+# Subtest: badFingerprint
+ok 2 - badFingerprint
+  ---
+  duration_ms: 0.42033
+  type: 'test'
+  ...
+# Subtest: wrongMode
+ok 3 - wrongMode
+  ---
+  duration_ms: 0.208903
+  type: 'test'
+  ...
+# Subtest: duplicateInvoice
+ok 4 - duplicateInvoice
+  ---
+  duration_ms: 0.28685
+  type: 'test'
+  ...
+# Subtest: wrongMembership
+ok 5 - wrongMembership
+  ---
+  duration_ms: 0.158678
+  type: 'test'
+  ...
+# Subtest: wrongTax
+ok 6 - wrongTax
+  ---
+  duration_ms: 0.100931
+  type: 'test'
+  ...
+# Subtest: discount
+ok 7 - discount
+  ---
+  duration_ms: 0.143856
+  type: 'test'
+  ...
+# Subtest: wrongTotal
+ok 8 - wrongTotal
+  ---
+  duration_ms: 0.115383
+  type: 'test'
+  ...
+# Subtest: fractionalQuantity
+ok 9 - fractionalQuantity
+  ---
+  duration_ms: 0.683874
+  type: 'test'
+  ...
+# Subtest: duplicateLine
+ok 10 - duplicateLine
+  ---
+  duration_ms: 0.526028
+  type: 'test'
+  ...
+# Subtest: changedReceipt
+ok 11 - changedReceipt
+  ---
+  duration_ms: 0.319558
+  type: 'test'
+  ...
+# Subtest: missingReceipt
+ok 12 - missingReceipt
+  ---
+  duration_ms: 0.129214
+  type: 'test'
+  ...
+# Subtest: wrongCollection
+ok 13 - wrongCollection
+  ---
+  duration_ms: 0.101833
+  type: 'test'
+  ...
+# Subtest: rounding
+ok 14 - rounding
+  ---
+  duration_ms: 0.125638
+  type: 'test'
+  ...
+# Subtest: wrongBasis
+ok 15 - wrongBasis
+  ---
+  duration_ms: 0.074041
+  type: 'test'
+  ...
+# Subtest: staleRevision
+ok 16 - staleRevision
+  ---
+  duration_ms: 0.058527
+  type: 'test'
+  ...
+# Subtest: exact pilot review: 300 net, 45 VAT, 345 gross, 345 collected, 0 balance, no approval
+ok 17 - exact pilot review: 300 net, 45 VAT, 345 gross, 345 collected, 0 balance, no approval
+  ---
+  duration_ms: 3.260882
+  type: 'test'
+  ...
+# Subtest: synthetic invoice body uses existing service mapping and inclusive 345, no duplicate payment
+ok 18 - synthetic invoice body uses existing service mapping and inclusive 345, no duplicate payment
+  ---
+  duration_ms: 3.024749
+  type: 'test'
+  ...
+# Subtest: unverified real posting contract fails closed
+ok 19 - unverified real posting contract fails closed
+  ---
+  duration_ms: 0.779838
+  type: 'test'
+  ...
+# Subtest: manual revision 4 never invokes actual reservation or sending
+ok 20 - manual revision 4 never invokes actual reservation or sending
+  ---
+  duration_ms: 0.640469
+  type: 'test'
+  ...
+# Subtest: synthetic separate POS payment: 345, treasury 2, independent reference
+ok 21 - synthetic separate POS payment: 345, treasury 2, independent reference
+  ---
+  duration_ms: 0.453209
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 161.8643
+PASS ar light 1280x800: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS ar light 390x844: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS ar dark 1280x800: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS ar dark 390x844: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS en light 1280x800: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS en light 390x844: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS en dark 1280x800: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+PASS en dark 390x844: modal layout, theme, amounts, focus, Escape, close, permission revocation, no writes
+TOTAL 8/8 browser scenarios
+TOTAL: 100/100 (13 workspace + 30 kernel + 28 write contract + 21 node tests + 8 browser scenarios).

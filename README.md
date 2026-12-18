@@ -1,19 +1,30 @@
-# P09.06-07C — Internal Appointment Handoff (single pilot)
-Baseline: 2026-12-18T150706.562 + installed A and B. Manual revision 4; external dispatch stays disabled.
+# P09.06-07E — Financial Execution Readiness (partial release)
 
-## Install in order
-1. Back up database and six existing web files. Use low traffic time; SQL takes table locks with timeout. Run `sql/00_rehearsal_rollback.sql` as a single batch in Supabase SQL Editor. Expected 29/29 isolated fixture tests and `P090607C_REHEARSAL_ROLLED_BACK`, pilot_removed=true, handoff_locked=true. Stop on any error.
-2. Only after successful rehearsal, execute `sql/01_install.sql` as one batch (commits permanent changes; isolated checks run before COMMIT). Then execute `sql/02_verify.sql` separately. Expected pilot_count=0, disabled_control_count=1, queue_count=0, authenticated_execute=true, anon_execute=false, service_role_execute=false, manual revision=4, dispatch_allowed=false. Stop on deviation.
-3. Replace ONLY index.html, service-worker.js and four assets/js files at corresponding repository paths. Do not upload rollback or SQL files to the web root. No Edge Function deployment. Hard refresh and check current manual workflow and new workspace (desktop/mobile, light/dark, Arabic/English).
-4. Run `sql/03_find_pilot.sql` read-only. Select one real completed appointment awaiting confirmation, no other open visits or residual quantities, no existing invoice, with authorized super_admin. Send candidate IDs for review before arming. Candidate list is not proof of eligibility. Do not arm a historical appointment or one already invoiced externally.
-5. After explicit approval of selected appointment, replace ONLY the three NULL::uuid placeholders in `sql/04_arm_one_pilot.sql` with actor_id, request_id, visit_id respectively; run once. Pilot expires after 30 minutes; it is not general Live mode. Open same appointment and review its saved quantities/collections, leave manual invoice number empty, and keep no-invoice checkbox unchecked. Click review, then explicit pilot confirmation only if eligible and operator approves. No new attachments supported by pilot. This is a REAL local confirmation and locks the request's financial data, not a rehearsal; no external invoice or local sales invoice is created. Do not retry if response unknown. Inspect workspace first.
-6. Run `sql/05_review_and_disarm.sql` immediately after attempt, success or uncertainty. Expected for success: one issue_request_id, awaiting_issue, snapshot_valid=true, financial_approved=false, linked_visits=confirmed_visits (>0), local_invoice_count=0, enabled=false, dispatch_allowed=false. Saved request remains protected. Do not attempt manual invoice for it.
+Baseline: `petatoe-pet-care-main - 2026-12-18T192152.582.zip`.
+This package is NOT a production invoice executor. It contains a read-only internal review dialog, cache invalidation, a browser regression test, and one consolidated live database contract audit. No financial dispatch, approvals, SQL schema changes, customer link changes, permissions changes, or Edge Function deployment are included.
 
-## Emergency / rollback
-Use `sql/06_emergency_disarm.sql` to disable and revoke handoff; preserves saved queue. After disarming, if and only if both queue tables are empty and no handoff was committed, `rollback/restore_B_if_empty.sql` restores B definitions; replace six files from rollback/ if required. Do not run rollback over a later update. If a real request is saved, do not delete evidence or manually unlock it; review before next stage. B's original 7 guard triggers remain in place. No new external financial execution in this patch.
+## First step (Supabase)
+Run `sql/00_financial_execution_contract_readonly.sql` in SQL Editor as one batch. Export the single result row as CSV/JSON or copy the whole row, including `execution_contracts`, `table_columns`, and `guards`. Do not truncate the JSON columns. The query is read-only. It checks current pilot state and gathers actual function contracts needed to design an atomic claim/dispatch/verification/local-finalization adapter. It does NOT prove remote absence, authorization for external posting, or the Daftra write contract. If any error occurs, return the exact error; do not change functions or permissions to get a PASS.
 
-## Limitations
-No local PostgreSQL runtime or cross-session verification; SQL fixtures still pending actual Supabase execution. No visual browser regression verified. Selected JS tests are not full historical regression. The missing core.mjs issue is not addressed; no external invoice, payments, local invoice completion or general Live activation in this patch. The pilot requires a completed whole request and locks its financial data pending later issuance. Existing historical failures remain open.
+## Optional independent UI release
+Copy only these four files to their exact repository paths:
+- `assets/js/daftra-invoice-workspace.js`
+- `assets/css/daftra-invoice-workspace.css`
+- `index.html`
+- `service-worker.js`
 
-GitHub Summary: P09.06-07C - Scoped Internal Invoice Handoff Pilot
-Description: Connect confirmed appointment to frozen invoice issue queue through a single-user, single-appointment, time-limited pilot. Preserve manual mode and external dispatch lock. Includes SQL rehearsal, verification, emergency disarm, and rollback files.
+Keep every other existing file unchanged. The new review button appears when a saved request is expanded in the invoice workspace. It opens a system-styled HTML dialog. The issue button inside is intentionally disabled. It shows the difference between the stored gross and net; it is not an authoritative fresh VAT calculation or final posting approval. Existing authentication, read RPC and manual workflows are unchanged. No Edge Function upload or SQL installation is needed for this independent UI patch.
+
+Test in the deployed site after refresh: Arabic/English, light/dark, desktop/mobile, open/close dialog, Escape, offline, permission change, navigation away. This package was tested in a local Chromium fixture, not on the full production application.
+
+GitHub Desktop summary: `P09.06-07E: Internal Invoice Review and Financial Contract Audit`
+Description: `Add a read-only application dialog for saved issue requests; refresh workspace cache; preserve all existing controls; collect live execution contract evidence without financial writes.`
+
+## Rollback
+Restore the four files from `rollback/` at the exact paths above; deploy the rollback as a new commit and refresh clients. No database rollback is needed. The audit makes no persistent changes. Do not remove existing links or ledger records.
+
+## Remaining blockers
+- Verify real account invoice/payment write contract (unpaid invoice semantics, VAT-inclusive unit pricing, source/store, payment reference/treasury/date, posting and electronic invoice lifecycle).
+- Implement and test durable server-only reservation, claim consumption, separate payment idempotency, evidence verification and atomic local finalization for the confirmed/frozen request.
+- Resolve confirmed-visit scope mismatch in existing preflight functions without weakening guards; validate live DB definitions and revision.
+- Explicit approval of the actual financial pilot after safe deployment. Do not activate live mode or issue the invoice using this package.
