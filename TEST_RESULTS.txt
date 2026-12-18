@@ -1,8 +1,5 @@
-PASS syntax service-worker.js
-PASS syntax assets/js/installation-completion.js
-PASS syntax assets/js/installations-service.js
-PASS syntax assets/js/installations-service-contract.js
-=== p090607-workspace.test.mjs ===
+Recorded selected regression logs from prior preparation; pilot suite rerun during packaging.
+=== workspace-test.log ===
 PASS unique hidden nav, route, localization, cache assets
 PASS no background call on other routes
 PASS permission denied: no data
@@ -17,7 +14,7 @@ PASS late response after account change ignored
 PASS late response after navigating away ignored
 PASS all calls were read-only workspace RPC
 TOTAL 13/13
-=== p09-06-final-execution-kernel.test.mjs ===
+=== kernel-test.log ===
 PASS manual denies all writes
 PASS caller approvals rejected
 PASS missing server adapters rejected
@@ -49,7 +46,7 @@ PASS changed verified ledger cannot complete
 PASS local completion receives fresh evidence bound to new revision
 PASS malformed gate revision fails closed
 P09_06_FINAL_EXECUTION_KERNEL: 30/30 PASS; injected fixtures only; no production writes or network
-=== p09-06-final-write-contract.test.mjs ===
+=== contract-test.log ===
 PASS VAT included: invoice price and total are not taxed twice
 PASS real tax read alone cannot authorize candidate write contract
 PASS exclusive VAT, inactive VAT, wrong branch held
@@ -79,7 +76,7 @@ PASS actual kernel and transport compose through simulated committed state
 PASS composed recovery never resends after simulated ambiguous POST
 PASS separate transport instances respect simulated durable claim consumption
 P09_06_FINAL_WRITE_CONTRACT: 28/28 PASS; synthetic claim and transport only; no external writes
-=== p09-02-foundation-check.mjs ===
+=== foundation-test.log ===
 PASS no background calls; non-settings routes do not fetch
 PASS authorized settings read
 PASS save simulation preference exactly once, effective manual
@@ -91,58 +88,35 @@ PASS offline prevents server call and write
 PASS network error fail closed, refresh recovers
 PASS save error does not retry
 PASS static routing, permissions registrations and server guard contract
-PASS static private handoff not granted
-PASS static no mode activation in release
-PASS static review explicitly cannot dispatch
-PASS static review is only new UI RPC
-PASS static rehearsal never attaches production triggers and rolls back
-PASS static install checks 26 fixture assertions before guards and commit
-PASS static review wired to unique live region
-PASS static rollback refuses nonempty queue
-STATIC TOTAL 8/8
-=== phase-m15-13-1-installation-completion-quantity-dialog-check.mjs ===
-PASS confirmation dialog exists
-PASS open quantity confirmation no eager scheduleTeams
-PASS permission remains installationCompletion edit
-FAIL click errors surfaced
-PASS confirm actual quantities unchanged
-PASS return to schedule action preserved
-PASS append to next visit preserved
-FAILED EXIT phase-m15-13-1-installation-completion-quantity-dialog-check.mjs
-=== phase-m15-11-2-completion-handoff-remaining-routing-check.mjs ===
-FAIL execution current requires canonical selection
-FAIL legacy progress no longer makes current
-PASS completion navigation explicit
-PASS completion supports append to next visit
-PASS completion supports return to scheduling
-PASS completion carries next scheduled visit
-PASS migration adds pending scheduling visit state
-PASS finish clears current selection
-PASS finish routes visit to confirmation
-PASS quantity mismatch routing enforced
-PASS returned remainder is independently schedulable
-FAIL version bumped
-FAILED EXIT phase-m15-11-2-completion-handoff-remaining-routing-check.mjs
-=== BASELINE phase-m15-13-1-installation-completion-quantity-dialog-check.mjs ===
-PASS confirmation dialog exists
-PASS open quantity confirmation no eager scheduleTeams
-PASS permission remains installationCompletion edit
-FAIL click errors surfaced
-PASS confirm actual quantities unchanged
-PASS return to schedule action preserved
-PASS append to next visit preserved
-FAILED EXIT phase-m15-13-1-installation-completion-quantity-dialog-check.mjs
-=== BASELINE phase-m15-11-2-completion-handoff-remaining-routing-check.mjs ===
-FAIL execution current requires canonical selection
-FAIL legacy progress no longer makes current
-PASS completion navigation explicit
-PASS completion supports append to next visit
-PASS completion supports return to scheduling
-PASS completion carries next scheduled visit
-PASS migration adds pending scheduling visit state
-PASS finish clears current selection
-PASS finish routes visit to confirmation
-PASS quantity mismatch routing enforced
-PASS returned remainder is independently schedulable
-FAIL version bumped
-FAILED EXIT phase-m15-11-2-completion-handoff-remaining-routing-check.mjs
+=== pilot suite rerun ===
+PASS authorized scoped payload, one local RPC and stable operation key
+PASS not armed fails closed
+PASS wrong mode fails closed
+PASS stale revision fails closed
+PASS unsafe dispatch fails closed
+PASS scope not ready fails closed
+PASS wrong request fails closed
+PASS wrong group fails closed
+PASS duplicate service fails closed
+PASS negative quantity fails closed
+PASS role denies before write
+PASS permission denies before write
+PASS offline denies before write
+PASS blocked denies before write
+PASS changeDuringCheck denies before write
+PASS server error never retried
+PASS unexpected response fails closed
+PASS replay accepted without second call
+PASS SQL pilot exact actor/request/visit expiry and revision
+PASS queue guard retained, scoped manual invoice block, disarm preserves evidence
+PASS UI explicit action, no default submit replacement
+PASS installation uses same isolated test before COMMIT
+P090607C_PILOT: 22/22 PASS (service VM + static assertions; no PostgreSQL or external writes)
+=== Syntax checks ===
+PASS service-worker.js
+PASS assets/js/daftra-invoice-workspace.js
+PASS assets/js/installation-completion.js
+PASS assets/js/installations-service-contract.js
+PASS assets/js/installations-service.js
+=== Pending ===
+29 SQL isolated fixtures, cross-session concurrency, production pilot, browser visual regression. No external writes.

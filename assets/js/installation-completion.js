@@ -10,7 +10,7 @@
   let quantityCollectionWasFullyCollected=false;
   let quantityCollectionTouched=false;
   let quantityCollectionRecoveryState=null;
-  let p09ReviewSerial=0,p09ReviewBusy=false;
+  let p09ReviewSerial=0,p09ReviewBusy=false,p09PilotReview=null,p09PilotBusy=false;
   const $=id=>document.getElementById(id);
   const t=(key,fallback,vars={})=>{const value=window.PetatoeLocalization?.t?.(key,vars);return value&&!/^\[.+\]$/.test(value)?value:fallback};
   const serviceLabel=(item={})=>{const name=String(item?.serviceName||item?.name||'').trim();if(!name)return t('appointments.common.service','Service');const id=item?.serviceTypeId||item?.service_type_id||'';if(id){const value=window.PetatoeLocalization?.entityText?.('service',{id,name,serviceCode:item?.serviceCode||item?.service_code||''});if(value&&!/^\[entity\./.test(String(value)))return value}if(lang()==='en'){const value=window.PetatoeLocalization?.serviceDefaultEnglish?.(name,item?.serviceCode||item?.service_code||'');if(value&&value!=='Translation pending'&&!/[\u0600-\u06FF]/.test(value))return value}return name};
@@ -149,7 +149,7 @@
   }
   function p09ReviewText(ar,en){return lang()==='en'?en:ar;}
   function invalidateP09Review(){
-    ++p09ReviewSerial;p09ReviewBusy=false;
+    ++p09ReviewSerial;p09ReviewBusy=false;p09PilotReview=null;const pilot=$('p09PilotSave');if(pilot){pilot.hidden=true;pilot.disabled=true;}
     const result=$('p09HandoffReviewStatus');if(result){result.textContent='';result.hidden=true;}
   }
   function p09ReviewMessage(data){
@@ -159,7 +159,7 @@
   }
   async function reviewP09Handoff(){
     const result=$('p09HandoffReviewStatus'),dialog=$('installationQuantityConfirmationDialog');
-    if(!result||!dialog?.open||!p09ReviewAllowed()||p09ReviewBusy||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim())return;
+    if(!result||!dialog?.open||!p09ReviewAllowed()||p09ReviewBusy||p09PilotBusy||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim())return;
     const show=message=>{result.textContent=message;result.hidden=false;};
     if(quantityWorkspaceDirty){show(p09ReviewText('احفظ تعديلات الخدمات والتحصيل أولًا ثم أعد الفحص. الفحص نفسه لا يحفظ أي بيانات.','Save service and collection edits first, then review again. The review itself does not save data.'));return;}
     const r=quantityCurrent,actor=window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id;
@@ -170,18 +170,36 @@
     p09ReviewBusy=true;renderP09Confirmation();show(p09ReviewText('جاري فحص بيانات الطلب دون حفظ…','Reviewing request data without saving…'));
     try{
       const data=await window.InstallationsServiceSafe.reviewDaftraIssueHandoff({id:r.id,visitId:r.visitId,groupVisitIds:r.groupVisitIds||[r.visitId],lines});
-      if(current())show(p09ReviewMessage(data));
+      if(current()){p09PilotReview=data.pilotEligible===true&&data.scopeReady===true?{data,r,actor,lines,seq}:null;show(p09PilotReview?p09ReviewText('الموعد مصرح به للاختبار الداخلي. الحفظ يؤكد الموعد ويقفل بياناته دون إرسال فاتورة.','Authorized internal pilot. Saving confirms and locks the appointment; no external invoice is sent.'):p09ReviewMessage(data));}
     }catch(error){if(current())show(p09ReviewText('تعذر فحص طلب الإصدار. تحقق من الاتصال وتركيب التحديث والصلاحيات.','Unable to review issue request. Check connection, installation and permissions.'));}
     finally{if(seq===p09ReviewSerial){p09ReviewBusy=false;renderP09Confirmation();}}
+  }
+  async function saveP09Pilot(){
+    const state=p09PilotReview,dialog=$('installationQuantityConfirmationDialog'),result=$('p09HandoffReviewStatus');
+    if(!state||p09PilotBusy||p09ReviewBusy||$('saveInstallationQuantityConfirmation')?.disabled||!dialog?.open||state.r!==quantityCurrent||state.seq!==p09ReviewSerial||!p09ReviewAllowed()||quantityWorkspaceDirty||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim()||$('installationQuantityAttachments')?.files?.length)return;
+    const actor=window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id;
+    if(actor!==state.actor)return;
+    const currentLines=[...document.querySelectorAll('.installation-confirmed-qty')].map(input=>({requestServiceId:input.dataset.requestServiceId,scheduledQuantity:Number(input.dataset.scheduled),executedQuantity:input.value.trim()===''?NaN:Number(input.value)}));
+    if(JSON.stringify(currentLines)!==JSON.stringify(state.lines)){invalidateP09Review();renderP09Confirmation();return;}
+    if(!window.confirm(p09ReviewText('سيتم تأكيد الموعد الفعلي وحفظ طلب إصدار محمي. لن تُرسل فاتورة إلى دفترة، ولا يمكن التعديل اليدوي بعد الحفظ. متابعة؟','Confirm the real appointment and save a protected issue request? No Daftra invoice is sent. Manual edits will be locked.')))return;
+    p09PilotBusy=true;const submit=$('saveInstallationQuantityConfirmation');if(submit)submit.disabled=true;renderP09Confirmation();
+    try{
+      await window.InstallationsServiceSafe.prepareDaftraIssuePilot({id:state.r.id,visitId:state.r.visitId,groupVisitIds:state.r.groupVisitIds||[state.r.visitId],lines:state.lines,review:state.data,notes:$('installationQuantityConfirmationNotes')?.value||''});
+      if(state.actor!==(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id))return;
+      window.dispatchEvent(new CustomEvent('kyum-installation-quantities-confirmed',{detail:{requestId:state.r.id,action:'completed'}}));
+      if(dialog.open&&quantityCurrent===state.r){dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true});}
+    }catch(error){if(dialog.open&&quantityCurrent===state.r&&state.actor===(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id)){invalidateP09Review();result.hidden=false;result.textContent=p09ReviewText('تعذر تأكيد النتيجة. راجع قائمة الإصدار قبل أي محاولة أخرى. ','Result could not be confirmed. Check the issue workspace before retrying. ')+String(error.message||'');}}
+    finally{p09PilotBusy=false;if(submit)submit.disabled=false;renderP09Confirmation();}
   }
   function renderP09Confirmation(){
     const view=p09ConfirmationPresentation({english:lang()==='en',noInvoice:Boolean($('installationQuantityNoInvoice')?.checked),invoiceNumber:$('installationQuantityInvoiceNumber')?.value||'',paymentMethod:normalizePaymentMethod($('installationQuantityPaymentMethod')?.value||'')});
     for(const [id,value] of Object.entries(view)){const el=$(id);if(el)el.textContent=value;}
     const auto=$('p09AutoInvoice');if(auto){
       const allowed=p09ReviewAllowed();
-      auto.disabled=!allowed||p09ReviewBusy||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());
+      auto.disabled=!allowed||p09ReviewBusy||p09PilotBusy||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());
       if(allowed){auto.textContent=p09ReviewText('فحص طلب إصدار دفترة','Review Daftra issue request');const hint=$('p09AutoHint');if(hint)hint.textContent=p09ReviewText('فحص الموعد والكميات الحالية فقط؛ التأكيد والإرسال المالي مغلقان لهذا المسار.','Review this appointment and its quantities only; handoff and financial dispatch remain locked.');}
     }
+    const pilot=$('p09PilotSave');if(pilot){pilot.title=$('installationQuantityAttachments')?.files?.length?p09ReviewText('احفظ المرفقات أولًا عبر المسار المعتمد؛ لا يرفع اختبار النقل مرفقات جديدة.','New attachments are not uploaded by the handoff pilot.'):'';pilot.textContent=p09ReviewText('تأكيد وحفظ طلب الإصدار التجريبي','Confirm and queue pilot invoice');pilot.hidden=!p09PilotReview;pilot.disabled=!p09PilotReview||p09PilotBusy||p09ReviewBusy||!p09ReviewAllowed()||quantityWorkspaceDirty||Boolean($('installationQuantityAttachments')?.files?.length)||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());}
   }
   function syncNoInvoiceOption(){
     const checkbox=$("installationQuantityNoInvoice"),invoice=$("installationQuantityInvoiceNumber"),payment=$("installationQuantityPaymentMethod");
@@ -358,16 +376,18 @@
       finally{btn.disabled=Boolean(quantityCollectionRecoveryState?.confirmed)||!quantityCollectionRecoveryState?.eligible}
     });
     $('p09AutoInvoice')?.addEventListener('click',reviewP09Handoff);
+    $('p09PilotSave')?.addEventListener('click',saveP09Pilot);
     for(const event of ['input','change'])$('installationQuantityConfirmationForm')?.addEventListener(event,()=>{invalidateP09Review();renderP09Confirmation();});
     $('installationQuantityConfirmationDialog')?.addEventListener('close',invalidateP09Review);
+    $('installationQuantityConfirmationDialog')?.addEventListener('cancel',e=>{if(p09PilotBusy)e.preventDefault();});
     for(const event of ['customer-auth-ready','kyum-navigation-permissions-applied','offline','online','pagehide'])window.addEventListener(event,()=>{invalidateP09Review();renderP09Confirmation();});
     window.addEventListener('petatoe-language-changed',()=>{invalidateP09Review();renderP09Confirmation();});
     $("installationQuantityRemainingAction")?.addEventListener("change",syncQuantityAction);
-    $("closeInstallationQuantityConfirmation")?.addEventListener("click",()=>$("installationQuantityConfirmationDialog").close());
-    $("cancelInstallationQuantityConfirmation")?.addEventListener("click",()=>$("installationQuantityConfirmationDialog").close());
+    $("closeInstallationQuantityConfirmation")?.addEventListener("click",()=>{if(!p09PilotBusy)$("installationQuantityConfirmationDialog").close();});
+    $("cancelInstallationQuantityConfirmation")?.addEventListener("click",()=>{if(!p09PilotBusy)$("installationQuantityConfirmationDialog").close();});
     $("installationQuantityConfirmationForm")?.addEventListener("submit",async e=>{
       e.preventDefault();
-      if(!quantityCurrent)return;
+      if(!quantityCurrent||p09PilotBusy)return;
       const btn=$("saveInstallationQuantityConfirmation");
       btn.disabled=true;
       try{
