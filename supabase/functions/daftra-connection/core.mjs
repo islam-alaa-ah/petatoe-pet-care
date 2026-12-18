@@ -1,3 +1,4 @@
+import {reviewIntegrationReadiness} from './integration-readiness.mjs';
 import {reviewRemoteInvoice} from './remote-invoice-readback.mjs';
 import {reviewInvoiceReconciliation} from './invoice-reconciliation.mjs';
 import {reviewRecovery} from './recovery-preflight.mjs';
@@ -122,7 +123,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
    const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
    const complete=resources.every(r=>results[r].state==='read_complete');
-   if(invoiceReview)return reply(buildInvoiceReview(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
+   if(invoiceReview){const evidence={complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched};const invoice=buildInvoiceReview(s,evidence);return reply({...invoice,integrationReadiness:reviewIntegrationReadiness(s,evidence,invoice)});}
    if(financialReview)return reply(reviewAppointmentFinancials(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
    return reply({code:complete?'P09_CONNECTION_READ_COMPLETE':'P09_CONNECTION_READ_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,executionDate:s.executionDate,quantityState:s.quantityState??'executed_recorded',financialPreviewReady:s.quantityState!=='pending_confirmation',gross:s.gross,net:s.net,existingInvoice:s.existingInvoice,customerLink:s.customerLinkCount===1?'local_link_present':s.customerLinkCount===0?'missing':'conflict',customerRemoteVerified:false,items:{matched:itemMatches,total:s.lines.length},sourceMatched,storeMatched,taxMatched,routesMatched,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
   }catch{return reply({code:'CONNECTION_HOLD'},503);}
