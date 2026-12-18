@@ -1,3 +1,4 @@
+import {createPaidServiceTransport,reviewTransportEvidence} from './production-transport.mjs';
 import {auditRemoteScope} from './remote-audit.mjs';
 import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime.mjs';
 import {createSourceOAuth} from './oauth.mjs';
@@ -78,7 +79,19 @@ const handler=createAuditHandler({
  fallback:baseHandler,
  authenticate:async token=>{const {anon}=config();const user=await call("/auth/v1/user",{token,key:anon});return user?.id;},
  readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
- audit:scope=>auditRemoteScope(scope,auditReader)
+ audit:async scope=>{
+  const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
+  const [audit,transportReview]=await Promise.all([auditRemoteScope(scope,auditReader),reviewTransportEvidence(scope,transport)]);
+  let localLinkVerified=false;
+  if(scope.snapshot?.ledgerState==="complete"){
+   try{
+    const {service}=config(),l=scope.snapshot;
+    const proof=await call("/rest/v1/rpc/daftra_p0915_commit_verified",{token:"Bearer "+service,key:service,body:{p_actor:scope.actor,p_issue:l.plan.issueRequestId,p_settings_revision:scope.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:null}});
+    localLinkVerified=proof?.state==="complete"&&proof.replay===true&&proof.localLinkVerified===true&&proof.operationId===l.operationId&&proof.revision===l.ledgerRevision&&String(proof.remoteId)===String(l.remoteId)&&proof.dispatchAllowed===false;
+   }catch{}
+  }
+  return {...audit,invoiceListMatch:transportReview.invoiceListMatch===true,paymentListMatch:transportReview.paymentListMatch===true,journalHeaderMatch:transportReview.journalHeaderMatch===true,transportReviewReason:transportReview.reason,localLinkVerified,dispatchAllowed:false,financialPostingVerified:false};
+ }
 });
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});

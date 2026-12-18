@@ -28,7 +28,7 @@
   statusOK:['تمت قراءة الحالة من الخادم','Server status read'],planOK:['مطابقة شكل الخطة المالية — لم يتم إرسال فاتورة','Financial plan shape matched — no invoice sent'],
   auditOK:['تمت مراجعة المستندات. اعتماد الترحيل المالي النهائي غير متاح بعد.','Documents reviewed. Final financial posting approval is not yet available.'],
   recoveryOK:['تمت قراءة نتيجة الاسترداد للمراجعة فقط. لا تعاود الإصدار.','Recovery review read only. Do not reissue.'],
-  invoiceMatch:['مطابقة الفاتورة','Invoice match'],paymentMatch:['مطابقة التحصيل','Payment match'],electronicMatch:['حالة الفاتورة الإلكترونية','Electronic invoice status'],journalMatch:['مبالغ القيود المحاسبية','Journal arithmetic'],taxDetail:['تفاصيل الضريبة المستقلة','Independent tax detail'],accountMatch:['مطابقة الحسابات','Account mapping'],linkedMatch:['المستندات المرتبطة','Linked documents'],
+  invoiceMatch:['مطابقة الفاتورة','Invoice match'],paymentMatch:['مطابقة التحصيل','Payment match'],electronicMatch:['حالة الفاتورة الإلكترونية','Electronic invoice status'],journalMatch:['مبالغ القيود المحاسبية','Journal arithmetic'],taxDetail:['تفاصيل الضريبة المستقلة','Independent tax detail'],accountMatch:['مطابقة الحسابات','Account mapping'],linkedMatch:['المستندات المرتبطة','Linked documents'],invoiceList:['قائمة الفواتير المستقلة','Independent invoice list'],paymentList:['قائمة التحصيل المستقلة','Independent payment list'],journalList:['القيود المرتبطة بالمستندات','Journal headers by source'],localLink:['ربط الفاتورة داخل بيتاتو','PETATOE local invoice link'],
   pass:['مطابق','Matched'],notVerified:['غير مثبت','Not verified'],ownOnly:['التحقق العام متاح لصاحب طلب الإصدار المصرح له فقط.','General review is available only to the authorized issue owner.'],
   readOnlyNotice:['هذه الأدوات للقراءة فقط. الإصدار الفعلي والإغلاق المالي مغلقان من الخادم.','These tools are read only. Financial dispatch and finalization are server-locked.']
  });
@@ -86,7 +86,7 @@
      const totals=el('dl',undefined,'diw-details');for(const k of ['net','vat','gross'])detail(totals,k,x.totals[k]+' '+t('currency'));result.append(totals);
     }
     if(action==='audit'||action==='recover'){
-     const flags=action==='audit'?[['invoiceContentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['electronicStatusValid','electronicMatch'],['journalArithmeticMatch','journalMatch'],['taxDetailMatch','taxDetail'],['accountMappingVerified','accountMatch'],['linkedDocumentsVerified','linkedMatch']]:[['contentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['zatcaVerified','electronicMatch'],['linkedDocumentsVerified','linkedMatch']];
+     const flags=action==='audit'?[['invoiceContentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['electronicStatusValid','electronicMatch'],['journalArithmeticMatch','journalMatch'],['invoiceListMatch','invoiceList'],['paymentListMatch','paymentList'],['journalHeaderMatch','journalList'],['localLinkVerified','localLink'],['taxDetailMatch','taxDetail'],['accountMappingVerified','accountMatch'],['linkedDocumentsVerified','linkedMatch']]:[['contentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['zatcaVerified','electronicMatch'],['linkedDocumentsVerified','linkedMatch']];
      const list=el('dl',undefined,'diw-details');for(const [k,label] of flags)detail(list,label,t(x[k]===true?'pass':'notVerified'));result.append(list);
      if(typeof x.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(x.reason))result.append(el('p',x.reason,'diw-audit-code'));
     }
