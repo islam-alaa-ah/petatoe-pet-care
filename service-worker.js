@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-invoice-workspace-p090607a";
+const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-handoff-p090607b";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;

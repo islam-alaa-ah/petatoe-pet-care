@@ -10,6 +10,7 @@
   let quantityCollectionWasFullyCollected=false;
   let quantityCollectionTouched=false;
   let quantityCollectionRecoveryState=null;
+  let p09ReviewSerial=0,p09ReviewBusy=false;
   const $=id=>document.getElementById(id);
   const t=(key,fallback,vars={})=>{const value=window.PetatoeLocalization?.t?.(key,vars);return value&&!/^\[.+\]$/.test(value)?value:fallback};
   const serviceLabel=(item={})=>{const name=String(item?.serviceName||item?.name||'').trim();if(!name)return t('appointments.common.service','Service');const id=item?.serviceTypeId||item?.service_type_id||'';if(id){const value=window.PetatoeLocalization?.entityText?.('service',{id,name,serviceCode:item?.serviceCode||item?.service_code||''});if(value&&!/^\[entity\./.test(String(value)))return value}if(lang()==='en'){const value=window.PetatoeLocalization?.serviceDefaultEnglish?.(name,item?.serviceCode||item?.service_code||'');if(value&&value!=='Translation pending'&&!/[\u0600-\u06FF]/.test(value))return value}return name};
@@ -143,10 +144,44 @@
     const payment=paymentMethod==='نقدي'?tr('الخزينة الأساسية — معاينة','Main cash treasury — preview'):['بطاقة / شبكة','تحويل بنكي'].includes(paymentMethod)?tr('البنك السعودي الفرنسي — معاينة','Saudi Fransi Bank — preview'):paymentMethod?tr('طريقة دفع تحتاج مراجعة الربط','Payment method requires mapping review'):tr('لم تحدد طريقة دفع','No payment method selected');
     return {p09ConfirmationTitle:tr('الفوترة والتكامل','Billing and integration'),p09ConfirmationHint:tr('راجع مسار التأكيد قبل الحفظ.','Review the confirmation route before saving.'),p09ConfirmationMode:tr('يدوي — التكامل مقفل','Manual — integration locked'),p09ManualTitle:tr('الفوترة اليدوية الحالية','Existing manual billing'),p09ManualHint:tr('أدخل رقم فاتورة دفترة الصادرة، أو اختر بدون فاتورة. ترك الرقم فارغًا يعتمد الكمية فقط.','Enter the issued Daftra invoice number or choose without invoice. Leaving it empty confirms quantities only.'),p09AutoTitle:tr('إصدار فاتورة دفترة تلقائيًا','Automatic Daftra invoice'),p09AutoInvoice:tr('غير متاح حاليًا','Currently unavailable'),p09AutoHint:tr('التكامل غير مفعل؛ لا يتم إرسال طلبات إلى دفترة من هذه الشاشة.','Integration is locked; this screen does not send requests to Daftra.'),p09RouteLabel:tr('مسار التأكيد','Confirmation route'),p09RouteValue:route,p09PaymentLabel:tr('وجهة التحصيل في الربط','Integration payment destination'),p09PaymentValue:payment,p09StockLabel:tr('الصرف المخزني','Stock issue'),p09StockValue:tr('لم يتم التحقق من الرصيد أو إذن الصرف','Stock balance and issue not verified'),p09ConfirmationWarning:tr('هذه معاينة فقط؛ لا تؤكد إصدار فاتورة أو تسجيل دفع أو صرف مخزني في دفترة.','Preview only; no Daftra invoice, payment or stock issue is confirmed.')};
   }
+  function p09ReviewAllowed(){
+    return Boolean(quantityCurrent?.id&&quantityCurrent?.visitId&&isSuperAdmin()&&can('edit','installationCompletion')&&can('view','daftraIssueInvoice')&&can('add','daftraIssueInvoice')&&navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline);
+  }
+  function p09ReviewText(ar,en){return lang()==='en'?en:ar;}
+  function invalidateP09Review(){
+    ++p09ReviewSerial;p09ReviewBusy=false;
+    const result=$('p09HandoffReviewStatus');if(result){result.textContent='';result.hidden=true;}
+  }
+  function p09ReviewMessage(data){
+    if(data.scopeReady)return p09ReviewText('بيانات الموعد صالحة مبدئيًا لتجهيز طلب الإصدار. لم يتم تأكيد الموعد أو حفظ طلب إصدار أو إرسال فاتورة.','Appointment scope is ready for handoff review. No confirmation, saved issue request or external invoice was created.');
+    const labels={GROUP_CHANGED:['تغيرت مجموعة الزيارات؛ أعد فتح الموعد','Visit group changed; reopen the appointment'],GROUP_NOT_PENDING:['مجموعة الزيارات ليست بانتظار التأكيد','Visit group is not pending confirmation'],EXISTING_QUEUE:['يوجد طلب إصدار محفوظ لهذا الطلب','An issue request already exists'],EXISTING_INVOICE:['توجد فاتورة محلية مرتبطة','A local invoice already exists'],QUANTITY_OR_SERVICE_CHANGED:['تغيرت الخدمة أو الكمية المتبقية','Service or remaining quantity changed'],SERVICE_SET_CHANGED:['تغيرت مجموعة الخدمات','Service set changed'],SERVICE_NOT_IN_GROUP:['الخدمة ليست ضمن مجموعة التنفيذ','Service is outside this execution group'],NO_EXECUTED_QUANTITY:['لا توجد كمية منفذة','No executed quantity'],OTHER_ACTIVE_VISITS_PILOT_HOLD:['توجد زيارات أخرى مفتوحة؛ خارج نطاق الاختبار الأول','Other visits are active; outside initial pilot scope'],REMAINING_QUANTITY_PILOT_HOLD:['توجد كميات متبقية؛ خارج نطاق الاختبار الأول','Remaining quantities; outside initial pilot scope'],COLLECTION_STAGE_NOT_RECORDED:['مرحلة التحصيل غير مسجلة','Collection stage not recorded'],MANUAL_INVOICE_REFERENCE_PRESENT:['يوجد رقم فاتورة يدوي محفوظ','A manual invoice reference is stored']};
+    return p09ReviewText('تحتاج مراجعة: ','Review required: ')+data.blockers.map(k=>labels[k]?p09ReviewText(...labels[k]):k).join(' — ');
+  }
+  async function reviewP09Handoff(){
+    const result=$('p09HandoffReviewStatus'),dialog=$('installationQuantityConfirmationDialog');
+    if(!result||!dialog?.open||!p09ReviewAllowed()||p09ReviewBusy||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim())return;
+    const show=message=>{result.textContent=message;result.hidden=false;};
+    if(quantityWorkspaceDirty){show(p09ReviewText('احفظ تعديلات الخدمات والتحصيل أولًا ثم أعد الفحص. الفحص نفسه لا يحفظ أي بيانات.','Save service and collection edits first, then review again. The review itself does not save data.'));return;}
+    const r=quantityCurrent,actor=window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id;
+    if(!actor)return;
+    const lines=[...document.querySelectorAll('.installation-confirmed-qty')].map(input=>({requestServiceId:input.dataset.requestServiceId,scheduledQuantity:Number(input.dataset.scheduled),executedQuantity:input.value.trim()===''?NaN:Number(input.value)}));
+    const seq=++p09ReviewSerial;
+    const current=()=>seq===p09ReviewSerial&&dialog.open&&quantityCurrent===r&&actor===(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id)&&p09ReviewAllowed();
+    p09ReviewBusy=true;renderP09Confirmation();show(p09ReviewText('جاري فحص بيانات الطلب دون حفظ…','Reviewing request data without saving…'));
+    try{
+      const data=await window.InstallationsServiceSafe.reviewDaftraIssueHandoff({id:r.id,visitId:r.visitId,groupVisitIds:r.groupVisitIds||[r.visitId],lines});
+      if(current())show(p09ReviewMessage(data));
+    }catch(error){if(current())show(p09ReviewText('تعذر فحص طلب الإصدار. تحقق من الاتصال وتركيب التحديث والصلاحيات.','Unable to review issue request. Check connection, installation and permissions.'));}
+    finally{if(seq===p09ReviewSerial){p09ReviewBusy=false;renderP09Confirmation();}}
+  }
   function renderP09Confirmation(){
     const view=p09ConfirmationPresentation({english:lang()==='en',noInvoice:Boolean($('installationQuantityNoInvoice')?.checked),invoiceNumber:$('installationQuantityInvoiceNumber')?.value||'',paymentMethod:normalizePaymentMethod($('installationQuantityPaymentMethod')?.value||'')});
     for(const [id,value] of Object.entries(view)){const el=$(id);if(el)el.textContent=value;}
-    const auto=$('p09AutoInvoice');if(auto)auto.disabled=true;
+    const auto=$('p09AutoInvoice');if(auto){
+      const allowed=p09ReviewAllowed();
+      auto.disabled=!allowed||p09ReviewBusy||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());
+      if(allowed){auto.textContent=p09ReviewText('فحص طلب إصدار دفترة','Review Daftra issue request');const hint=$('p09AutoHint');if(hint)hint.textContent=p09ReviewText('فحص الموعد والكميات الحالية فقط؛ التأكيد والإرسال المالي مغلقان لهذا المسار.','Review this appointment and its quantities only; handoff and financial dispatch remain locked.');}
+    }
   }
   function syncNoInvoiceOption(){
     const checkbox=$("installationQuantityNoInvoice"),invoice=$("installationQuantityInvoiceNumber"),payment=$("installationQuantityPaymentMethod");
@@ -204,7 +239,7 @@
     renderCollectionRecoveryState(state);
     return state;
   }
-  async function reloadWorkspaceQuantities(){const quantities=await window.InstallationsServiceSafe.completionQuantitySummary(quantityCurrent.id,quantityCurrent.visitId||null,quantityCurrent.groupVisitIds||[]);quantityCurrent.quantities=quantities;$('installationQuantityLines').innerHTML=quantities.map(quantityLineHtml).join('')||`<p class="empty-state">${esc(t('appointments.completion.validation.noServicesToConfirm','No services are available for confirmation.'))}</p>`;syncQuantityResults()}
+  async function reloadWorkspaceQuantities(){invalidateP09Review();const quantities=await window.InstallationsServiceSafe.completionQuantitySummary(quantityCurrent.id,quantityCurrent.visitId||null,quantityCurrent.groupVisitIds||[]);quantityCurrent.quantities=quantities;$('installationQuantityLines').innerHTML=quantities.map(quantityLineHtml).join('')||`<p class="empty-state">${esc(t('appointments.completion.validation.noServicesToConfirm','No services are available for confirmation.'))}</p>`;syncQuantityResults()}
   async function saveWorkspace(){const services=collectWorkspaceServices();if(!services.length)throw new Error(t('appointments.completion.validation.addService','Add at least one service.'));if(services.some(x=>!x.serviceTypeId||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isFinite(x.unitPrice)||x.unitPrice<0))throw new Error(t('appointments.completion.validation.services','Review service type, quantity, and price for all services.'));const existingIds=new Set();for(const x of services){if(!x.requestServiceId)continue;if(existingIds.has(x.requestServiceId))throw new Error(t('appointments.completion.error.serviceLineIdentity','Unable to uniquely identify the service row. Reopen the dialog and try again.'));existingIds.add(x.requestServiceId)}const f=workspaceFinancials();const amountDisplay=Math.max(0,Math.round(Number($('installationQuantityAmountCollected').value||0)));$('installationQuantityAmountCollected').value=String(amountDisplay);const roundedFinal=Math.max(0,Math.round(f.final));if(amountDisplay>roundedFinal)throw new Error(t('appointments.completion.validation.collectionExceedsFinal','تعذر الحفظ: المبلغ المحصل أكبر من الإجمالي النهائي بعد تعديل الخدمات أو الأسعار أو الخصم. راجع قيمة التحصيل قبل الحفظ.'));const amountForStorage=amountDisplay===roundedFinal?f.final:amountDisplay;const noInvoice=Boolean($('installationQuantityNoInvoice')?.checked);const payment=normalizePaymentMethod($('installationQuantityPaymentMethod').value);if(amountDisplay>0&&!payment)throw new Error(t('appointments.completion.validation.paymentRequired','Select a payment method before confirming the collection stage.'));const invoiceNumber=noInvoice?'':$('installationQuantityInvoiceNumber').value.trim();await window.InstallationsServiceSafe.saveCompletionWorkspace({id:quantityCurrent.id,visitId:quantityCurrent.visitId||null,services,discountAmount:f.discount,collection:{amountCollected:amountForStorage,paymentMethod:payment,invoiceNumber,notes:$('installationQuantityCollectionNotes').value.trim()}});quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id);renderWorkspace(quantityDetail);await reloadWorkspaceQuantities();quantityWorkspaceDirty=false}
 
   function requireQuantityDialog(){
@@ -224,6 +259,7 @@
   async function openQuantityConfirmation(r){
     if(!can("edit","installationCompletion"))return;
     requireQuantityDialog();
+    invalidateP09Review();
     quantityCurrent=r;
     quantityWorkspaceDirty=false;
     status($('installationQuantityConfirmationStatus'),t('appointments.completion.loadingWorkspace','Loading service and collection data...'));
@@ -321,6 +357,11 @@
       }catch(err){status($('installationQuantityConfirmationStatus'),uiMessage(err.message,t('appointments.completion.error.quantityAction','Unable to complete quantity action.')),'error')}
       finally{btn.disabled=Boolean(quantityCollectionRecoveryState?.confirmed)||!quantityCollectionRecoveryState?.eligible}
     });
+    $('p09AutoInvoice')?.addEventListener('click',reviewP09Handoff);
+    for(const event of ['input','change'])$('installationQuantityConfirmationForm')?.addEventListener(event,()=>{invalidateP09Review();renderP09Confirmation();});
+    $('installationQuantityConfirmationDialog')?.addEventListener('close',invalidateP09Review);
+    for(const event of ['customer-auth-ready','kyum-navigation-permissions-applied','offline','online','pagehide'])window.addEventListener(event,()=>{invalidateP09Review();renderP09Confirmation();});
+    window.addEventListener('petatoe-language-changed',()=>{invalidateP09Review();renderP09Confirmation();});
     $("installationQuantityRemainingAction")?.addEventListener("change",syncQuantityAction);
     $("closeInstallationQuantityConfirmation")?.addEventListener("click",()=>$("installationQuantityConfirmationDialog").close());
     $("cancelInstallationQuantityConfirmation")?.addEventListener("click",()=>$("installationQuantityConfirmationDialog").close());

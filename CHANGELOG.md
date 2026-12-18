@@ -1,4 +1,6 @@
-- Add Daftra Invoice Creation view under Sales & Invoicing; reuse existing daftraIssueInvoice screen key.
-- Separate preview and actual queue, with search and details; no issue button while locked.
-- Add read-only workspace SQL, protected queue and membership tables, disabled prepared atomic handoff.
-- Refresh web asset cache; no existing confirmation logic changed.
+# P09.06-07B
+- Added read-only selected-appointment handoff review in existing final confirmation dialog.
+- Extended existing installation service contract and cache version.
+- Added private transactional handoff candidate, source/snapshot fingerprints, and queue guards using A tables.
+- Added isolated 26-assertion SQL rehearsal with rollback, conditional installation, verification and guarded rollback scripts.
+- No production operations or mode change; no Edge Function edits.
