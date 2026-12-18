@@ -1,3 +1,6 @@
+import {auditRemoteScope} from './remote-audit.mjs';
+import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime.mjs';
+import {createSourceOAuth} from './oauth.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
@@ -62,12 +65,20 @@ async function call(path,{token,key,body,timeout=12000}){
  if(!r.ok){await r.body?.cancel();throw Error("UPSTREAM");}
  return limitedJson(r);
 }
-const handler=createExecutionHandler({
+const baseHandler=createExecutionHandler({
  authenticate:async token=>{const {anon}=config();const user=await call("/auth/v1/user",{token,key:anon});return user?.id;},
  readStatus:async (actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"status",p_revision:revision}});},
  readPreview:async (actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"preview",p_revision:revision}});},
  buildPayload:buildDynamicPayload,
  recover:async (token,requestId,visitId)=>{const {anon}=config();return call("/functions/v1/daftra-connection",{token,key:anon,body:{action:"financial_recovery_preflight",requestId,visitId},timeout:45000});}
+});
+const getAuditToken=createSourceOAuth({getCredentials:()=>({client_id:env("DAFTRA_OAUTH_CLIENT_ID"),client_secret:env("DAFTRA_OAUTH_CLIENT_SECRET"),username:env("DAFTRA_OAUTH_USERNAME"),password:env("DAFTRA_OAUTH_PASSWORD")})});
+const auditReader=createRemoteAuditReader({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
+const handler=createAuditHandler({
+ fallback:baseHandler,
+ authenticate:async token=>{const {anon}=config();const user=await call("/auth/v1/user",{token,key:anon});return user?.id;},
+ readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
+ audit:scope=>auditRemoteScope(scope,auditReader)
 });
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
