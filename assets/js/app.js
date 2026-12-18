@@ -172,6 +172,7 @@ let editingQuotationId = null;
 const views = {
   daftraExecutive: document.getElementById("daftraExecutiveView"),
   daftraSales: document.getElementById("daftraSalesView"),
+  daftraIssueInvoice: document.getElementById("daftraIssueInvoiceView"),
   daftraInventory: document.getElementById("daftraInventoryView"),
   daftraAnalytics: document.getElementById("daftraAnalyticsView"),
   daftraZatca: document.getElementById("daftraZatcaView"),
@@ -324,6 +325,7 @@ const pageMeta = {
 const PAGE_META_I18N_KEYS = Object.freeze({
   daftraExecutive: ["daftra.daftraExecutive.title", "daftra.foundation.subtitle"],
   daftraSales: ["daftra.daftraSales.title", "daftra.foundation.subtitle"],
+  daftraIssueInvoice: ["daftra.daftraIssueInvoice.title", "daftra.foundation.subtitle"],
   daftraInventory: ["daftra.daftraInventory.title", "daftra.foundation.subtitle"],
   daftraAnalytics: ["daftra.daftraAnalytics.title", "daftra.foundation.subtitle"],
   daftraZatca: ["daftra.daftraZatca.title", "daftra.foundation.subtitle"],
@@ -1667,6 +1669,7 @@ function switchView(requestedName, options = {}) {
   }
 
   window.DaftraFoundationUI?.onViewChanged?.(name);
+  window.DaftraInvoiceWorkspace?.onViewChanged?.(name);
   renderActivePageMeta(name);
   requestAnimationFrame(() => {
     window.PerformanceMonitor?.recordRender(

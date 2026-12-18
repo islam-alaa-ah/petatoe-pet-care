@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-background-sync";
+const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-invoice-workspace-p090607a";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -14,6 +14,8 @@ const CORE_APP_SHELL = [
   "./version.json",
   "./assets/css/daftra-foundation.css",
   "./assets/js/daftra-foundation.js",
+  "./assets/js/daftra-invoice-workspace.js",
+  "./assets/css/daftra-invoice-workspace.css",
   "./assets/js/daftra-engine.js",
   "./assets/js/daftra-read-sync.js",
   "./assets/css/obligations.css",

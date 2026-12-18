@@ -149,7 +149,7 @@
     ["daftra.daftraCenter.feature2", "label", "مطابقة الفواتير التاريخية", "Historical invoice reconciliation"],
     ["daftra.daftraCenter.feature3", "label", "مراقبة العمليات وسجل المزامنة والأخطاء", "Operation monitoring, sync and error logs"],
     ["daftra.daftraSettings.title", "title", "إعدادات التكامل", "Integration Settings"],
-    ["daftra.daftraIssueInvoice.title", "label", "إصدار فاتورة دفترة (مخطط)", "Issue Daftra invoice (planned)"],
+    ["daftra.daftraIssueInvoice.title", "label", "إنشاء فواتير دفترة", "Daftra Invoice Creation"],
     ["daftra.daftraConfirmNoInvoice.title", "label", "تأكيد دون فاتورة دفترة (مخطط)", "Confirm without Daftra invoice (planned)"],
     ["daftra.daftraFullReturn.title", "label", "مرتجع كامل (مخطط)", "Full return (planned)"],
     ["daftra.daftraPartialReturn.title", "label", "مرتجع جزئي (مخطط)", "Partial return (planned)"],

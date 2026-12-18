@@ -1,26 +1,17 @@
-# A13 — Filters & Discount Live Audit (READ ONLY)
+# P09.06/07A — Daftra invoice workspace (locked release)
+Baseline: petatoe-pet-care-main - 2026-12-18T150706.562.zip (version 18.56.164 / 185764). Changed/new web files only plus additive SQL and tests. No Edge Function deployment.
 
-## Baseline / context
-Based on A13_Filter_Labels_Fix/assets/js/sales-reports.js built on approved A12, and prior successful 3,141 historical / 3,526 combined rows reconciliation. No program files changed in this delivery.
+## Installation
+1. Take a backup. In Supabase SQL Editor execute `sql/00_precheck.sql`. All booleans true, manual revision 4 required. Stop if any mismatch.
+2. Execute `sql/01_install.sql` in one session during low usage; then execute `sql/02_verify.sql` in a new query. Expected: queue/membership/RLS/workspace_authenticated/direct_access_locked true; workspace_anon/handoff_authenticated/handoff_service_role false; queued_count 0; manual revision 4.
+3. Merge six web files at their exact paths; publish via existing GitHub workflow. Hard reload/PWA refresh. Open DAFTRA & Business Intelligence > إنشاء فواتير دفترة as authorized super_admin. Saved issue requests should be empty; pending preview displays eligible groups (up to 50, only a preview). A preview is not an issue request. Execute `scripts/console-readonly.js` in Console; share summary only, not customer details.
+4. Verify old manual confirmation workflow is unchanged. No live test or invoice issuance permitted by this release.
 
-## Root Cause / Impact / Scope / Regression Risk
-- Root cause for previous blank option labels: customer/team options used `x.label` instead of `x.name`; A13 filter labels fix already delivered. This package tests the live deployment; it does not presume deployment.
-- Potential financial concern: discount values include both positive and negative entries; `renderDiscountAnalysis` computes `gross=beforeTax+discount`, `rate=discount/gross`. Whether signed values represent consistent discount semantics remains unverified.
-- Scope: DevTools console read-only script. No application files modified, no RPC, SQL, RLS, CSS, or data updates.
-- Regression risk: none to persisted app data. Reads up to 100k RPC rows via pagination; network load is transient.
+## What is included / not included
+- Real screen and read-only workspace RPC, bilingual UI, permission/identity/online checks, stale-response protection. Two new protected queue tables (not another financial ledger). Existing roles and existing manual workflow not modified. No historical backfill.
+- Prepared atomic handoff procedure includes existing safe confirmation, group locks, duplicate checks, fixed snapshot and membership uniqueness in one transaction. It is intentionally hard-disabled at the first statement and has no EXECUTE grants for application roles. This body has not been tested in PostgreSQL, and must not be activated by removing the guard. Current mode schema itself disallows live. Confirmation screen integration, edit/cancel/manual invoice write guards, queue processing/financial verification, recovery adapters, local linking and cross-session tests remain open.
+- The supplied full baseline lacks `supabase/functions/daftra-connection/core.mjs`, which `index.ts` imports. The P09.06G archive contains a prior core; it was not restored or deployed in this web/SQL release. Reconcile with live baseline before any Edge deployment.
+- PostgreSQL runtime not available here. SQL is unexecuted; Supabase validation required. Browser VM tests are not visual desktop/mobile regression. No real financial operation sent.
 
-## Run
-1. Deploy previous A13_Filter_Labels_Fix if not already deployed.
-2. In Sales Reports, select all years and all other filters, then Apply Filters + Update Data.
-3. Open Chrome DevTools Console and paste the *entire* A13_FILTERS_DISCOUNTS_READONLY.js file as JavaScript (do not paste ZIP/README/JSON).
-4. Provide results from OPTION INTEGRITY, PARTITION RECONCILIATION, DISCOUNT SIGN SPLIT and DISCOUNT FORMULA BY YEAR.
-5. `missing_options` might flag legitimate UI design choices; investigate before changing app. `unassigned_rows` count reflects source records without a selectable entity id, not necessarily a bug. `partition_delta` should be 0.00 regardless.
-6. Console script does not apply filters, change UI, read/write local storage, or update DB.
-
-## CSS ownership/cascade audit
-No CSS changed. Existing canonical owner assets/css/sales-reports.css left untouched.
-
-## Follow-up decisions
-- Verify customer/team dropdown labels in both Light/Dark after deploying previous fix.
-- Compare selected filter scenarios against KPI read-only checker separately. This audit tests source grouping and options but not every combination against the rendered KPI.
-- Before changing discount calculation, validate business sign convention and original imported discount semantics for representative positive and negative rows. Do not flip negative values or double subtract discounts automatically.
+## Rollback
+Restore four original web files in rollback/, remove two new assets. SQL rollback refuses to delete queued evidence. No changes to existing financial functions or permissions.

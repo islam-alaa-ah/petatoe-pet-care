@@ -1,188 +1,114 @@
+P09.06/07A local validation, actual execution logs
+--- New workspace VM/static ---
+PASS unique hidden nav, route, localization, cache assets
+PASS no background call on other routes
+PASS permission denied: no data
+PASS role guard: no data for non-admin
+PASS authorized load uses exactly one read RPC
+PASS preview separately displayed, no issue action, text only
+PASS search filters current preview
+PASS English localization
+PASS offline clears and blocks read
+PASS unsafe payload rejected
+PASS late response after account change ignored
+PASS late response after navigating away ignored
+PASS all calls were read-only workspace RPC
+TOTAL 13/13
+--- Existing foundation regression ---
+PASS no background calls; non-settings routes do not fetch
+PASS authorized settings read
+PASS save simulation preference exactly once, effective manual
+PASS integration request rejected client-side
+PASS stale revision requires reload
+PASS read-only role cannot write
+PASS no view permission prevents reads
+PASS offline prevents server call and write
+PASS network error fail closed, refresh recovers
+PASS save error does not retry
+PASS static routing, permissions registrations and server guard contract
+--- Existing kernel and write-contract tests ---
 TAP version 13
-# (node:5288) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
-# (Use `node --trace-warnings ...` to show where the warning was created)
-# Subtest: missing auth
-ok 1 - missing auth
+# PASS manual denies all writes
+# PASS caller approvals rejected
+# PASS missing server adapters rejected
+# PASS invalid stored intent rejected
+# PASS incomplete readiness denies claim
+# PASS new reservation proceeds only with complete readiness
+# PASS fresh committed claim, exact proof, atomic local commit
+# PASS replayed claim never sends
+# PASS ambiguous claim never sends
+# PASS mode change after claim prevents send
+# PASS send timeout keeps unknown; recovery does not resend
+# PASS held operation missing evidence cannot resend or advance
+# PASS provisional payment match cannot advance
+# PASS mismatched evidence fingerprint cannot advance
+# PASS bound remote id mismatch cannot complete
+# PASS concurrent ledger change fails closed
+# PASS lost verify response does not complete
+# PASS remote verified recovery performs only local completion after evidence
+# PASS lost completion response never resends or completes twice
+# PASS unproven local link never reports success
+# PASS already complete is readback required, never sends
+# PASS two parallel callers share one durable claim in fixture
+# PASS numeric remote ID and string revision normalize to canonical types
+# PASS numeric verify result and numeric completed snapshot normalize
+# PASS unsafe remote ID rejected, never reserve on malformed existing snapshot
+# PASS leading-zero ID and malformed revision rejected
+# PASS proof from previous revision cannot complete after verification
+# PASS changed verified ledger cannot complete
+# PASS local completion receives fresh evidence bound to new revision
+# PASS malformed gate revision fails closed
+# P09_06_FINAL_EXECUTION_KERNEL: 30/30 PASS; injected fixtures only; no production writes or network
+# Subtest: scripts/p09-06-final-execution-kernel.test.mjs
+ok 1 - scripts/p09-06-final-execution-kernel.test.mjs
   ---
-  duration_ms: 20.055337
+  duration_ms: 85.028709
   type: 'test'
   ...
-# Subtest: raw token cannot tick
-ok 2 - raw token cannot tick
+# PASS VAT included: invoice price and total are not taxed twice
+# PASS real tax read alone cannot authorize candidate write contract
+# PASS exclusive VAT, inactive VAT, wrong branch held
+# PASS unproven unpaid or source semantics held
+# PASS unapproved units and date policy held
+# PASS unsupported discount plan fails closed
+# PASS per-line VAT rounding mismatch held
+# PASS missing, duplicate or excessive payment history held
+# PASS new plan accepts observed bank key, not old alias
+# PASS independent payment payload matches existing ledger scope and live bank route
+# PASS payment wrong treasury, route or unproven reference held
+# PASS payment scope and parent plan binding required
+# PASS missing transport dependencies fail closed
+# PASS manual mode and wrong scope cannot send
+# PASS only committed sent_unknown claim can send
+# PASS trusted snapshot is used rather than substituted caller plan
+# PASS one claim sends once and 202 is not financial proof
+# PASS concurrent send attempts on same instance produce only one POST
+# PASS recheck mode change after claim prevents POST
+# PASS recheck ticket mismatch prevents POST
+# PASS ambiguous durable claim cannot POST
+# PASS network timeout/error leaves unknown and no retry
+# PASS HTTP error and malformed 202 never accepted
+# PASS payment transport independent and no implicit invoice send
+# PASS readback matches bank and legacy internal alias, not an unproven remote alias
+# PASS actual kernel and transport compose through simulated committed state
+# PASS composed recovery never resends after simulated ambiguous POST
+# PASS separate transport instances respect simulated durable claim consumption
+# P09_06_FINAL_WRITE_CONTRACT: 28/28 PASS; synthetic claim and transport only; no external writes
+# Subtest: scripts/p09-06-final-write-contract.test.mjs
+ok 2 - scripts/p09-06-final-write-contract.test.mjs
   ---
-  duration_ms: 0.631827
+  duration_ms: 117.788344
   type: 'test'
   ...
-# Subtest: bad signature
-ok 3 - bad signature
-  ---
-  duration_ms: 0.937374
-  type: 'test'
-  ...
-# Subtest: expired signature
-ok 4 - expired signature
-  ---
-  duration_ms: 0.643455
-  type: 'test'
-  ...
-# Subtest: invalid action
-ok 5 - invalid action
-  ---
-  duration_ms: 1.155562
-  type: 'test'
-  ...
-# Subtest: probe without key
-ok 6 - probe without key
-  ---
-  duration_ms: 0.526459
-  type: 'test'
-  ...
-# Subtest: probe no upstream
-ok 7 - probe no upstream
-  ---
-  duration_ms: 0.841371
-  type: 'test'
-  ...
-# Subtest: idle no upstream
-ok 8 - idle no upstream
-  ---
-  duration_ms: 0.71429
-  type: 'test'
-  ...
-# Subtest: stale no upstream
-ok 9 - stale no upstream
-  ---
-  duration_ms: 1.362932
-  type: 'test'
-  ...
-# Subtest: hold no upstream
-ok 10 - hold no upstream
-  ---
-  duration_ms: 0.808762
-  type: 'test'
-  ...
-# Subtest: busy no upstream
-ok 11 - busy no upstream
-  ---
-  duration_ms: 0.503424
-  type: 'test'
-  ...
-# Subtest: cooldown no upstream
-ok 12 - cooldown no upstream
-  ---
-  duration_ms: 1.794379
-  type: 'test'
-  ...
-# Subtest: anchor and 50 exact rows, only one finish
-ok 13 - anchor and 50 exact rows, only one finish
-  ---
-  duration_ms: 6.720311
-  type: 'test'
-  ...
-# Subtest: changed previous boundary holds before current request
-ok 14 - changed previous boundary holds before current request
-  ---
-  duration_ms: 1.791655
-  type: 'test'
-  ...
-# Subtest: changed count holds before current request
-ok 15 - changed count holds before current request
-  ---
-  duration_ms: 2.238835
-  type: 'test'
-  ...
-# Subtest: rate limit backoff
-ok 16 - rate limit backoff
-  ---
-  duration_ms: 1.046408
-  type: 'test'
-  ...
-# Subtest: finish timeout no retry
-ok 17 - finish timeout no retry
-  ---
-  duration_ms: 2.116742
-  type: 'test'
-  ...
-# Subtest: claim timeout no retry
-ok 18 - claim timeout no retry
-  ---
-  duration_ms: 0.444386
-  type: 'test'
-  ...
-# Subtest: last partial page
-ok 19 - last partial page
-  ---
-  duration_ms: 1.816452
-  type: 'test'
-  ...
-# Subtest: first page no anchor
-ok 20 - first page no anchor
-  ---
-  duration_ms: 2.233117
-  type: 'test'
-  ...
-# Subtest: empty scope page zero
-ok 21 - empty scope page zero
-  ---
-  duration_ms: 0.131207
-  type: 'test'
-  ...
-# Subtest: duplicate id rejected
-ok 22 - duplicate id rejected
-  ---
-  duration_ms: 0.608702
-  type: 'test'
-  ...
-# Subtest: out of scope date rejected
-ok 23 - out of scope date rejected
-  ---
-  duration_ms: 0.202764
-  type: 'test'
-  ...
-# Subtest: wrong branch rejected
-ok 24 - wrong branch rejected
-  ---
-  duration_ms: 0.161492
-  type: 'test'
-  ...
-# Subtest: R2 exact numeric string token
-ok 25 - R2 exact numeric string token
-  ---
-  duration_ms: 0.469404
-  type: 'test'
-  ...
-# Subtest: recent range and fixed full cutoff
-ok 26 - recent range and fixed full cutoff
-  ---
-  duration_ms: 0.183575
-  type: 'test'
-  ...
-1..26
-# tests 26
+1..2
+# tests 2
 # suites 0
-# pass 26
+# pass 2
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 225.36701
-1440 light PASS
-1440 dark PASS
-390 light PASS
-390 dark PASS
-
-Static SQL checks (not execution):
-migration transaction: PASS
-baseline gate: PASS
-no document delete: PASS
-precision preserved: PASS
-scheduler initially disabled: PASS
-signed dispatch no raw token header: PASS
-old cursor untouched by migration: PASS
-new cycle explicit control: PASS
-50 bound: PASS
-private persistence ACL: PASS
-shared lock: PASS
-one shot nonce checked: PASS
-pause does not discard in-flight: PASS
-7 new RPCs: PASS
+# duration_ms 130.897742
+--- Syntax ---
+node --check: workspace, app, localization, service-worker PASS
+SQL runtime: NOT RUN. Physical browser and visual regression: NOT RUN.

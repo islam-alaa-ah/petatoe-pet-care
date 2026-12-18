@@ -1,0 +1,15 @@
+/* P09.06/07 A: isolated invoice workspace, shared theme tokens. */
+#daftraInvoiceWorkspace{min-width:0;color:var(--df-text);overflow-wrap:anywhere}
+#daftraInvoiceWorkspace[hidden]{display:none!important}
+#daftraInvoiceWorkspace .diw-toolbar,#daftraInvoiceWorkspace .diw-tabs{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-block:.8rem}
+#daftraInvoiceWorkspace .diw-toolbar h3{margin:0;flex:1;min-width:12rem}
+#daftraInvoiceWorkspace .diw-tabs button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px;font-weight:700}
+#daftraInvoiceWorkspace .diw-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-block:1rem}
+#daftraInvoiceWorkspace .diw-search{width:100%;max-width:32rem;padding:.65rem;border:1px solid var(--df-border);border-radius:.45rem;background:var(--df-surface,transparent);color:inherit}
+#daftraInvoiceWorkspace .diw-record{margin-block:.8rem;min-width:0}
+#daftraInvoiceWorkspace .diw-record summary{cursor:pointer;font-weight:600;line-height:1.65}
+#daftraInvoiceWorkspace .diw-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .9rem;margin-block:.65rem}
+#daftraInvoiceWorkspace .diw-details dt{color:var(--df-muted);font-size:.85rem}
+#daftraInvoiceWorkspace .diw-details dd{margin:0;font-weight:600}
+#daftraInvoiceWorkspace .daftra-engine-table-wrap{max-width:100%;overflow:auto}
+@media(max-width:640px){#daftraInvoiceWorkspace .diw-metrics,#daftraInvoiceWorkspace .diw-details{grid-template-columns:1fr}#daftraInvoiceWorkspace .diw-toolbar button{width:100%}}
