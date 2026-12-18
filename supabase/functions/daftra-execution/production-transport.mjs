@@ -1,4 +1,17 @@
 // P09.15 production network transport. No external write route; single POST only after consumed DB claim.
+export function parseAccountIdentityPage(body,entity,entityId){
+ const bad=()=>{throw Error("ACCOUNT_NATIVE_SHAPE_HOLD");};
+ if(!body||typeof body!=="object"||Array.isArray(body)||body.success===false||body.result==="failed"||Number(body.code)>=400)bad();
+ const p=body.pagination??body, n=v=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:typeof v==="string"&&/^\d{1,8}$/.test(v)?Number(v):NaN;
+ if(!Array.isArray(body.data)||n(p.current_page)!==1||n(p.last_page)!==1||n(p.per_page)!==20||n(p.total)!==body.data.length||body.data.length>20)bad();
+ if(body.data.length?(n(p.from)!==1||n(p.to)!==body.data.length):!(p.from===null&&p.to===null))bad();
+ const ids=new Set();
+ for(const r of body.data){
+  if(!r||typeof r!=="object"||Array.isArray(r)||!/^[1-9]\d{0,14}$/.test(String(r.id))||ids.has(String(r.id))||String(r.branch_id)!=="1"||r.entity_type!==entity||String(r.entity_id)!==String(entityId)||!["0","1"].includes(String(r.type))||!/^[1-9]\d{0,14}$/.test(String(r.journal_cat_id))||!["0","1"].includes(String(r.is_hidden)))bad();
+  ids.add(String(r.id));
+ }
+ return body.data;
+}
 export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fetch,timeoutMs=12000,makeURL=(path,base)=>new URL(path,base),timeoutSignal=ms=>AbortSignal.timeout(ms)}){
  const origin="https://petatoecare.daftra.com";
  const id=x=>{if(!["number","string"].includes(typeof x)||!/^[1-9]\d{0,14}$/.test(String(x)))throw Error("ID_HOLD");return String(x);};
@@ -103,7 +116,29 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   }
   throw Error("ACCOUNT_DETAIL_HOLD");
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,sendOnce});
+ async function readAccountsByEntity(entity,entityId){
+  if(!["sales","income_tax","treasury","client"].includes(entity)||!/^\d{1,15}$/.test(String(entityId))||(String(entityId)==="0")!==(entity==="sales"))throw Error("ACCOUNT_ENTITY_SCOPE_HOLD");
+  const fields=["id","entity_type","entity_id","type","branch_id","is_hidden","journal_cat_id"];
+  // Native entity list contract: direct rows and Laravel pagination. Entity keys
+  // are server-owned candidates, never supplied by the browser.
+  const errors=[];
+  for(const key of ["journal_accounts","journal_account"]){
+   try{
+    const u=makeURL("/v2/api/entity/"+key+"/list/1",origin);
+    if(u.origin!==origin)throw Error("ACCOUNT_ROUTE_HOLD");
+    for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"20","filter[entity_type][equal]":entity,"filter[entity_id][equal]":String(entityId)}))u.searchParams.set(k,v);
+    for(const name of fields)u.searchParams.append("fields[]","journal_accounts."+name);
+    const r=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+    if(r.status!==200){await r.body?.cancel();errors.push([401,403,404,405,422,429].includes(r.status)?"HTTP_"+r.status:"HTTP_OTHER");continue;}
+    if(!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();errors.push("FORMAT");continue;}
+    const result=parseAccountIdentityPage(await readJson(r,2097152),entity,entityId);
+    if(result.length===0){errors.push("EMPTY");continue;}
+    return {rows:result,reason:"ACCOUNT_NATIVE_MATCH"};
+   }catch{errors.push("SCHEMA_OR_NETWORK");}
+  }
+  return {rows:null,reason:errors.includes("HTTP_403")||errors.includes("HTTP_401")?"ACCOUNT_NATIVE_PERMISSION_HOLD":errors.includes("HTTP_429")?"ACCOUNT_NATIVE_RATE_LIMIT_HOLD":errors.includes("SCHEMA_OR_NETWORK")?"ACCOUNT_NATIVE_SCHEMA_HOLD":errors.includes("EMPTY")?"ACCOUNT_NATIVE_EMPTY_HOLD":"ACCOUNT_NATIVE_ROUTE_HOLD"};
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

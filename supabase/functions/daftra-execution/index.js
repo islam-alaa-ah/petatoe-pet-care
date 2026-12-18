@@ -99,7 +99,7 @@ const handler=createAuditHandler({
    taxDetailMatch:audit.taxDetailMatch===true||extended.taxDetailMatch===true,
    referenceSearchMatch:extended.referenceSearchMatch===true,
    accountMappingVerified:extended.accountMappingVerified===true,
-   accountJournalMatch:extended.accountJournalMatch===true,accountDetailMatch:extended.accountDetailMatch===true,accountDetailReason:extended.accountDetailReason,
+   accountJournalMatch:extended.accountJournalMatch===true,accountDetailMatch:extended.accountDetailMatch===true,accountDetailReason:extended.accountDetailReason,accountNativeReason:extended.accountNativeReason,
    linkedVisibleComplete:extended.linkedVisibleComplete===true,linkedCandidateCount:extended.linkedVisibleComplete===true?extended.linkedCandidateCount:null,
    extendedReviewReason:extended.reason,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
  }

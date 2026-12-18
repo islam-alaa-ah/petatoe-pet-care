@@ -44,11 +44,16 @@ export async function runExtendedAudit(scope,transport,reader,verifyJournals,sha
  const i=scope.snapshot.plan.intent,f=scope.finalization;
  const [documents,references,linked,accountCategories,invoiceJournal,paymentJournal]=await Promise.all([
   shared?.documents??read(()=>transport.readDocuments(i)),read(()=>transport.readReferenceDocuments(scope.snapshot.plan)),read(()=>transport.readLinkedDocuments(i)),
-  read(()=>Promise.all([69,72,36,31].map(id=>transport.readAccountCategory(id)))),
+  read(()=>Promise.all([["sales","0"],["income_tax","1"],["treasury",scope.snapshot.plan.paymentEvents[0].treasuryId],["client",i.clientId]].map(([kind,id])=>transport.readAccountsByEntity(kind,id)))),
   shared?.journals?.[0]??read(()=>reader.readJournal(f.invoiceJournal)),shared?.journals?.[1]??read(()=>reader.readJournal(f.paymentJournal))
  ]);
- const result=verifyExtendedEvidence({scope,documents,references,linked,accountCategories,invoiceJournal,paymentJournal},verifyJournals);
- if(result.accountMappingVerified||!invoiceJournal||!paymentJournal)return result;
+ const nativeRows=Array.isArray(accountCategories)&&accountCategories.length===4&&accountCategories.every(x=>Array.isArray(x?.rows))?accountCategories.map(x=>x.rows):null;
+ const nativeReasons=Array.isArray(accountCategories)?accountCategories.map(x=>x?.reason):[];
+ const nativeReason=nativeRows?"ACCOUNT_NATIVE_MATCH":nativeReasons.includes("ACCOUNT_NATIVE_PERMISSION_HOLD")?"ACCOUNT_NATIVE_PERMISSION_HOLD":nativeReasons.includes("ACCOUNT_NATIVE_RATE_LIMIT_HOLD")?"ACCOUNT_NATIVE_RATE_LIMIT_HOLD":nativeReasons.includes("ACCOUNT_NATIVE_SCHEMA_HOLD")?"ACCOUNT_NATIVE_SCHEMA_HOLD":nativeReasons.includes("ACCOUNT_NATIVE_EMPTY_HOLD")?"ACCOUNT_NATIVE_EMPTY_HOLD":"ACCOUNT_NATIVE_ROUTE_HOLD";
+ const categoryRows=nativeRows??await read(()=>Promise.all([69,72,36,31].map(id=>transport.readAccountCategory(id))));
+ const result={...verifyExtendedEvidence({scope,documents,references,linked,accountCategories:categoryRows,invoiceJournal,paymentJournal},verifyJournals),accountNativeReason:nativeReason};
+ if(result.accountMappingVerified)return {...result,accountDetailMatch:result.accountJournalMatch===true,accountDetailReason:result.accountJournalMatch===true?"ACCOUNT_DETAIL_JOURNAL_MATCH":"ACCOUNT_DETAIL_HOLD"};
+ if(!invoiceJournal||!paymentJournal)return result;
  // A targeted account read can verify the identities used by these exact journals,
  // but cannot establish exhaustive account-category uniqueness for new dispatch.
  try{
