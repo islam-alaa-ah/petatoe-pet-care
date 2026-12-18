@@ -76,6 +76,14 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   ]);
   return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
  }
+ async function readBranchLinkedDocuments(){
+  const valid=r=>Object.hasOwn(r,"source_id")&&Object.hasOwn(r,"source_type")&&Object.hasOwn(r,"subscription_id")&&/^[1-9]\d{0,14}$/.test(String(r.client_id))&&/^[1-9]\d{0,14}$/.test(String(r.staff_id));
+  const [refunds,credits]=await Promise.all([
+   list("/api2/refund_receipts.json","RefundReceipt",{},true,r=>String(r.type)==="6"&&valid(r)),
+   list("/api2/credit_notes.json","CreditNote",{},true,r=>String(r.type)==="5"&&valid(r))
+  ]);
+  return {refunds,credits};
+ }
  async function readLinkedDocuments(intent){
   const {client}=validScope(intent);
   const valid=r=>same(r.client_id,client)&&Object.hasOwn(r,"source_id")&&Object.hasOwn(r,"source_type")&&Object.hasOwn(r,"subscription_id");
@@ -138,7 +146,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   }
   return {rows:null,reason:errors.includes("HTTP_403")||errors.includes("HTTP_401")?"ACCOUNT_NATIVE_PERMISSION_HOLD":errors.includes("HTTP_429")?"ACCOUNT_NATIVE_RATE_LIMIT_HOLD":errors.includes("SCHEMA_OR_NETWORK")?"ACCOUNT_NATIVE_SCHEMA_HOLD":errors.includes("EMPTY")?"ACCOUNT_NATIVE_EMPTY_HOLD":"ACCOUNT_NATIVE_ROUTE_HOLD"};
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

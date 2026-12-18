@@ -1,3 +1,4 @@
+import {verifyHistoricalLinkedCoverage} from './historical-linked-coverage.mjs';
 import {runExtendedAudit} from './extended-financial-audit.mjs';
 import {verifyPaidServiceJournals} from './paid-service-journal-verifier.mjs';
 import {createPaidServiceTransport,reviewTransportEvidence} from './production-transport.mjs';
@@ -87,6 +88,15 @@ const handler=createAuditHandler({
   const audit=shared?.result??await auditRemoteScope(scope,auditReader);
   const transportReview=shared?{...audit,reason:audit.invoiceListMatch&&audit.paymentListMatch&&audit.journalHeaderMatch?"TRANSPORT_READBACK_MATCH":"TRANSPORT_READ_HOLD"}:await reviewTransportEvidence(scope,transport);
   const extended=await runExtendedAudit(scope,transport,auditReader,verifyPaidServiceJournals,shared);
+  let historical={linkedHistoricalCoverageMatch:false,linkedCoverageReason:"LINK_BASELINE_HOLD"};
+  if(scope.snapshot?.ledgerState==="complete"){
+   try{
+    const {service}=config(),l=scope.snapshot;
+    const baseline=await call("/rest/v1/rpc/daftra_p0915_linked_audit_baseline",{token:"Bearer "+service,key:service,body:{p_actor:scope.actor,p_issue:l.plan.issueRequestId,p_revision:scope.revision}});
+    const usernameDigest=async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()));return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,"0")).join("");};
+    historical=await verifyHistoricalLinkedCoverage({scope,baseline,documents:shared?.documents,visible:extended,readBranch:()=>transport.readBranchLinkedDocuments(),usernameDigest});
+   }catch{}
+  }
   let localLinkVerified=false;
   if(scope.snapshot?.ledgerState==="complete"){
    try{
@@ -101,7 +111,7 @@ const handler=createAuditHandler({
    accountMappingVerified:extended.accountMappingVerified===true,
    accountJournalMatch:extended.accountJournalMatch===true,accountDetailMatch:extended.accountDetailMatch===true,accountDetailReason:extended.accountDetailReason,accountNativeReason:extended.accountNativeReason,
    linkedVisibleComplete:extended.linkedVisibleComplete===true,linkedCandidateCount:extended.linkedVisibleComplete===true?extended.linkedCandidateCount:null,
-   extendedReviewReason:extended.reason,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
+   extendedReviewReason:extended.reason,...historical,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
  }
 });
 Deno.serve(async req=>{
