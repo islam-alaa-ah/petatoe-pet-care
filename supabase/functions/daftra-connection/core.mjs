@@ -1,3 +1,4 @@
+import {collectionEvidenceSummary} from './collection-evidence-review.mjs';
 import {reviewIntegrationReadiness} from './integration-readiness.mjs';
 import {reviewRemoteInvoice} from './remote-invoice-readback.mjs';
 import {reviewInvoiceReconciliation} from './invoice-reconciliation.mjs';
@@ -19,7 +20,7 @@ const reply=(data,status=200)=>new Response(JSON.stringify({...data,dispatchAllo
 const resources=['catalog','taxes','stores','sources','treasuries','gateways'];
 const unique=(rows,x)=>{const m=rows.filter(r=>String(r.id)===x);return m.length===1?m[0]:null;};
 function validScope(s,b){const pending=s?.quantityState==='pending_confirmation';return s?.code==='P09_CONNECTION_SCOPE'&&s.requestId===b.requestId&&s.visitId===b.visitId&&s.mode==='manual'&&s.revision===4&&s.dispatchAllowed===false&&typeof s.existingInvoice==='boolean'&&Number.isSafeInteger(s.customerLinkCount)&&s.customerLinkCount>=0&&(pending?s.gross===null&&s.net===null:(s.quantityState===undefined||s.quantityState==='executed_recorded')&&dec(s.gross)&&dec(s.net))&&/^\d{4}-\d{2}-\d{2}$/.test(s.executionDate)&&Array.isArray(s.lines)&&s.lines.length>=1&&s.lines.length<=100&&s.lines.every(l=>l&&typeof l.active==='boolean'&&(pending?l.quantity===null:dec(l.quantity)&&Number(l.quantity)>0)&&(l.candidateId===null||id(l.candidateId))&&(l.candidateName===null||typeof l.candidateName==='string'))&&(s.sourceId===null||id(s.sourceId))&&(s.storeId===null||id(s.storeId));}
-export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,readLedgerPlanScope,readPrivateInvoicePlan,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
+export function createConnectionHandler({authenticate,readScope,readConnectionScope,readCustomerScope,readInvoiceScope,readDuplicateScope,readRemoteDuplicateScope,readLedgerPlanScope,readPrivateInvoicePlan,readCollectionEvidenceScope,getKey,getSourceToken=()=>undefined,fetcher=fetch,timeoutMs=5000}={}){
  if([authenticate,readScope,getKey,fetcher].some(x=>typeof x!=='function'))throw Error('CONFIG_HOLD');
  return async req=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -31,6 +32,19 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const reader=req.body?.getReader();if(!reader)return reply({code:'INPUT_HOLD'},400);
    let n=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>1024){await reader.cancel();return reply({code:'INPUT_HOLD'},413);}chunks.push(value);}
    let body;try{const bytes=new Uint8Array(n);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return reply({code:'INPUT_HOLD'},400);}
+   const readCollectionEvidence=async()=>{
+    try {if(typeof readCollectionEvidenceScope!=='function')return collectionEvidenceSummary(null,body);
+     const {data,error}=await readCollectionEvidenceScope(caller,{p_request:body.requestId,p_visit:body.visitId});
+     if(error)return collectionEvidenceSummary(null,body);
+     return collectionEvidenceSummary(data,body);
+    }catch{return collectionEvidenceSummary(null,body);}
+   };
+   if(body?.action==='collection_evidence_preflight'){
+    if(Array.isArray(body)||Object.keys(body).length!==3||!uuid(body.requestId)||!uuid(body.visitId))return reply({code:'INPUT_HOLD'},400);
+    const evidence=await readCollectionEvidence();
+    if(evidence.reason==='EVIDENCE_UNAVAILABLE')return reply({code:'COLLECTION_EVIDENCE_HOLD'},503);
+    return reply({code:'P09_COLLECTION_EVIDENCE_REVIEW',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,...evidence});
+   }
    if(body && !Array.isArray(body) && body.action==='connection_check'){
     if(Object.keys(body).length!==1)return reply({code:'INPUT_HOLD'},400);
     if(typeof readConnectionScope!=='function')return reply({code:'CONFIG_HOLD'},503);
@@ -123,7 +137,7 @@ export function createConnectionHandler({authenticate,readScope,readConnectionSc
    const routesMatched=payment.state==='review_ready'&&payment.mapped.cash.methodId===1&&payment.mapped.bank.methodId===3&&payment.mapped.pos.methodId===20&&payment.mapped.cash.treasuryId===1&&payment.mapped.bank.treasuryId===2&&payment.mapped.pos.treasuryId===2;
    const summary=Object.fromEntries(resources.map(r=>[r,{state:results[r].state,count:results[r].rows.length,...(results[r].state==='hold'?{code:results[r].code}:{})}]));
    const complete=resources.every(r=>results[r].state==='read_complete');
-   if(invoiceReview){const evidence={complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched};const invoice=buildInvoiceReview(s,evidence);return reply({...invoice,integrationReadiness:reviewIntegrationReadiness(s,evidence,invoice)});}
+   if(invoiceReview){const evidence={complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched};const invoice=buildInvoiceReview(s,evidence);return reply({...invoice,integrationReadiness:reviewIntegrationReadiness(s,evidence,invoice),collectionEvidence:await readCollectionEvidence()});}
    if(financialReview)return reply(reviewAppointmentFinancials(s,{complete,itemMatches,sourceMatched,storeMatched,taxMatched,routesMatched}));
    return reply({code:complete?'P09_CONNECTION_READ_COMPLETE':'P09_CONNECTION_READ_PARTIAL',crm:'connected',daftra:complete?'read_complete':'review_required',requestId:body.requestId,visitId:body.visitId,mode:'manual',revision:4,executionDate:s.executionDate,quantityState:s.quantityState??'executed_recorded',financialPreviewReady:s.quantityState!=='pending_confirmation',gross:s.gross,net:s.net,existingInvoice:s.existingInvoice,customerLink:s.customerLinkCount===1?'local_link_present':s.customerLinkCount===0?'missing':'conflict',customerRemoteVerified:false,items:{matched:itemMatches,total:s.lines.length},sourceMatched,storeMatched,taxMatched,routesMatched,resources:summary,mappingApproved:false,financialPostingVerified:false,writeAttempts:0});
   }catch{return reply({code:'CONNECTION_HOLD'},503);}
