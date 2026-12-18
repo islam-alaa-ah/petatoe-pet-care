@@ -50,4 +50,4 @@ const rejects=[
  ['unverified tax',(s,f)=>f.taxVerified=false,'EVIDENCE'],
  ['no payment',s=>s.plan.paymentEvents=[],'PAYMENT_COUNT']
 ];
-for(const [name,mutate,reason] of rejects)test('reject '+name,()=>{const [s,f]=fixture();mutate(s,f);assert.throws(()=>build(s,f),new RegExp('^'+reason+'$'));});
+for(const [name,mutate,reason] of rejects)test('reject '+name,()=>{const [s,f]=fixture();mutate(s,f);assert.throws(()=>build(s,f),{name:'Error',message:reason});});
