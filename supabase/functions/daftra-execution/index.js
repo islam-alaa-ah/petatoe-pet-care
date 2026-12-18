@@ -1,4 +1,7 @@
-import {verifyHistoricalLinkedCoverage} from './historical-linked-coverage.mjs';
+import {verifyHistoricalLinkedCoverage,canonicalLinkedRows} from './historical-linked-coverage.mjs';
+import {generalHandler,makeOperationEvidence} from './general-execution.mjs';
+import {collectResource} from './catalog-snapshot.mjs';
+import {createReadAdapter} from './daftra-read.mjs';
 import {runExtendedAudit} from './extended-financial-audit.mjs';
 import {verifyPaidServiceJournals} from './paid-service-journal-verifier.mjs';
 import {createPaidServiceTransport,reviewTransportEvidence} from './production-transport.mjs';
@@ -78,7 +81,7 @@ const baseHandler=createExecutionHandler({
 });
 const getAuditToken=createSourceOAuth({getCredentials:()=>({client_id:env("DAFTRA_OAUTH_CLIENT_ID"),client_secret:env("DAFTRA_OAUTH_CLIENT_SECRET"),username:env("DAFTRA_OAUTH_USERNAME"),password:env("DAFTRA_OAUTH_PASSWORD")})});
 const auditReader=createRemoteAuditReader({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
-const handler=createAuditHandler({
+const auditHandler=createAuditHandler({
  fallback:baseHandler,
  authenticate:async token=>{const {anon}=config();const user=await call("/auth/v1/user",{token,key:anon});return user?.id;},
  readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
@@ -114,6 +117,17 @@ const handler=createAuditHandler({
    extendedReviewReason:extended.reason,...historical,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
  }
 });
+const authenticateGeneral=async token=>{const {anon}=config();return (await call("/auth/v1/user",{token,key:anon}))?.id;};
+function generalPorts(args){
+ const rpc=(name,body)=>{const {service}=config();return call("/rest/v1/rpc/"+name,{token:"Bearer "+service,key:service,body});};
+ const port=(action,a)=>rpc("daftra_p0913_execution_port",{p_actor:a.actor,p_issue:a.issueId,p_action:action,p_revision:a.revision,...(a.operationId?{p_operation:a.operationId,p_fingerprint:a.fingerprint}:{}),...(a.ticket?{p_ticket:a.ticket}:{})});
+ const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
+ const catalog=async()=>{const adapter=createReadAdapter({environment:"production",key:env("DAFTRA_API_KEY"),sourceTokenProvider:getAuditToken});const names=["catalog","taxes","stores","sources","treasuries","gateways"];return Object.fromEntries(await Promise.all(names.map(async k=>[k,await collectResource(adapter,k,{maxPages:4})])));};
+ const usernameDigest=async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()))),b=>b.toString(16).padStart(2,"0")).join("");};
+ const evidencePorts={catalog,accounts:plan=>Promise.all([["sales","0"],["income_tax","1"],["treasury",plan.paymentEvents[0].treasuryId],["client",plan.intent.clientId]].map(([k,id])=>transport.readAccountsByEntity(k,id))),coverage:()=>rpc("daftra_p0915_dispatch_coverage",{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),branch:()=>transport.readBranchLinkedDocuments(),linked:i=>transport.readLinkedDocuments(i),references:p=>transport.readReferenceDocuments(p),documents:i=>transport.readDocuments(i),customer:id=>transport.readClientIdentity(id),journals:(k,id)=>transport.readJournalHeaders(k,id),usernameDigest,canonical:canonicalLinkedRows,verifyDocuments:verifyDocumentEvidence,verifyJournals:verifyPaidServiceJournals};
+ return {status:a=>port("status",a),preview:a=>port("preview",a),reserve:a=>port("reserve",a),claim:a=>port("claim",a),consume:a=>port("consume",a),build:buildDynamicPayload,evidence:(s,o)=>makeOperationEvidence(s,evidencePorts,o),send:(...a)=>transport.sendOnce(...a),commit:(a,l,proof)=>rpc("daftra_p0915_commit_verified",{p_actor:a.actor,p_issue:a.issueId,p_settings_revision:a.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:proof})};
+}
+const handler=(body,token)=>["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});

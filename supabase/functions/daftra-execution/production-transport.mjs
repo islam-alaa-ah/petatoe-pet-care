@@ -146,7 +146,25 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   }
   return {rows:null,reason:errors.includes("HTTP_403")||errors.includes("HTTP_401")?"ACCOUNT_NATIVE_PERMISSION_HOLD":errors.includes("HTTP_429")?"ACCOUNT_NATIVE_RATE_LIMIT_HOLD":errors.includes("SCHEMA_OR_NETWORK")?"ACCOUNT_NATIVE_SCHEMA_HOLD":errors.includes("EMPTY")?"ACCOUNT_NATIVE_EMPTY_HOLD":"ACCOUNT_NATIVE_ROUTE_HOLD"};
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,sendOnce});
+ async function readClientIdentity(value){
+  const n=id(value);
+  for(const key of ["clients","client"]){
+   try{
+    const u=makeURL("/v2/api/entity/"+key+"/list/1",origin);
+    if(u.origin!==origin)throw Error("CLIENT_ROUTE");
+    for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"20","filter[id][equal]":n}))u.searchParams.set(k,v);
+    for(const name of ["id","branch_id"])u.searchParams.append("fields[]","clients."+name);
+    const r=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+    if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();continue;}
+    const b=await readJson(r,262144),p=b?.pagination??b;
+    if(b?.success===false||b?.result==="failed"||Number(b?.code)>=400||!Array.isArray(b?.data)||b.data.length!==1||Number(p.current_page)!==1||Number(p.last_page)!==1||Number(p.total)!==1||Number(p.from)!==1||Number(p.to)!==1||!same(b.data[0].id,n)||!same(b.data[0].branch_id,1))continue;
+    return {id:String(b.data[0].id),branch_id:"1"};
+   }catch{}
+  }
+  try{const x=await request("/api2/clients/"+n+".json",{},{}),r=x.data?.Client;if(r&&same(r.id,n)&&same(r.branch_id,1))return {id:String(r.id),branch_id:"1"};}catch{}
+  return null;
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

@@ -1,5 +1,5 @@
 // Independent admin-observed historical coverage; never authorizes dispatch or ongoing permission coverage.
-function canonicalLinkedRows(rows,type){
+export function canonicalLinkedRows(rows,type){
  if(!Array.isArray(rows)||rows.length>100)throw Error("LINK_ROWS");
  const id=x=>typeof x==="string"||typeof x==="number"?/^[1-9]\d{0,14}$/.test(String(x)):false;
  const link=x=>x===null?null:x===0||x==="0"?"0":id(x)?String(x):(()=>{throw Error("LINK_ID")})();
