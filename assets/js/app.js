@@ -331,7 +331,7 @@ const PAGE_META_I18N_KEYS = Object.freeze({
   daftraZatca: ["daftra.daftraZatca.title", "daftra.foundation.subtitle"],
   daftraAlerts: ["daftra.daftraAlerts.title", "daftra.foundation.subtitle"],
   daftraCenter: ["daftra.daftraCenter.title", "daftra.foundation.subtitle"],
-  daftraSettings: ["daftra.daftraSettings.title", "daftra.foundation.subtitle"],
+  daftraSettings: ["daftra.daftraSettings.title", "daftra.settings.description"],
   users: pageMeta.users,
   permissions: pageMeta.permissions,
   activityLog: pageMeta.activityLog,

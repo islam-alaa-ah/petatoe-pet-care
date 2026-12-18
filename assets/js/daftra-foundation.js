@@ -15,21 +15,46 @@
   const ar=()=>!document.documentElement.lang?.startsWith('en');
   const tr=(a,b)=>ar()?a:b;
   const modeLabel=mode=>mode==='controlled'?tr('التكامل الفعلي — بتحكم يدوي','Live – Controlled'):t(mode);
+  function node(tag,content,cls){const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;}
+  function stateRow(label,value,kind,indicator=false){
+    const r=node('div',undefined,'df-status-row'),text=node('span',label,'df-status-label'),v=node('span',value,'df-state df-state-'+kind);
+    if(indicator){const mark=node('span',undefined,'df-switch df-switch-'+kind);mark.setAttribute('aria-hidden','true');v.append(mark);}
+    r.append(text,v);return r;
+  }
+  function renderOverview(){
+    const parent=$('daftraModeOverview');if(!parent)return;
+    parent.replaceChildren();
+    const allowed=active&&can('view');parent.hidden=!allowed;if(!allowed)return;
+    const known=!!settings,enabled=settings?.controlled_enabled===true;
+    const h=node('div',undefined,'df-overview-heading');
+    const a=node('div');a.append(node('h4',known?modeLabel(settings.selected_mode):tr('حالة التكامل','Integration status')),node('p','PETATOE × Daftra'));
+    h.append(a,node('span',!known?tr('غير متاح','Unavailable'):enabled?tr('مفعّل','Enabled'):tr('غير مفعل','Disabled'),'df-state df-state-'+(!known?'unknown':enabled?'on':'off')));parent.append(h);
+    const rows=node('div',undefined,'df-status-list');
+    const on=tr('مفعّل','Enabled'),off=tr('غير مفعل','Disabled'),unknown=tr('غير متاح','Unavailable');
+    for(const [label,value] of [[tr('التكامل الفعلي المتحكم فيه','Controlled live integration'),enabled],[tr('الفوترة اليدوية للمواعيد الأخرى','Manual billing for other appointments'),true],[tr('التأكيد بدون فاتورة','Confirm without invoice'),true],[tr('الفوترة التلقائية العامة','General automatic invoicing'),settings?.automatic_enabled===true]])rows.append(stateRow(label,!known?unknown:value?on:off,!known?'unknown':value?'on':'off',true));
+    parent.append(rows,node('p',tr('مؤشرات للحالة الحالية، وليست مفاتيح تغيير مستقلة. استخدم اختيار وضع التشغيل أدناه.','Status indicators, not independent switches. Use the operating mode selector below.'),'df-status-note'));
+  }
   function renderReadiness(){
     const parent=$('daftraReadinessSummary');if(!parent)return;
     parent.replaceChildren();
     const allowed=active&&can('view')&&window.CustomerAuth?.getState?.()?.profile?.role==='super_admin';
     parent.hidden=!allowed;if(!allowed)return;
-    const title=document.createElement('h4');title.textContent=tr('جاهزية الإصدار الفعلي','Live dispatch readiness');parent.append(title);
-    const note=document.createElement('p');note.className='section-note';
-    note.textContent=readinessBusy?tr('جارٍ قراءة الجاهزية…','Reading readiness…'):!readiness?tr('الجاهزية غير متاحة؛ الإصدار الفعلي مغلق.','Readiness unavailable; live dispatch is locked.'):settings?.controlled_enabled?tr('التكامل المتحكم فيه مفعل. كل إصدار يحتاج موافقة صريحة وفحوصًا حديثة.','Controlled live is enabled. Each issue requires explicit approval and fresh checks.'):tr('الإصدار الفعلي مغلق من الخادم. لا توجد موافقة تلقائية من هذه الشاشة.','Live dispatch is server-locked. No automatic approval is granted by this screen.');
-    parent.append(note);
-    if(!readiness)return;
+    parent.append(node('h4',tr('الجاهزية الفنية والمالية','Technical and financial readiness')));
+    parent.append(node('p',readinessBusy?tr('جارٍ قراءة الجاهزية…','Reading readiness…'):!readiness?tr('تعذر التحقق من الجاهزية الحالية؛ لا تعتمد على هذه الشاشة للسماح بالإصدار.','Current readiness unavailable; do not rely on this screen to authorize dispatch.'):tr('تُفحص أهلية الموعد وصلاحياته عند كل إصدار.','Appointment eligibility and permissions are checked at each issue.'),'df-status-note'));
+    if(!readiness||!settings)return;
+    const metrics=node('div',undefined,'df-readiness-metrics');
     const rows=[[tr('نطاقات الخدمات المؤهلة','Scoped service contracts'),readiness.scopedContracts],[tr('طلبات الإصدار المعلقة','Pending issue requests'),readiness.pendingIssues],[tr('المواعيد بانتظار التأكيد','Appointments pending confirmation'),readiness.pendingAppointments],[tr('طلبات الإصدار المكتملة','Completed issue requests'),readiness.completedIssues]];
-    for(const [label,value] of rows){const p=document.createElement('p');p.textContent=label+': '+String(value);parent.append(p);}
-    const labels={DISPATCH_RUNTIME_NOT_VERIFIED:tr('مسار الإرسال الفعلي لم يُعتمد','Dispatch runtime not verified'),GENERAL_FINALIZATION_NOT_VERIFIED:tr('الإغلاق المالي العام لم يُعتمد','General financial finalization not verified'),LIVE_ACTIVATION_LOCKED:tr('تفعيل Live مغلق','Live activation locked')};
-    if(settings?.controlled_enabled){const p=document.createElement('p');p.textContent=settings.coverage_fresh?tr('دليل الصلاحيات حديث وقت القراءة؛ تتم إعادة فحصه عند الإصدار.','Permission evidence was fresh at read time; it is checked again at issue.'):tr('يلزم تحديث دليل صلاحيات دفترة قبل أول إصدار. لا يتم إرسال أي فاتورة قبل نجاح الفحص.','Refresh independent Daftra permission evidence before issuing. No invoice is sent until checks pass.');parent.append(p);}
-    const blockers=document.createElement('ul');for(const k of readiness.blockers){const li=document.createElement('li');li.textContent=labels[k]||tr('تحتاج مراجعة','Review required');blockers.append(li);}parent.append(blockers);
+    for(const [label,value] of rows){const m=node('div',undefined,'df-metric');m.append(node('span',label),node('strong',String(value)));metrics.append(m);}parent.append(metrics);
+    const status=node('div',undefined,'df-status-list');
+    const blocks=new Set(readiness.blockers);
+    status.append(stateRow(tr('دليل صلاحيات دفترة (وقت القراءة)','Daftra permission evidence (at read time)'),settings.coverage_fresh?tr('حديث','Fresh'):tr('يحتاج تحديثًا','Refresh required'),settings.coverage_fresh?'on':'warn'));
+    status.append(stateRow(tr('مسار الإرسال المالي','Financial dispatch path'),blocks.has('DISPATCH_RUNTIME_NOT_VERIFIED')?tr('منشور؛ اختبار فعلي معلق','Deployed; live test pending'):tr('لا يوجد مانع مسجل','No recorded blocker'),blocks.has('DISPATCH_RUNTIME_NOT_VERIFIED')?'warn':'unknown'));
+    status.append(stateRow(tr('الإغلاق المالي العام','General financial finalization'),blocks.has('GENERAL_FINALIZATION_NOT_VERIFIED')?tr('اختبار فعلي معلق','Live test pending'):tr('لا يوجد مانع مسجل','No recorded blocker'),blocks.has('GENERAL_FINALIZATION_NOT_VERIFIED')?'warn':'unknown'));
+    status.append(stateRow(tr('التكامل المتحكم فيه','Controlled live'),settings.controlled_enabled?tr('مفعّل','Enabled'):tr('غير مفعل','Disabled'),settings.controlled_enabled?'on':'off'));
+    status.append(stateRow(tr('التشغيل التلقائي العام','General automatic mode'),settings.automatic_enabled?tr('مفعّل','Enabled'):tr('غير مفعل','Disabled'),settings.automatic_enabled?'on':'off'));
+    for(const k of blocks){if(!['DISPATCH_RUNTIME_NOT_VERIFIED','GENERAL_FINALIZATION_NOT_VERIFIED','LIVE_ACTIVATION_LOCKED'].includes(k))status.append(stateRow(tr('مانع إضافي من الخادم','Additional server blocker'),tr('تحتاج مراجعة','Review required'),'warn'));}
+    parent.append(status);
+    parent.append(node('p',settings.coverage_fresh?tr('النتيجة حديثة وقت آخر قراءة فقط. يعيد الخادم الفحص قبل الإرسال.','Evidence was fresh at the last read only. The server rechecks before dispatch.'):tr('يلزم تحديث الدليل الإداري المستقل قبل الإصدار. زر تحديث الحالة يقرأ البيانات فقط ولا يجدد الدليل.','Refresh independent administrator evidence before dispatch. Refresh status reads data only; it does not renew evidence.'),'df-status-note'));
   }
   async function readReadiness(seq,user){
     if(!current(seq,user)||window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin')return;
@@ -57,9 +82,9 @@
     select.value = allowed && settings ? settings.selected_mode : 'manual';
     select.disabled = !edit || !settings || busy;
     save.hidden = !edit;
-    save.disabled = !edit || !settings || busy;
+    save.disabled = !edit || !settings || busy || select.value===settings.selected_mode;
     refresh.disabled = !allowed || busy;
-    status(message);renderReadiness();
+    status(message);renderOverview();renderReadiness();
   }
   function invalidate() { sequence++; settings = null; readiness = null; readinessBusy = false; busy = false; message = ''; render(); }
   function valid(data) {
@@ -107,6 +132,7 @@
   }
   function bind() {
     $('daftraModeForm')?.addEventListener('submit', save);
+    $('daftraModeSelect')?.addEventListener('change',()=>{const select=$('daftraModeSelect'),save=$('daftraModeSave');if(save)save.disabled=!active||!can('view')||!can('edit')||!settings||busy||window.CustomerAuth?.getState?.()?.offline||!MODES.has(select?.value)||select.value===settings.selected_mode;});
     $('daftraModeRefresh')?.addEventListener('click', reload);
     window.addEventListener('petatoe-language-changed', () => { if (active) {render();} });
     window.addEventListener('customer-auth-ready', () => { if (active) onViewChanged(SCREEN); });

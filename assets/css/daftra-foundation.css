@@ -39,3 +39,28 @@ html[data-theme="dark"] .daftra-foundation-view{--df-bg:#14263b;--df-border:#344
 /* E.03E: explicit scoped disabled styling and header contrast. */
 #daftraCenterView #daftraReadSync button:disabled{opacity:.45!important;cursor:not-allowed!important;filter:grayscale(.7);pointer-events:none}
 #daftraCenterView .daftra-engine-table thead tr th{color:#fff!important;background:#173f70!important;-webkit-text-fill-color:#fff!important}
+
+/* P09.17 settings only: responsive, read-only status indicators. */
+#daftraSettingsView{--df-on:#08764d;--df-off:#526378;--df-hold:#8b520c;--df-on-bg:#e3f5eb;--df-off-bg:#e5ebf2;--df-hold-bg:#fff0d5}
+html[data-theme="dark"] #daftraSettingsView{--df-on:#8de3b4;--df-off:#c0cada;--df-hold:#f8d58d;--df-on-bg:#173c31;--df-off-bg:#293b50;--df-hold-bg:#45351e}
+#daftraSettingsView .df-overview{margin:16px 0 20px}
+#daftraSettingsView .df-overview-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#daftraSettingsView .df-overview-heading h4{font-size:1.15rem;margin:0 0 5px}
+#daftraSettingsView .df-status-list{border-top:1px solid var(--df-border)}
+#daftraSettingsView .df-status-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;padding:11px 0;border-bottom:1px solid var(--df-border)}
+#daftraSettingsView .df-status-label{flex:1;min-width:0;color:var(--df-text);overflow-wrap:anywhere}
+#daftraSettingsView .df-state{display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:8px;line-height:1.5;font-size:.84rem;font-weight:600;max-width:60%;overflow-wrap:anywhere;text-align:start}
+#daftraSettingsView .df-state-on{background:var(--df-on-bg);color:var(--df-on)}
+#daftraSettingsView .df-state-off,#daftraSettingsView .df-state-unknown{background:var(--df-off-bg);color:var(--df-off)}
+#daftraSettingsView .df-state-warn{background:var(--df-hold-bg);color:var(--df-hold)}
+#daftraSettingsView .df-switch{width:29px;height:17px;border:2px solid currentColor;border-radius:20px;position:relative;display:inline-block;flex:none}
+#daftraSettingsView .df-switch:after{content:"";position:absolute;inset-block-start:3px;inset-inline-start:3px;width:7px;height:7px;border-radius:50%;background:currentColor}
+#daftraSettingsView .df-switch-on:after{inset-inline-start:auto;inset-inline-end:3px}
+#daftraSettingsView .df-status-note{margin:12px 0 0;line-height:1.6;color:var(--df-muted)}
+#daftraSettingsView .df-readiness-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#daftraSettingsView .df-metric{border:1px solid var(--df-border);border-radius:10px;padding:12px;min-width:0}
+#daftraSettingsView .df-metric span{display:block;color:var(--df-muted);font-size:.84rem;line-height:1.5}
+#daftraSettingsView .df-metric strong{margin-top:6px;font-variant-numeric:tabular-nums;font-size:1.4rem}
+#daftraSettingsView #daftraModeSave:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:767px){#daftraSettingsView .df-readiness-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#daftraSettingsView .df-status-row{gap:8px}#daftraSettingsView .df-state{max-width:55%;font-size:.8rem}}
+@media(max-width:360px){#daftraSettingsView .df-readiness-metrics{grid-template-columns:1fr}#daftraSettingsView .df-status-row{align-items:flex-start;flex-direction:column}#daftraSettingsView .df-state{max-width:100%}}
