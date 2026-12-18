@@ -5,7 +5,15 @@
 // No retry of a sent_unknown/hold operation, even if no remote candidate is found.
 import {validateStoredIntent} from './remote-invoice-readback.mjs';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
-const id=x=>typeof x==='string'&&/^[1-9]\d{0,14}$/.test(x);
+// PostgreSQL jsonb_build_object returns bigint IDs and revisions as JSON numbers.
+// Canonicalize strictly, without rounding, coercing objects, or accepting exponent/leading zeros.
+const canonicalId=x=>{if(typeof x==='number'&&!Number.isSafeInteger(x))return null;if(typeof x!=='number'&&typeof x!=='string')return null;const v=String(x);return /^[1-9]\d{0,14}$/.test(v)?v:null;};
+const id=x=>typeof x==='string'&&canonicalId(x)===x;
+const canonicalRevision=x=>{if(typeof x!=='string'&&typeof x!=='number')return null;if(typeof x==='string'&&!/^(0|[1-9]\d*)$/.test(x))return null;const n=Number(x);return Number.isSafeInteger(n)&&n>=0?n:null;};
+function normalizeSnapshot(s){if(!s||typeof s!=='object'||Array.isArray(s))return s;const r=canonicalRevision(s.ledgerRevision),remote=s.remoteId===null?null:canonicalId(s.remoteId);if(r===null||(s.remoteId!==null&&remote===null))return null;return {...s,ledgerRevision:r,remoteId:remote};}
+function normalizeEvidence(e){if(!e||typeof e!=='object'||Array.isArray(e))return null;const r=canonicalRevision(e.ledgerRevision),remote=canonicalId(e.remoteId);return r===null||remote===null?null:{...e,ledgerRevision:r,remoteId:remote};}
+function normalizeGate(g){if(!g||typeof g!=='object'||Array.isArray(g))return null;const revision=canonicalRevision(g.revision);return revision===null?null:{...g,revision};}
+
 const fp=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const validRevision=x=>Number.isSafeInteger(x)&&x>=0;
 const same=(a,b)=>a?.operationId===b?.operationId&&a?.fingerprint===b?.fingerprint&&a?.ledgerRevision===b?.ledgerRevision&&a?.ledgerState===b?.ledgerState&&a?.remoteId===b?.remoteId&&a?.scopeKey===b?.scopeKey;
@@ -14,7 +22,7 @@ const gates=['mappingApproved','customerRemoteVerified','quantitiesFinal','finan
 const proofs=['remoteReadComplete','contentMatch','remoteEvidenceVerified','paymentEvidenceVerified','financialPostingVerified','lifecycleVerified','zatcaVerified','linkedDocumentsVerified','unitEvidenceVerified','compoundDiscountVerified'];
 const trueAll=(x,keys)=>keys.every(k=>x?.[k]===true);
 const gateOK=g=>g?.mode==='live'&&g.financialActivationApproved===true&&g.actorAuthorized===true&&uuid(g.actorId)&&validRevision(g.revision);
-const sameGate=(a,b)=>gateOK(b)&&a.actorId===b.actorId&&a.revision===b.revision;
+const sameGate=(a,b)=>{b=normalizeGate(b);return gateOK(b)&&a.actorId===b.actorId&&a.revision===b.revision;};
 const key=(s,g)=>({operationId:s.operationId,ledgerRevision:s.ledgerRevision,fingerprint:s.fingerprint,scopeKey:s.scopeKey,actorId:g.actorId,settingsRevision:g.revision});
 function validSnapshot(s,scope){
  return s?.reason==='STORED_PLAN_INTEGRITY_PASS'&&s.plan?.requestId===scope.requestId&&s.plan?.anchorVisitId===scope.visitId&&uuid(s.operationId)&&fp(s.fingerprint)&&validRevision(s.ledgerRevision)&&/^visits:[a-f0-9]{64}$/.test(s.scopeKey)&&['reserved','sent_unknown','hold','remote_verified','complete'].includes(s.ledgerState)&&(['remote_verified','complete'].includes(s.ledgerState)?id(s.remoteId):s.remoteId===null)&&!!validateStoredIntent(s,scope.requestId,scope.visitId);
@@ -34,12 +42,13 @@ export async function runInvoiceExecution(scope,ports){
  let writeAttempts=0;
  const stop=(reason,extra={})=>lock(reason,{writeAttempts,...extra});
  try{
-  const g=await ports.readAuthorization(scope);if(!gateOK(g))return stop('LIVE_NOT_AUTHORIZED');
-  let s=await ports.readCommitted(scope,g);
-  if(s===null){
+  const g=normalizeGate(await ports.readAuthorization(scope));if(!gateOK(g))return stop('LIVE_NOT_AUTHORIZED');
+  const first=await ports.readCommitted(scope,g);
+  let s=normalizeSnapshot(first);
+  if(first===null){
    // Reservation readiness is checked by the trusted transaction, not by callers.
    if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
-   s=await ports.reserveOrReadCommitted(scope,g);
+   s=normalizeSnapshot(await ports.reserveOrReadCommitted(scope,g));
   }
   if(!validSnapshot(s,scope))return stop('STORED_PLAN_HOLD');
   if(s.ledgerState==='complete')return {status:'COMPLETE_RECHECK_REQUIRED',reason:'ALREADY_COMPLETE',writeAttempts,retryAllowed:false};
@@ -47,7 +56,7 @@ export async function runInvoiceExecution(scope,ports){
    if(!trueAll(s.readiness,gates))return stop('RESERVATION_EVIDENCE_HOLD');
    if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
    const claim=await ports.claimCommitted(key(s,g));
-   const c=claim?.snapshot;
+   const c=normalizeSnapshot(claim?.snapshot);
    if(claim?.freshClaim!==true||!validSnapshot(c,scope)||c.operationId!==s.operationId||c.scopeKey!==s.scopeKey||c.fingerprint!==s.fingerprint||c.ledgerRevision!==s.ledgerRevision+1||c.ledgerState!=='sent_unknown')return stop('CLAIM_NOT_PROVEN');
    s=c;
    if(!sameGate(g,await ports.readAuthorization(scope)))return stop('CLAIMED_MODE_CHANGED');
@@ -58,23 +67,33 @@ export async function runInvoiceExecution(scope,ports){
   }
   // For both new claims and recovery, remote response alone is never proof.
   // Read fresh committed snapshot before acquiring evidence; reject changed states.
-  const current=await ports.readCommitted(scope,g);
+  const current=normalizeSnapshot(await ports.readCommitted(scope,g));
   if(!validSnapshot(current,scope)||!same(s,current))return stop('LEDGER_CHANGED');
   s=current;
   if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
-  const e=await ports.readRemoteEvidence(s,g);
-  if(!trueAll(e,proofs)||e.operationId!==s.operationId||e.fingerprint!==s.fingerprint||e.scopeKey!==s.scopeKey||e.ledgerRevision!==s.ledgerRevision||!id(e.remoteId)||(s.remoteId!==null&&e.remoteId!==s.remoteId))return stop('REMOTE_EVIDENCE_HOLD');
+  const evidenceMatches=(e,s)=>trueAll(e,proofs)&&e.operationId===s.operationId&&e.fingerprint===s.fingerprint&&e.scopeKey===s.scopeKey&&e.ledgerRevision===s.ledgerRevision&&id(e.remoteId)&&(s.remoteId===null||e.remoteId===s.remoteId);
+  let e=normalizeEvidence(await ports.readRemoteEvidence(s,g));
+  if(!evidenceMatches(e,s))return stop('REMOTE_EVIDENCE_HOLD');
   if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
   if(s.ledgerState!=='remote_verified'){
-   const v=await ports.verifyCommitted(key(s,g),e);
+   const v=normalizeSnapshot(await ports.verifyCommitted(key(s,g),e));
    if(!validSnapshot(v,scope)||v.operationId!==s.operationId||v.scopeKey!==s.scopeKey||v.fingerprint!==s.fingerprint||v.ledgerRevision!==s.ledgerRevision+1||v.ledgerState!=='remote_verified'||v.remoteId!==e.remoteId)return stop('VERIFY_NOT_PROVEN');
    s=v;
+   // A verification advances the ledger revision. Evidence used for local completion
+   // must bind to the new committed revision, not the previous sent_unknown revision.
+   if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
+   const verified=normalizeSnapshot(await ports.readCommitted(scope,g));
+   if(!validSnapshot(verified,scope)||!same(s,verified))return stop('VERIFIED_LEDGER_CHANGED');
+   s=verified;
+   e=normalizeEvidence(await ports.readRemoteEvidence(s,g));
+   if(!evidenceMatches(e,s))return stop('VERIFIED_EVIDENCE_HOLD');
   }
   if(!sameGate(g,await ports.readAuthorization(scope)))return stop('MODE_CHANGED');
   // A successful local transaction must return its committed snapshot and proof.
   // If transport fails after COMMIT, next call reads the ledger, never resends.
   const done=await ports.completeLocalCommitted(key(s,g),{remoteId:s.remoteId,observedEvidence:e});
-  if(done?.localLinkVerified!==true||!validSnapshot(done.snapshot,scope)||done.snapshot.operationId!==s.operationId||done.snapshot.scopeKey!==s.scopeKey||done.snapshot.fingerprint!==s.fingerprint||done.snapshot.ledgerRevision!==s.ledgerRevision+1||done.snapshot.ledgerState!=='complete'||done.snapshot.remoteId!==s.remoteId)return stop('LOCAL_COMMIT_NOT_PROVEN');
+  const finished=normalizeSnapshot(done?.snapshot);
+  if(done?.localLinkVerified!==true||!validSnapshot(finished,scope)||finished.operationId!==s.operationId||finished.scopeKey!==s.scopeKey||finished.fingerprint!==s.fingerprint||finished.ledgerRevision!==s.ledgerRevision+1||finished.ledgerState!=='complete'||finished.remoteId!==s.remoteId)return stop('LOCAL_COMMIT_NOT_PROVEN');
   return {status:'COMPLETE',reason:'LOCAL_COMMIT_PROVEN',writeAttempts,retryAllowed:false};
  }catch{return stop('EXECUTION_OR_COMMIT_UNKNOWN');}
 }

@@ -7,6 +7,10 @@ const dec=x=>{if((typeof x!=='string'&&typeof x!=='number')||!/^[0-9]{1,12}(?:\.
 const money=x=>{const n=dec(x);if(n%10000n)throw Error('CENTS');return n/10000n;};
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const nonzero=x=>dec(x)>0n;
+// The active branch-1 Daftra gateways and historical completed payments use `bank`,
+// not `bank_transfer`. Accept the previous internal plan alias without rewriting its fingerprint.
+const paymentMethod=x=>x==='bank_transfer'?'bank':typeof x==='string'&&['cash','bank','manual_payment_20'].includes(x)?x:null;
+
 const locked=()=>({returnClassification:'NOT_EVALUATED',paymentReviewReason:'NOT_EVALUATED',paymentContentMatch:false,paymentCandidateCount:0,unitEvidenceVerified:false,localRecoveryReason:'NOT_EVALUATED',recoveryReady:false});
 export const recoveryDefaults=locked;
 // Matching physical units needs explicit factor AND name; never infer conversion from amount.
@@ -34,8 +38,8 @@ export function classifyReturns(invoice,coverage,documents){
 export function reviewPayments(invoice,plan){const b={paymentContentMatch:false,paymentCandidateCount:0};const hold=paymentReviewReason=>({...b,paymentReviewReason});
  try{const events=plan?.paymentEvents,rows=invoice.InvoicePayment;if(!Array.isArray(events)||events.length>100)return hold('COLLECTION_EVENT_HISTORY_UNVERIFIED');if(!Array.isArray(rows)||rows.length>100)return hold('PAYMENT_READBACK_HOLD');
  const expected=new Map(),seen=new Set();let expectedTotal=0n,actualTotal=0n;
- for(const e of events){if(!obj(e)||typeof e.reference!=='string'||!/^PETATOE-PAY-[A-Za-z0-9_-]{1,80}$/.test(e.reference)||expected.has(e.reference)||!date(e.date)||!id(e.treasuryId)||!['cash','bank_transfer','manual_payment_20'].includes(e.method)||!((e.method==='cash'&&same(e.treasuryId,1))||(e.method!=='cash'&&same(e.treasuryId,2)))||money(e.amount)<=0n)return hold('PAYMENT_PLAN_HOLD');expected.set(e.reference,e);expectedTotal+=money(e.amount);}
- for(const r of rows){if(!obj(r)||!id(r.id)||seen.has(String(r.id))||!same(r.invoice_id,invoice.id)||!same(r.client_id,invoice.client_id)||!same(r.branch_id,invoice.branch_id)||r.currency_code!=='SAR'||!same(r.status,1)||money(r.amount)<=0n)return hold('PAYMENT_ROW_HOLD');seen.add(String(r.id));const e=expected.get(r.transaction_id);if(!e||!same(r.treasury_id,e.treasuryId)||r.payment_method!==e.method||r.date!==e.date||money(r.amount)!==money(e.amount))return hold('PAYMENT_MISMATCH_HOLD');expected.delete(r.transaction_id);actualTotal+=money(r.amount);}
+ for(const e of events){if(!obj(e)||typeof e.reference!=='string'||!/^PETATOE-PAY-[A-Za-z0-9_-]{1,80}$/.test(e.reference)||expected.has(e.reference)||!date(e.date)||!id(e.treasuryId)||!paymentMethod(e.method)||!((e.method==='cash'&&same(e.treasuryId,1))||(e.method!=='cash'&&same(e.treasuryId,2)))||money(e.amount)<=0n)return hold('PAYMENT_PLAN_HOLD');expected.set(e.reference,e);expectedTotal+=money(e.amount);}
+ for(const r of rows){if(!obj(r)||!id(r.id)||seen.has(String(r.id))||!same(r.invoice_id,invoice.id)||!same(r.client_id,invoice.client_id)||!same(r.branch_id,invoice.branch_id)||r.currency_code!=='SAR'||!same(r.status,1)||money(r.amount)<=0n)return hold('PAYMENT_ROW_HOLD');seen.add(String(r.id));const e=expected.get(r.transaction_id);if(!e||!same(r.treasury_id,e.treasuryId)||r.payment_method!==paymentMethod(e.method)||r.date!==e.date||money(r.amount)!==money(e.amount))return hold('PAYMENT_MISMATCH_HOLD');expected.delete(r.transaction_id);actualTotal+=money(r.amount);}
  const gross=money(invoice.summary_total);if(expected.size||actualTotal!==expectedTotal||actualTotal>gross||money(invoice.summary_paid)!==actualTotal||money(invoice.summary_unpaid)!==gross-actualTotal)return hold('PAYMENT_TOTAL_HOLD');
  return {paymentContentMatch:true,paymentCandidateCount:rows.length,paymentReviewReason:'EMBEDDED_PAYMENT_MATCH_PROVISIONAL'};
  }catch{return hold('PAYMENT_DETAILS_HOLD');}}
