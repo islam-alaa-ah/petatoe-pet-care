@@ -1,0 +1,39 @@
+// P09.13 direct read-only Daftra transport and authenticated audit action.
+export function createAuditHandler({fallback,authenticate,readScope,audit}){
+ const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
+ const reply=(reason,http=409,extra={})=>({http,data:{buildTag:"P0913_REMOTE_AUDIT_V3",status:"HOLD",reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,financialPostingVerified:false,...extra}});
+ const equal=(a,b)=>b?.reason==="AUDIT_SCOPE_READY"&&a.mode===b.mode&&a.revision===b.revision&&a.enabled===b.enabled&&a.queueState===b.queueState&&a.snapshot.operationId===b.snapshot?.operationId&&a.snapshot.fingerprint===b.snapshot?.fingerprint&&a.snapshot.ledgerState===b.snapshot?.ledgerState&&a.snapshot.ledgerRevision===b.snapshot?.ledgerRevision&&a.snapshot.remoteId===b.snapshot?.remoteId&&JSON.stringify(a.finalization)===JSON.stringify(b.finalization);
+ return async(body,token)=>{
+  if(body?.action!=="audit")return fallback(body,token);
+  if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return reply("AUTH_REQUIRED",401);
+  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).sort().join(",")!=="action,issueId,revision"||!uuid(body.issueId)||!Number.isSafeInteger(body.revision)||body.revision<0)return reply("INPUT_HOLD",400);
+  try{
+   const actor=await authenticate(token);
+   if(!uuid(actor))return reply("DENIED",403);
+   const s=await readScope(actor,body.issueId,body.revision);
+   if(s?.reason!=="AUDIT_SCOPE_READY"||s.dispatchAllowed!==false||s.revision!==body.revision||s.snapshot?.plan?.issueRequestId!==body.issueId||s.snapshot?.reason!=="STORED_PLAN_INTEGRITY_PASS"||!["complete","remote_verified"].includes(s.snapshot.ledgerState))return reply("AUDIT_SCOPE_HOLD");
+   const a=await audit(s);
+   if(!a||a.writeAttempts!==0||a.dispatchAllowed!==false||a.retryAllowed!==false||a.financialPostingVerified!==false)return reply("AUDIT_RESPONSE_HOLD");
+   if(!equal(s,await readScope(actor,body.issueId,body.revision)))return reply("AUDIT_LEDGER_CHANGED");
+   const flags={};for(const k of ["invoiceContentMatch","paymentContentMatch","electronicStatusValid","taxDetailMatch","journalArithmeticMatch"])flags[k]=a[k]===true;
+   const reasons=["AUDIT_SCOPE_HOLD","PAYMENT_CANDIDATE_HOLD","INVOICE_IDENTITY_HOLD","INVOICE_TOTAL_HOLD","INVOICE_LINES_HOLD","INVOICE_LINE_IDENTITY_HOLD","INVOICE_LINE_MISMATCH","INVOICE_TAX_HOLD","TAX_DETAIL_HOLD","PAYMENT_MISMATCH_HOLD","DOCUMENT_SCHEMA_HOLD","ELECTRONIC_STATUS_HOLD","JOURNAL_IDENTIFIERS_PENDING","JOURNAL_BINDING_HOLD","JOURNAL_ACCOUNT_CONFLICT","JOURNAL_SCHEMA_HOLD","JOURNAL_STRUCTURE_MATCH","JOURNAL_API_HOLD","REMOTE_READ_HOLD"];
+   return reply(reasons.includes(a.reason)?a.reason:"AUDIT_RESPONSE_HOLD",200,{status:"REVIEW_REQUIRED",...flags,accountMappingVerified:false,linkedDocumentsVerified:false,ledgerAdvanceAllowed:false,mode:s.mode,revision:s.revision,ledgerState:s.snapshot.ledgerState});
+  }catch{return reply("AUTH_SCOPE_OR_UPSTREAM_HOLD",403);}
+ };
+}
+export function createRemoteAuditReader({apiKey,getToken,readJson,fetcher=fetch,timeoutMs=12000}){
+ const id=v=>{if(!["number","string"].includes(typeof v)||!/^[1-9]\d{0,14}$/.test(String(v)))throw Error("ID");return String(v);};
+ const allowed={invoice:{path:n=>`/api2/invoices/${n}.json`,oauth:false},payment:{path:n=>`/api2/invoice_payments/${n}.json`,oauth:true},journal:{path:n=>`/v2/api/entity/journal/${n}/1`,oauth:true}};
+ async function read(kind,value){
+  const n=id(value),route=allowed[kind],url="https://petatoecare.daftra.com"+route.path(n)+"?request_branch_id=1";
+  const headers={Accept:"application/json"};
+  if(route.oauth){const a=await getToken();if(a?.ok!==true||typeof a.token!=="string"||!a.token||/\s/.test(a.token))throw Error("OAUTH");headers.Authorization="Bearer "+a.token;}
+  else{const k=apiKey();if(typeof k!=="string"||!k||/\s/.test(k))throw Error("KEY");headers.apikey=k;}
+  const r=await fetcher(url,{method:"GET",headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(timeoutMs)});
+  if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("REMOTE_HTTP_OR_FORMAT");}
+  const body=await readJson(r,2097152);
+  if(!body||typeof body!=="object"||Array.isArray(body)||body.success===false||body.result==="failed"||Number(body.code)>=400)throw Error("ENVELOPE");
+  return body;
+ }
+ return {readInvoice:v=>read("invoice",v),readPayment:v=>read("payment",v),readJournal:v=>read("journal",v)};
+}
