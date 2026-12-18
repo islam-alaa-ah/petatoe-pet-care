@@ -53,7 +53,45 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const response=await request("/api2/invoices",{},{postBody:exact.body,expected:202});
   return id(response.id);
  }
- return Object.freeze({readDocuments,readJournalHeaders,sendOnce});
+ async function readReferenceDocuments(plan){
+  const i=plan?.intent,{client}=validScope(i),p=plan.paymentEvents?.[0];
+  if(!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(p?.reference??""))throw Error("REFERENCE_HOLD");
+  const [invoices,payments]=await Promise.all([
+   // Daftra ignored po_number on a production read. Do not use that filter as absence evidence.
+   list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes")),
+   list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:p.reference},true,r=>r.transaction_id===p.reference&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))
+  ]);
+  return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
+ }
+ async function readLinkedDocuments(intent){
+  const {client}=validScope(intent);
+  const valid=r=>same(r.client_id,client)&&Object.hasOwn(r,"source_id")&&Object.hasOwn(r,"source_type")&&Object.hasOwn(r,"subscription_id");
+  const [refunds,credits]=await Promise.all([
+   list("/api2/refund_receipts.json","RefundReceipt",{client_id:client},true,valid),
+   list("/api2/credit_notes.json","CreditNote",{client_id:client},true,valid)
+  ]);
+  return {refunds,credits};
+ }
+ async function readAccountCategory(category){
+  const cat=id(category),limit=100,max=10;
+  async function readPage(page){
+   const x=await request("/api2/journal_accounts.json",{journal_cat_id:cat,page,limit},{oauth:true}),p=x.pagination;
+   if(!p||!Object.hasOwn(p,"next")||!Object.hasOwn(p,"prev"))throw Error("ACCOUNT_PAGE_HOLD");
+   const total=count(p.total_results),pages=count(p.page_count),n=count(p.page);
+   if(total===0&&page===1&&[0,1].includes(pages)&&[0,1].includes(n)&&p.next===null&&p.prev===null&&(!x.data||Array.isArray(x.data)&&x.data.length===0))return {total,pages:1,rows:[]};
+   if(n!==page||pages!==Math.ceil(total/limit)||pages<1||pages>max||page>pages||!Array.isArray(x.data)||x.data.length!==Math.min(limit,total-(page-1)*limit)||(page===1?p.prev!==null:typeof p.prev!=="string")||(page===pages?p.next!==null:typeof p.next!=="string"))throw Error("ACCOUNT_PAGE_HOLD");
+   const rows=x.data.map(x=>{const r=x?.JournalAccount;if(!r||!same(r.journal_cat_id,cat)||!same(r.branch_id,1)||!id(r.id))throw Error("ACCOUNT_SCOPE_HOLD");return r;});
+   return {total,pages,rows};
+  }
+  const first=await readPage(1),all=[...first.rows];
+  for(let start=2;start<=first.pages;start+=3){
+   const next=await Promise.all(Array.from({length:Math.min(3,first.pages-start+1)},(_,j)=>readPage(start+j)));
+   for(const x of next){if(x.pages!==first.pages||x.total!==first.total)throw Error("ACCOUNT_PAGE_CHANGED");all.push(...x.rows);}
+  }
+  if(all.length!==first.total||new Set(all.map(x=>id(x.id))).size!==all.length)throw Error("ACCOUNT_COUNT_HOLD");
+  return all;
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

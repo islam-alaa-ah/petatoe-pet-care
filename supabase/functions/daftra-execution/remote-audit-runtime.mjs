@@ -15,11 +15,13 @@ export function createAuditHandler({fallback,authenticate,readScope,audit}){
    const a=await audit({...s,actor});
    if(!a||a.writeAttempts!==0||a.dispatchAllowed!==false||a.retryAllowed!==false||a.financialPostingVerified!==false)return reply("AUDIT_RESPONSE_HOLD");
    if(!equal(s,await readScope(actor,body.issueId,body.revision)))return reply("AUDIT_LEDGER_CHANGED");
-   const flags={};for(const k of ["invoiceContentMatch","paymentContentMatch","electronicStatusValid","taxDetailMatch","journalArithmeticMatch","invoiceListMatch","paymentListMatch","journalHeaderMatch","localLinkVerified"])flags[k]=a[k]===true;
+   const flags={};for(const k of ["invoiceContentMatch","paymentContentMatch","electronicStatusValid","taxDetailMatch","journalArithmeticMatch","invoiceListMatch","paymentListMatch","journalHeaderMatch","localLinkVerified","referenceSearchMatch","accountMappingVerified","accountJournalMatch","linkedVisibleComplete"])flags[k]=a[k]===true;
    const transportReasons=["TRANSPORT_SCOPE_HOLD","TRANSPORT_DOCUMENT_SCOPE_HOLD","TRANSPORT_JOURNAL_SCOPE_HOLD","TRANSPORT_READBACK_MATCH","TRANSPORT_READ_HOLD"];
    const transportReviewReason=transportReasons.includes(a.transportReviewReason)?a.transportReviewReason:"TRANSPORT_READ_HOLD";
    const reasons=["AUDIT_SCOPE_HOLD","PAYMENT_CANDIDATE_HOLD","INVOICE_IDENTITY_HOLD","INVOICE_TOTAL_HOLD","INVOICE_LINES_HOLD","INVOICE_LINE_IDENTITY_HOLD","INVOICE_LINE_MISMATCH","INVOICE_TAX_HOLD","TAX_DETAIL_HOLD","PAYMENT_MISMATCH_HOLD","DOCUMENT_SCHEMA_HOLD","ELECTRONIC_STATUS_HOLD","JOURNAL_IDENTIFIERS_PENDING","JOURNAL_BINDING_HOLD","JOURNAL_ACCOUNT_CONFLICT","JOURNAL_SCHEMA_HOLD","JOURNAL_STRUCTURE_MATCH","JOURNAL_API_HOLD","REMOTE_READ_HOLD"];
-   return reply(reasons.includes(a.reason)?a.reason:"AUDIT_RESPONSE_HOLD",200,{status:"REVIEW_REQUIRED",...flags,transportReviewReason,accountMappingVerified:false,linkedDocumentsVerified:false,ledgerAdvanceAllowed:false,mode:s.mode,revision:s.revision,ledgerState:s.snapshot.ledgerState});
+   const extendedReasons=["EXTENDED_SCOPE_HOLD","EXTENDED_DOCUMENT_HOLD","EXTENDED_TAX_OR_REFERENCE_HOLD","ACCOUNT_READ_HOLD","ACCOUNT_IDENTITY_HOLD","JOURNAL_BINDING_HOLD","ACCOUNT_JOURNAL_MATCH","ACCOUNT_JOURNAL_HOLD","EXTENDED_SCHEMA_HOLD"];
+   const linkedCandidateCount=flags.linkedVisibleComplete&&Number.isSafeInteger(a.linkedCandidateCount)&&a.linkedCandidateCount>=0&&a.linkedCandidateCount<=200?a.linkedCandidateCount:null;
+   return reply(reasons.includes(a.reason)?a.reason:"AUDIT_RESPONSE_HOLD",200,{status:"REVIEW_REQUIRED",...flags,transportReviewReason,extendedReviewReason:extendedReasons.includes(a.extendedReviewReason)?a.extendedReviewReason:"EXTENDED_SCHEMA_HOLD",linkedCandidateCount,linkedDocumentsVerified:false,ledgerAdvanceAllowed:false,mode:s.mode,revision:s.revision,ledgerState:s.snapshot.ledgerState});
   }catch{return reply("AUTH_SCOPE_OR_UPSTREAM_HOLD",403);}
  };
 }

@@ -1,3 +1,5 @@
+import {runExtendedAudit} from './extended-financial-audit.mjs';
+import {verifyPaidServiceJournals} from './paid-service-journal-verifier.mjs';
 import {createPaidServiceTransport,reviewTransportEvidence} from './production-transport.mjs';
 import {auditRemoteScope} from './remote-audit.mjs';
 import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime.mjs';
@@ -81,7 +83,7 @@ const handler=createAuditHandler({
  readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
  audit:async scope=>{
   const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
-  const [audit,transportReview]=await Promise.all([auditRemoteScope(scope,auditReader),reviewTransportEvidence(scope,transport)]);
+  const [audit,transportReview,extended]=await Promise.all([auditRemoteScope(scope,auditReader),reviewTransportEvidence(scope,transport),runExtendedAudit(scope,transport,auditReader,verifyPaidServiceJournals)]);
   let localLinkVerified=false;
   if(scope.snapshot?.ledgerState==="complete"){
    try{
@@ -90,7 +92,13 @@ const handler=createAuditHandler({
     localLinkVerified=proof?.state==="complete"&&proof.replay===true&&proof.localLinkVerified===true&&proof.operationId===l.operationId&&proof.revision===l.ledgerRevision&&String(proof.remoteId)===String(l.remoteId)&&proof.dispatchAllowed===false;
    }catch{}
   }
-  return {...audit,invoiceListMatch:transportReview.invoiceListMatch===true,paymentListMatch:transportReview.paymentListMatch===true,journalHeaderMatch:transportReview.journalHeaderMatch===true,transportReviewReason:transportReview.reason,localLinkVerified,dispatchAllowed:false,financialPostingVerified:false};
+  return {...audit,invoiceListMatch:transportReview.invoiceListMatch===true,paymentListMatch:transportReview.paymentListMatch===true,journalHeaderMatch:transportReview.journalHeaderMatch===true,transportReviewReason:transportReview.reason,localLinkVerified,
+   taxDetailMatch:audit.taxDetailMatch===true||extended.taxDetailMatch===true,
+   referenceSearchMatch:extended.referenceSearchMatch===true,
+   accountMappingVerified:extended.accountMappingVerified===true,
+   accountJournalMatch:extended.accountJournalMatch===true,
+   linkedVisibleComplete:extended.linkedVisibleComplete===true,linkedCandidateCount:extended.linkedVisibleComplete===true?extended.linkedCandidateCount:null,
+   extendedReviewReason:extended.reason,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
  }
 });
 Deno.serve(async req=>{
