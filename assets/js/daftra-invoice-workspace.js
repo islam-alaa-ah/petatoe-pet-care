@@ -22,105 +22,93 @@
   clientCheck:['مراجعة العميل','Customer review'],duplicateCheck:['مراجعة التكرار','Duplicate review']
  });
  Object.assign(words,{
-  restricted:['التجربة المالية متاحة للطلب المعتمد وحده. باقي الطلبات للمراجعة فقط.','Only the approved pilot can issue. Other requests remain read-only.'],
-  pilot:['فاتورة فعلية واحدة بقيمة 345 ريال شاملة الضريبة. تشمل تسجيل دفعة البطاقة المحصّلة مسبقًا في خزينة البنك السعودي الفرنسي، بلا خصم جديد من البطاقة.','One real SAR 345 invoice including VAT. Records the existing card receipt in the Banque Saudi Fransi treasury. No new card charge.'],
-  prepare:['مراجعة الإصدار الفعلي','Review live issue'],send:['تأكيد إصدار الفاتورة وتسجيل 345 ريال','Confirm invoice and record SAR 345'],
-  confirmPilot:['راجع اسم العميل والمبلغ والسيارة VAN B. التأكيد ينشئ مستندًا فعليًا في دفترة وقد يُرسل للهيئة. لا يمكن التراجع من هنا.','Check the customer, total and VAN B. Confirmation creates a real Daftra invoice that may be reported to ZATCA. You cannot undo it here.'],
-  checkOnly:['تحقق من نتيجة الإصدار','Check issue result'],working:['جارٍ التحقق والتنفيذ. لا تكرر الضغط.','Processing. Do not resubmit.'],
-  uncertain:['النتيجة غير مؤكدة. استخدم التحقق فقط ولا تصدر فاتورة يدوية.','Outcome uncertain. Verify only. Do not create another invoice.'],
-  held:['توقف الفحص قبل الإصدار. راجع السبب.','Preflight stopped before issue. Check the reason.'],
-  matched:['تطابقت الفاتورة والدفعة في دفترة. مراجعة القيد والهيئة والإغلاق المحلي ما زالت مطلوبة. رقم الفاتورة','Daftra invoice and payment matched. Journal, ZATCA and local closure still require review. Invoice'],
-  checking:['جارٍ فحص الطلب في بيتاتو ودفترة…','Checking PETATOE and Daftra…']
+  completed:['الفواتير المكتملة','Completed invoices'],emptyCompleted:['لا توجد فواتير مكتملة مرتبطة بحسابك.','No completed invoices are linked to your account.'],
+  audit:['التحقق من الفاتورة والتحصيل والقيود','Audit invoice, payment and journals'],recover:['مراجعة نتيجة إرسال غير مؤكدة','Review uncertain delivery'],planPreview:['معاينة الخطة المالية','Preview financial plan'],issueStatus:['حالة طلب الإصدار','Issue request status'],
+  checking:['جارٍ التحقق…','Checking…'],held:['توقف الفحص الآمن. لا توجد صلاحية للإرسال.','Safe review stopped. Dispatch is not authorized.'],
+  statusOK:['تمت قراءة الحالة من الخادم','Server status read'],planOK:['مطابقة شكل الخطة المالية — لم يتم إرسال فاتورة','Financial plan shape matched — no invoice sent'],
+  auditOK:['تمت مراجعة المستندات. اعتماد الترحيل المالي النهائي غير متاح بعد.','Documents reviewed. Final financial posting approval is not yet available.'],
+  recoveryOK:['تمت قراءة نتيجة الاسترداد للمراجعة فقط. لا تعاود الإصدار.','Recovery review read only. Do not reissue.'],
+  invoiceMatch:['مطابقة الفاتورة','Invoice match'],paymentMatch:['مطابقة التحصيل','Payment match'],electronicMatch:['حالة الفاتورة الإلكترونية','Electronic invoice status'],journalMatch:['مبالغ القيود المحاسبية','Journal arithmetic'],taxDetail:['تفاصيل الضريبة المستقلة','Independent tax detail'],accountMatch:['مطابقة الحسابات','Account mapping'],linkedMatch:['المستندات المرتبطة','Linked documents'],
+  pass:['مطابق','Matched'],notVerified:['غير مثبت','Not verified'],ownOnly:['التحقق العام متاح لصاحب طلب الإصدار المصرح له فقط.','General review is available only to the authorized issue owner.'],
+  readOnlyNotice:['هذه الأدوات للقراءة فقط. الإصدار الفعلي والإغلاق المالي مغلقان من الخادم.','These tools are read only. Financial dispatch and finalization are server-locked.']
  });
- const isPilot=r=>r.requestId==='d66d74e0-ec0d-445d-b20b-7213c4d101c2'&&r.visitId==='d06eb410-8dff-4d65-977e-25c72e3a7cca'&&r.requestNumber==='INS-2026-000746'&&r.executionDate==='2026-12-18'&&r.gross===345&&r.net===300&&r.receiptTotal===345&&r.customerLinked===true&&owner==='49d86d35-3cb9-49dd-9c59-ed6edcc8a3aa'&&window.PermissionEngine?.can?.('salesInvoices','add');
+ const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
  const state=r=>['none','reserved','sent_unknown','hold','remote_verified','complete'].includes(r.executionState)?t(r.executionState):t('missing');
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
  let active=false,owner=null,seq=0,model=null,busy=false,failed=false,tab='queue',query='',reviewDialog=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
- const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status==='awaiting_issue'&&typeof r.gross==='number'&&typeof r.net==='number');
- const valid=d=>d?.code==='P090607_INVOICE_WORKSPACE'&&['manual','simulation'].includes(d.mode)&&Number.isSafeInteger(d.revision)&&d.dispatchAllowed===false&&Array.isArray(d.queue)&&d.queue.length<=50&&d.queue.every(r=>safeRow(r,'queue'))&&Array.isArray(d.preview)&&d.preview.length<=50&&d.preview.every(r=>safeRow(r,'preview'));
+ const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId)));
+ const valid=d=>d?.code==='P0914_INVOICE_WORKSPACE'&&['manual','simulation'].includes(d.mode)&&Number.isSafeInteger(d.revision)&&d.dispatchAllowed===false&&Array.isArray(d.queue)&&d.queue.length<=50&&d.queue.every(r=>safeRow(r,'queue'))&&Array.isArray(d.preview)&&d.preview.length<=50&&d.preview.every(r=>safeRow(r,'preview'))&&Array.isArray(d.completed)&&d.completed.length<=50&&d.completed.every(r=>safeRow(r,'completed'));
  const current=(id,n)=>active&&owner===id&&id===actor()&&seq===n&&can()&&online();
  function closeReview(){const d=reviewDialog;reviewDialog=null;if(d?.open)d.close();d?.remove();}
  function clear(){closeReview();++seq;model=null;busy=false;failed=false;query='';tab='queue';}
  function detail(parent,key,value){const wrap=el('div');wrap.append(el('dt',t(key)),el('dd',value));parent.append(wrap);}
  function openReview(r,trigger){
-  if(!active||owner!==actor()||!can()||!online()||busy||!model?.queue.includes(r)||r.status!=='awaiting_issue')return;
+  if(!active||owner!==actor()||!can()||!online()||busy||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
   closeReview();const host=root();if(!host)return;
   const d=el('dialog',undefined,'diw-review-dialog');if(typeof d.showModal!=='function')return;
   d.setAttribute('aria-labelledby','diwReviewTitle');d.setAttribute('aria-describedby','diwReviewNotice');
-  const title=el('h3',t('reviewTitle'));title.id='diwReviewTitle';const notice=el('p',t('reviewHold'),'daftra-foundation-warning');notice.id='diwReviewNotice';
-  const details=el('dl',undefined,'diw-details');detail(details,'request',r.requestNumber);detail(details,'customer',r.customerName);detail(details,'date',r.executionDate);detail(details,'visits',r.visitCount);detail(details,'net',r.net.toFixed(2)+' '+t('currency'));detail(details,'vat',(Math.round(r.gross*100)-Math.round(r.net*100))/100+' '+t('currency'));detail(details,'gross',r.gross.toFixed(2)+' '+t('currency'));
-  if(r.executionState){
-   detail(details,'execution',state(r));
-   detail(details,'link',t(r.customerLinked===true?'linked':'missing'));
-   if(Number.isFinite(r.receiptTotal))detail(details,'receipt',r.receiptTotal.toFixed(2)+' '+t('currency'));
-   if(r.sameDay===false&&r.executionState==='none')notice.textContent+=' '+t('expired');
+  const title=el('h3',t('reviewTitle'));title.id='diwReviewTitle';
+  const notice=el('p',t('readOnlyNotice'),'daftra-foundation-warning');notice.id='diwReviewNotice';
+  const details=el('dl',undefined,'diw-details');
+  detail(details,'request',r.requestNumber);detail(details,'customer',r.customerName);detail(details,'date',r.executionDate);detail(details,'visits',r.visitCount);detail(details,'net',r.net.toFixed(2)+' '+t('currency'));detail(details,'vat',((Math.round(r.gross*100)-Math.round(r.net*100))/100).toFixed(2)+' '+t('currency'));detail(details,'gross',r.gross.toFixed(2)+' '+t('currency'));detail(details,'execution',state(r));
+  if(r.verifiedNumber)detail(details,'complete',r.verifiedNumber);
+  if(r.sameDay===false&&r.executionState==='none')notice.textContent+=' '+t('expired');
+  const actions=el('div',undefined,'diw-review-actions'),result=el('div',undefined,'diw-audit-result');result.setAttribute('role','status');result.setAttribute('aria-live','polite');
+  const close=el('button',t('close'),'secondary-btn');close.type='button';close.autofocus=true;close.addEventListener('click',closeReview);
+  const locked=el('button',t('locked'),'secondary-btn');locked.type='button';locked.disabled=true;
+  const id=owner,n=seq,revision=model.revision,mode=model.mode;
+  const validView=()=>current(id,n)&&reviewDialog===d&&d.open&&model?.revision===revision&&model.mode===mode;
+  let pending=false;const controls=[];
+  async function invoke(action,event){
+   if(!event.isTrusted||pending||!validView()||!uuid(r.issueId))return;
+   pending=true;controls.forEach(x=>x.disabled=true);result.replaceChildren(el('p',t('checking')));
+   try{
+    const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,issueId:r.issueId,revision}});
+    if(!validView())return;
+    let x=data;
+    if(error&&error.context&&typeof error.context.json==='function'){try{x=await error.context.json();}catch{throw Error('response');}}
+    if(!validView())return;
+    if(!x||!['P0913_EXECUTION_PREVIEW_V2','P0913_REMOTE_AUDIT_V3'].includes(x.buildTag)||x.writeAttempts!==0||x.dispatchAllowed!==false||x.retryAllowed!==false||x.localConfirmationAllowed!==false)throw Error('unsafe response');
+    if(x.mode!==undefined&&x.mode!==mode||x.revision!==undefined&&x.revision!==revision)throw Error('scope changed');
+    if(x.status==='HOLD'||error&&x.status!=='REVIEW_REQUIRED'){
+     const reason=typeof x.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(x.reason)?' — '+x.reason:'';
+     result.replaceChildren(el('p',t('held')+reason));return;
+    }
+    const titles={status:'statusOK',preview:'planOK',audit:'auditOK',recover:'recoveryOK'};
+    const expected={status:['READ_ONLY'],preview:['PREVIEW_ONLY','COMPLETE_READ_ONLY'],audit:['REVIEW_REQUIRED'],recover:['REVIEW_REQUIRED']};
+    if(!expected[action].includes(x.status)||x.mode!==mode||x.revision!==revision)throw Error('response mismatch');
+    result.replaceChildren(el('p',t(titles[action])));
+    if(action==='status'&&['none','reserved','sent_unknown','hold','remote_verified','complete'].includes(x.ledgerState))result.append(el('p',t(x.ledgerState)));
+    if(action==='preview'&&x.payloadShapeVerified===true&&x.totals?.currency==='SAR'){
+     const money=v=>typeof v==='string'&&/^\d{1,12}\.\d{2}$/.test(v);
+     if(!['net','vat','gross'].every(k=>money(x.totals[k])))throw Error('totals');
+     const totals=el('dl',undefined,'diw-details');for(const k of ['net','vat','gross'])detail(totals,k,x.totals[k]+' '+t('currency'));result.append(totals);
+    }
+    if(action==='audit'||action==='recover'){
+     const flags=action==='audit'?[['invoiceContentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['electronicStatusValid','electronicMatch'],['journalArithmeticMatch','journalMatch'],['taxDetailMatch','taxDetail'],['accountMappingVerified','accountMatch'],['linkedDocumentsVerified','linkedMatch']]:[['contentMatch','invoiceMatch'],['paymentContentMatch','paymentMatch'],['zatcaVerified','electronicMatch'],['linkedDocumentsVerified','linkedMatch']];
+     const list=el('dl',undefined,'diw-details');for(const [k,label] of flags)detail(list,label,t(x[k]===true?'pass':'notVerified'));result.append(list);
+     if(typeof x.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(x.reason))result.append(el('p',x.reason,'diw-audit-code'));
+    }
+   }catch{if(validView())result.replaceChildren(el('p',t('held')));}
+   finally{pending=false;if(validView())controls.forEach(x=>x.disabled=false);}
   }
-  const actions=el('div',undefined,'diw-review-actions');const locked=el('button',t('locked'),'secondary-btn');locked.type='button';locked.disabled=true;const close=el('button',t('close'),'secondary-btn');close.type='button';close.autofocus=true;close.addEventListener('click',()=>closeReview());actions.append(locked,close);
-  if(r.requestId&&r.visitId&&model.mode==='manual'&&model.revision===4){
-   const probe=el('button',t('probe'),'secondary-btn diw-probe');
-   probe.type='button';const result=el('p','');result.setAttribute('role','status');
-   const id=owner,n=seq;
-   probe.addEventListener('click',async()=>{
-    const validView=()=>current(id,n)&&reviewDialog===d&&d.open;
-    if(probe.disabled||!validView())return;
-    probe.disabled=true;result.textContent=t('probing');
-    try{
-     const lines=[];
-     for(const [action,expected,label] of [
-      ['connection_check','P09_CONNECTION_CHECK_COMPLETE',null],
-      ['customer_preflight','P09_CUSTOMER_PREFLIGHT_REVIEW','clientCheck'],
-      ['remote_duplicate_preflight','P09_REMOTE_DUPLICATE_PREFLIGHT_REVIEW','duplicateCheck']]){
-      if(!validView())return;
-      const body=label?{action,requestId:r.requestId,visitId:r.visitId}:{action};
-      const {data:x,error}=await window.customerSupabase.functions.invoke('daftra-connection',{body});
-      if(!validView())return;
-      if(error||x?.code!==expected||x.writeAttempts!==0||x.dispatchAllowed===true||x.mode!=='manual'||x.revision!==4||
-       (label&&(x.requestId!==r.requestId||x.visitId!==r.visitId)))throw Error('CHECK');
-      const message=[x.status,x.reason].filter(v=>typeof v==='string'&&/^[A-Z0-9_]{1,90}$/.test(v)).join(' / ');
-      lines.push(label?t(label)+' — '+(message||t('missing')):t('readOK'));
-      result.textContent=lines.join(' • ');
-     }
-    }catch{if(validView())result.textContent=t('noProbe');}
-    finally{if(validView())probe.disabled=false;}
-   });
-   if(isPilot(r)){
-    let action=r.executionState==='none'&&r.sameDay===true?'preview':'readback',pending=false,deadline=0;
-    const ready=()=>current(id,n)&&reviewDialog===d&&d.open&&isPilot(r);
-    const sync=()=>{locked.textContent=t(action==='preview'?'prepare':action==='issue_345'?'send':'checkOnly');locked.disabled=pending;};
-    locked.className='primary-btn diw-pilot';
-    notice.textContent=t(action==='readback'?'uncertain':'pilot');sync();
-    locked.addEventListener('click',async event=>{
-     if(!event.isTrusted||pending||!ready())return;
-     if(action==='issue_345'&&Date.now()>deadline)action='preview';
-     const submitted=action;
-     pending=true;sync();result.textContent=t(submitted==='issue_345'?'working':'checking');
-     if(submitted==='issue_345')action='readback';
-     try{
-      const {data:x,error}=await window.customerSupabase.functions.invoke('daftra-pilot',{body:{action:submitted}});
-      if(!ready())return;
-      if(error||x?.retryAllowed!==false)throw Error('HOLD');
-      if(submitted==='preview'&&x.status==='READY_FOR_CONFIRMATION'&&x.reference===r.requestNumber&&x.amount===345){
-       action='issue_345';deadline=Date.now()+60000;result.textContent=t('confirmPilot');close.focus();
-      }else if(x.status==='DOCUMENTS_MATCHED'&&typeof x.number==='string'){
-       action='readback';notice.textContent=t('matched')+' '+x.number;result.textContent='';
-      }else{
-       if(submitted!=='preview'||['RECONCILE_ONLY','SEND_UNKNOWN_READ_ONLY','REMOTE_CONFLICT','LOCAL_CONFLICT'].includes(x.reason))action='readback';
-       result.textContent=t(action==='readback'?'uncertain':'held')+' '+(/^[A-Z_]{2,60}$/.test(x.reason)?x.reason:'');
-      }
-     }catch{if(ready())result.textContent=t(action==='readback'?'uncertain':'held');}
-     finally{pending=false;if(ready())sync();}
-    });
-   }else actions.prepend(probe);
-   d.append(title,notice,details,result,actions);
-  }else d.append(title,notice,details,actions);d.addEventListener('close',()=>{if(reviewDialog===d)reviewDialog=null;d.remove();if(trigger?.isConnected&&can()&&online())trigger.focus();});
+  if(uuid(r.issueId)){
+   const choices=[['status','issueStatus'],['preview','planPreview']];
+   if(['complete','remote_verified'].includes(r.executionState))choices.push(['audit','audit']);
+   if(['sent_unknown','hold','remote_verified','complete'].includes(r.executionState))choices.push(['recover','recover']);
+   for(const [action,label] of choices){const button=el('button',t(label),'secondary-btn');button.type='button';button.addEventListener('click',event=>invoke(action,event));controls.push(button);actions.append(button);}
+  }else result.append(el('p',t('ownOnly')));
+  actions.append(locked,close);d.append(title,notice,details,result,actions);
+  d.addEventListener('close',()=>{if(reviewDialog===d)reviewDialog=null;d.remove();if(trigger?.isConnected&&can()&&online())trigger.focus();});
   host.append(d);reviewDialog=d;try{d.showModal();close.focus();}catch{closeReview();}
  }
- function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(r.executionState==='complete'&&r.verifiedNumber)detail(info,'complete',r.verifiedNumber);box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(r.status==='awaiting_issue'&&r.executionState!=='complete'){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
- function renderRows(host){host.replaceChildren();if(!model)return;const list=model[tab],q=query.trim().toLocaleLowerCase();const filtered=list.filter(r=>`${r.requestNumber} ${r.customerName}`.toLocaleLowerCase().includes(q));if(!filtered.length){host.append(el('p',list.length?'—':t(tab==='queue'?'emptyQueue':'emptyPreview')));return;}for(const r of filtered)host.append(record(r));}
- function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||!online();refresh.addEventListener('click',load);toolbar.append(refresh);host.append(toolbar,el('p',t(model?.queue?.some(isPilot)?'restricted':'notice'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):t('manual'),'daftra-settings-status');state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
- const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{tab=k;query='';render();});tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
- async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p09_workspace_r2');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();}}}
+
+ function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(r.executionState==='complete'&&r.verifiedNumber)detail(info,'complete',r.verifiedNumber);box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(r.status==='awaiting_issue'||r.status==='complete'){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
+ function renderRows(host){host.replaceChildren();if(!model)return;const list=model[tab],q=query.trim().toLocaleLowerCase();const filtered=list.filter(r=>`${r.requestNumber} ${r.customerName}`.toLocaleLowerCase().includes(q));if(!filtered.length){host.append(el('p',list.length?'—':t(tab==='queue'?'emptyQueue':tab==='completed'?'emptyCompleted':'emptyPreview')));return;}for(const r of filtered)host.append(record(r));}
+ function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||!online();refresh.addEventListener('click',load);toolbar.append(refresh);host.append(toolbar,el('p',t('notice'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):t('manual'),'daftra-settings-status');state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
+ const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview','completed']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview','completed']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{tab=k;query='';render();});tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
+ async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();}}}
  function onViewChanged(name){clear();active=name===screen;owner=actor();render();if(active&&can()&&online())void load();}
  window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',render);window.addEventListener('pagehide',()=>onViewChanged(''));
  window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged});
