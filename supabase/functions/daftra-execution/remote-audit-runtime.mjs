@@ -4,24 +4,25 @@ export function createAuditHandler({fallback,authenticate,readScope,audit}){
  const reply=(reason,http=409,extra={})=>({http,data:{buildTag:"P0913_REMOTE_AUDIT_V3",status:"HOLD",reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,financialPostingVerified:false,...extra}});
  const equal=(a,b)=>b?.reason==="AUDIT_SCOPE_READY"&&a.mode===b.mode&&a.revision===b.revision&&a.enabled===b.enabled&&a.queueState===b.queueState&&a.snapshot.operationId===b.snapshot?.operationId&&a.snapshot.fingerprint===b.snapshot?.fingerprint&&a.snapshot.ledgerState===b.snapshot?.ledgerState&&a.snapshot.ledgerRevision===b.snapshot?.ledgerRevision&&a.snapshot.remoteId===b.snapshot?.remoteId&&JSON.stringify(a.finalization)===JSON.stringify(b.finalization);
  return async(body,token)=>{
-  if(body?.action!=="audit")return fallback(body,token);
+  if(!["audit","recover"].includes(body?.action))return fallback(body,token);
   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return reply("AUTH_REQUIRED",401);
   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).sort().join(",")!=="action,issueId,revision"||!uuid(body.issueId)||!Number.isSafeInteger(body.revision)||body.revision<0)return reply("INPUT_HOLD",400);
   try{
    const actor=await authenticate(token);
    if(!uuid(actor))return reply("DENIED",403);
    const s=await readScope(actor,body.issueId,body.revision);
+   if(body.action==="recover"&&s?.snapshot?.ledgerState!=="complete")return fallback(body,token);
    if(s?.reason!=="AUDIT_SCOPE_READY"||s.dispatchAllowed!==false||s.revision!==body.revision||s.snapshot?.plan?.issueRequestId!==body.issueId||s.snapshot?.reason!=="STORED_PLAN_INTEGRITY_PASS"||!["complete","remote_verified"].includes(s.snapshot.ledgerState))return reply("AUDIT_SCOPE_HOLD");
    const a=await audit({...s,actor});
    if(!a||a.writeAttempts!==0||a.dispatchAllowed!==false||a.retryAllowed!==false||a.financialPostingVerified!==false)return reply("AUDIT_RESPONSE_HOLD");
    if(!equal(s,await readScope(actor,body.issueId,body.revision)))return reply("AUDIT_LEDGER_CHANGED");
-   const flags={};for(const k of ["invoiceContentMatch","paymentContentMatch","electronicStatusValid","taxDetailMatch","journalArithmeticMatch","invoiceListMatch","paymentListMatch","journalHeaderMatch","localLinkVerified","referenceSearchMatch","accountMappingVerified","accountJournalMatch","linkedVisibleComplete"])flags[k]=a[k]===true;
+   const flags={};for(const k of ["invoiceContentMatch","paymentContentMatch","electronicStatusValid","taxDetailMatch","journalArithmeticMatch","invoiceListMatch","paymentListMatch","journalHeaderMatch","localLinkVerified","referenceSearchMatch","accountMappingVerified","accountJournalMatch","linkedVisibleComplete","accountDetailMatch"])flags[k]=a[k]===true;
    const transportReasons=["TRANSPORT_SCOPE_HOLD","TRANSPORT_DOCUMENT_SCOPE_HOLD","TRANSPORT_JOURNAL_SCOPE_HOLD","TRANSPORT_READBACK_MATCH","TRANSPORT_READ_HOLD"];
    const transportReviewReason=transportReasons.includes(a.transportReviewReason)?a.transportReviewReason:"TRANSPORT_READ_HOLD";
-   const reasons=["AUDIT_SCOPE_HOLD","PAYMENT_CANDIDATE_HOLD","INVOICE_IDENTITY_HOLD","INVOICE_TOTAL_HOLD","INVOICE_LINES_HOLD","INVOICE_LINE_IDENTITY_HOLD","INVOICE_LINE_MISMATCH","INVOICE_TAX_HOLD","TAX_DETAIL_HOLD","PAYMENT_MISMATCH_HOLD","DOCUMENT_SCHEMA_HOLD","ELECTRONIC_STATUS_HOLD","JOURNAL_IDENTIFIERS_PENDING","JOURNAL_BINDING_HOLD","JOURNAL_ACCOUNT_CONFLICT","JOURNAL_SCHEMA_HOLD","JOURNAL_STRUCTURE_MATCH","JOURNAL_API_HOLD","REMOTE_READ_HOLD"];
+   const reasons=["LIST_DOCUMENT_SCOPE_HOLD","JOURNAL_LIST_DETAIL_HOLD","REMOTE_LIST_READ_HOLD","AUDIT_SCOPE_HOLD","PAYMENT_CANDIDATE_HOLD","INVOICE_IDENTITY_HOLD","INVOICE_TOTAL_HOLD","INVOICE_LINES_HOLD","INVOICE_LINE_IDENTITY_HOLD","INVOICE_LINE_MISMATCH","INVOICE_TAX_HOLD","TAX_DETAIL_HOLD","PAYMENT_MISMATCH_HOLD","DOCUMENT_SCHEMA_HOLD","ELECTRONIC_STATUS_HOLD","JOURNAL_IDENTIFIERS_PENDING","JOURNAL_BINDING_HOLD","JOURNAL_ACCOUNT_CONFLICT","JOURNAL_SCHEMA_HOLD","JOURNAL_STRUCTURE_MATCH","JOURNAL_API_HOLD","REMOTE_READ_HOLD"];
    const extendedReasons=["EXTENDED_SCOPE_HOLD","EXTENDED_DOCUMENT_HOLD","EXTENDED_TAX_OR_REFERENCE_HOLD","ACCOUNT_READ_HOLD","ACCOUNT_IDENTITY_HOLD","JOURNAL_BINDING_HOLD","ACCOUNT_JOURNAL_MATCH","ACCOUNT_JOURNAL_HOLD","EXTENDED_SCHEMA_HOLD"];
    const linkedCandidateCount=flags.linkedVisibleComplete&&Number.isSafeInteger(a.linkedCandidateCount)&&a.linkedCandidateCount>=0&&a.linkedCandidateCount<=200?a.linkedCandidateCount:null;
-   return reply(reasons.includes(a.reason)?a.reason:"AUDIT_RESPONSE_HOLD",200,{status:"REVIEW_REQUIRED",...flags,transportReviewReason,extendedReviewReason:extendedReasons.includes(a.extendedReviewReason)?a.extendedReviewReason:"EXTENDED_SCHEMA_HOLD",linkedCandidateCount,linkedDocumentsVerified:false,ledgerAdvanceAllowed:false,mode:s.mode,revision:s.revision,ledgerState:s.snapshot.ledgerState});
+   return reply(reasons.includes(a.reason)?a.reason:"AUDIT_RESPONSE_HOLD",200,{status:"REVIEW_REQUIRED",...flags,contentMatch:flags.invoiceContentMatch,paymentContentMatch:flags.paymentContentMatch,zatcaVerified:flags.electronicStatusValid,transportReviewReason,accountDetailReason:a.accountDetailReason==="ACCOUNT_DETAIL_JOURNAL_MATCH"?"ACCOUNT_DETAIL_JOURNAL_MATCH":"ACCOUNT_DETAIL_HOLD",extendedReviewReason:extendedReasons.includes(a.extendedReviewReason)?a.extendedReviewReason:"EXTENDED_SCHEMA_HOLD",linkedCandidateCount,linkedDocumentsVerified:false,ledgerAdvanceAllowed:false,mode:s.mode,revision:s.revision,ledgerState:s.snapshot.ledgerState});
   }catch{return reply("AUTH_SCOPE_OR_UPSTREAM_HOLD",403);}
  };
 }

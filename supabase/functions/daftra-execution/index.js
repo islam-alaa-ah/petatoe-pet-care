@@ -1,7 +1,7 @@
 import {runExtendedAudit} from './extended-financial-audit.mjs';
 import {verifyPaidServiceJournals} from './paid-service-journal-verifier.mjs';
 import {createPaidServiceTransport,reviewTransportEvidence} from './production-transport.mjs';
-import {auditRemoteScope} from './remote-audit.mjs';
+import {auditRemoteScope,auditCompletedLists,verifyDocumentEvidence,verifyJournalStructure} from './remote-audit.mjs';
 import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime.mjs';
 import {createSourceOAuth} from './oauth.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
@@ -83,7 +83,10 @@ const handler=createAuditHandler({
  readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
  audit:async scope=>{
   const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
-  const [audit,transportReview,extended]=await Promise.all([auditRemoteScope(scope,auditReader),reviewTransportEvidence(scope,transport),runExtendedAudit(scope,transport,auditReader,verifyPaidServiceJournals)]);
+  const shared=scope.snapshot?.ledgerState==="complete"?await auditCompletedLists(scope,transport,verifyDocumentEvidence,verifyJournalStructure):null;
+  const audit=shared?.result??await auditRemoteScope(scope,auditReader);
+  const transportReview=shared?{...audit,reason:audit.invoiceListMatch&&audit.paymentListMatch&&audit.journalHeaderMatch?"TRANSPORT_READBACK_MATCH":"TRANSPORT_READ_HOLD"}:await reviewTransportEvidence(scope,transport);
+  const extended=await runExtendedAudit(scope,transport,auditReader,verifyPaidServiceJournals,shared);
   let localLinkVerified=false;
   if(scope.snapshot?.ledgerState==="complete"){
    try{
@@ -96,7 +99,7 @@ const handler=createAuditHandler({
    taxDetailMatch:audit.taxDetailMatch===true||extended.taxDetailMatch===true,
    referenceSearchMatch:extended.referenceSearchMatch===true,
    accountMappingVerified:extended.accountMappingVerified===true,
-   accountJournalMatch:extended.accountJournalMatch===true,
+   accountJournalMatch:extended.accountJournalMatch===true,accountDetailMatch:extended.accountDetailMatch===true,accountDetailReason:extended.accountDetailReason,
    linkedVisibleComplete:extended.linkedVisibleComplete===true,linkedCandidateCount:extended.linkedVisibleComplete===true?extended.linkedCandidateCount:null,
    extendedReviewReason:extended.reason,dispatchAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false};
  }

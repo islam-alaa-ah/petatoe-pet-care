@@ -1,5 +1,5 @@
 // Read-only financial document audit. No write transport and no approval flags from browser.
-function verifyDocumentEvidence(scope,invoiceEnvelope,paymentEnvelope){
+export function verifyDocumentEvidence(scope,invoiceEnvelope,paymentEnvelope){
  const stop=reason=>({reason,invoiceContentMatch:false,paymentContentMatch:false,electronicStatusValid:false});
  const id=v=>["string","number"].includes(typeof v)&&/^[1-9]\d{0,14}$/.test(String(v));
  const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
@@ -14,7 +14,7 @@ function verifyDocumentEvidence(scope,invoiceEnvelope,paymentEnvelope){
   const a=unwrap(invoiceEnvelope,"Invoice"),p=unwrap(paymentEnvelope,"InvoicePayment"),e=plan.paymentEvents[0],day=i.executionDate;
   if(!same(a.id,s.remoteId)||!same(a.client_id,i.clientId)||!same(a.store_id,i.storeId)||!same(a.order_source_id,i.sourceId)||!same(a.branch_id,i.branchId)||a.po_number!==i.reference||a.notes!==i.reference||date(a.date)!==day||(a.original_date!=null&&date(a.original_date)!==day)||a.currency_code!=="SAR"||String(a.draft)!=="0"||String(a.type)!=="0"||a.deleted_at!==null||! /^[A-Za-z0-9/_-]{1,64}$/.test(String(a.no)))return stop("INVOICE_IDENTITY_HOLD");
   const gross=money(i.gross),net=money(i.net),vat=money(i.vat);
-  if(net<=0n||vat<=0n||net+vat!==gross||money(a.summary_total)!==gross||money(a.summary_subtotal)!==net||money(a.summary_paid)!==gross||!zero(a.summary_unpaid)||!zero(a.summary_refund)||!["summary_discount","discount","discount_amount","adjustment_value","retention_value"].every(k=>Object.hasOwn(a,k)&&zero(a[k]))||(Object.hasOwn(a,"shipping_amount")&&!zero(a.shipping_amount)))return stop("INVOICE_TOTAL_HOLD");
+  if(net<=0n||vat<=0n||net+vat!==gross||money(a.summary_total)!==gross||money(a.summary_subtotal)!==net||money(a.summary_paid)!==gross||!zero(a.summary_unpaid)||!zero(a.summary_refund)||!zero(a.summary_credit_note??null)||!["summary_discount","discount","discount_amount","adjustment_value","retention_value"].every(k=>Object.hasOwn(a,k)&&zero(a[k]))||(Object.hasOwn(a,"shipping_amount")&&!zero(a.shipping_amount)))return stop("INVOICE_TOTAL_HOLD");
   const rows=a.InvoiceItem??invoiceEnvelope.data.InvoiceItem;
   if(!Array.isArray(rows)||rows.length!==i.lines.length||rows.length>100)return stop("INVOICE_LINES_HOLD");
   const key=(product,tax,qty,price)=>JSON.stringify([String(product),String(tax),String(money(qty)),String(money(price))]);
@@ -37,7 +37,7 @@ function verifyDocumentEvidence(scope,invoiceEnvelope,paymentEnvelope){
   return {reason:"DOCUMENT_CONTENT_MATCH",invoiceContentMatch:true,paymentContentMatch:true,electronicStatusValid:a.e_invoice_status==="Valid",taxDetailMatch,invoiceId:String(a.id),paymentId:String(p.id),invoiceNumber:String(a.no)};
  }catch{return stop("DOCUMENT_SCHEMA_HOLD");}
 }
-function verifyJournalStructure(scope,documents,invoiceJournal,paymentJournal){
+export function verifyJournalStructure(scope,documents,invoiceJournal,paymentJournal){
  const fail=reason=>({reason,journalArithmeticMatch:false,accountMappingVerified:false});
  const id=v=>["string","number"].includes(typeof v)&&/^[1-9]\d{0,14}$/.test(String(v));
  const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
@@ -76,4 +76,35 @@ export async function auditRemoteScope(scope,{readInvoice,readPayment,readJourna
    return hold(j.reason,{...flags,journalArithmeticMatch:j.journalArithmeticMatch===true});
   }catch{return hold("JOURNAL_API_HOLD",flags);}
  }catch{return hold("REMOTE_READ_HOLD");}
+}
+
+function normalizeListedJournal(j){
+ if(!j||typeof j!=="object"||Array.isArray(j))throw Error("JOURNAL_LIST_SHAPE");
+ const a=j.JournalTransaction,b=j.journal_transaction;
+ if(Array.isArray(a)&&Array.isArray(b))throw Error("JOURNAL_LIST_AMBIGUOUS");
+ const lines=a??b;
+ if(!Array.isArray(lines)||!lines.length)throw Error("JOURNAL_LIST_LINES_MISSING");
+ return {...j,journal_transaction:lines};
+}
+export async function auditCompletedLists(scope,transport,verifyDocuments,verifyJournals){
+ const fail=(reason,extra={})=>({reason,invoiceContentMatch:false,paymentContentMatch:false,electronicStatusValid:false,taxDetailMatch:false,journalArithmeticMatch:false,invoiceListMatch:false,paymentListMatch:false,journalHeaderMatch:false,accountMappingVerified:false,financialPostingVerified:false,linkedDocumentsVerified:false,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,...extra});
+ const same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
+ try{
+ const s=scope?.snapshot,f=scope?.finalization,i=s?.plan?.intent;
+ if(scope?.reason!=="AUDIT_SCOPE_READY"||scope.dispatchAllowed!==false||s?.ledgerState!=="complete"||s.reason!=="STORED_PLAN_INTEGRITY_PASS"||!f||!same(s.remoteId,f.remoteInvoice))return {result:fail("AUDIT_SCOPE_HOLD"),documents:null,journals:null};
+ const documents=await transport.readDocuments(i);
+ const invoices=documents.invoices.filter(x=>same(x.id,s.remoteId)||x.po_number===i.reference||x.notes===i.reference);
+ const payments=documents.payments.filter(x=>same(x.invoice_id,s.remoteId)||x.transaction_id===s.plan.paymentEvents[0].reference);
+ if(invoices.length!==1||payments.length!==1||!same(invoices[0].id,f.remoteInvoice)||!same(payments[0].id,f.remotePayment))return {result:fail("LIST_DOCUMENT_SCOPE_HOLD"),documents,journals:null};
+ const envelope=(k,v)=>({result:"successful",code:200,data:{[k]:v}});
+ const d=verifyDocuments(scope,envelope("Invoice",invoices[0]),envelope("InvoicePayment",payments[0]));
+ const flags={invoiceListMatch:true,paymentListMatch:true,invoiceContentMatch:d.invoiceContentMatch===true,paymentContentMatch:d.paymentContentMatch===true,electronicStatusValid:d.electronicStatusValid===true,taxDetailMatch:d.taxDetailMatch===true};
+ try{
+ const [ij,pj]=await Promise.all([transport.readJournalHeaders("invoice",f.remoteInvoice),transport.readJournalHeaders("invoice_payment",f.remotePayment)]);
+ if(ij.length!==1||pj.length!==1||!same(ij[0].id,f.invoiceJournal)||!same(pj[0].id,f.paymentJournal))return {result:fail("JOURNAL_BINDING_HOLD",flags),documents,journals:null};
+ const journals=[normalizeListedJournal(ij[0]),normalizeListedJournal(pj[0])];
+ const j=verifyJournals(scope,d,...journals);
+ return {result:fail(!flags.invoiceContentMatch||!flags.paymentContentMatch?d.reason:!flags.electronicStatusValid?"ELECTRONIC_STATUS_HOLD":j.reason,{...flags,journalHeaderMatch:true,journalArithmeticMatch:j.journalArithmeticMatch===true}),documents,journals};
+ }catch{return {result:fail("JOURNAL_LIST_DETAIL_HOLD",flags),documents,journals:null};}
+ }catch{return {result:fail("REMOTE_LIST_READ_HOLD"),documents:null,journals:null};}
 }

@@ -91,7 +91,19 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(all.length!==first.total||new Set(all.map(x=>id(x.id))).size!==all.length)throw Error("ACCOUNT_COUNT_HOLD");
   return all;
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,sendOnce});
+ async function readAccountIdentity(value){
+  const n=id(value);
+  const routes=[["/v2/api/entity/journal_account/"+n+"/1",true],["/api2/journal_accounts/"+n+".json",true]];
+  for(const [path,oauth] of routes){
+   try{
+    const x=await request(path,{},{oauth});
+    const r=x.data?.JournalAccount??x.data?.JournalCat??x.data;
+    if(r&&typeof r==="object"&&!Array.isArray(r)&&same(r.id,n)&&same(r.branch_id,1)&&Object.hasOwn(r,"entity_type")&&Object.hasOwn(r,"entity_id")&&Object.hasOwn(r,"journal_cat_id")&&Object.hasOwn(r,"is_hidden"))return r;
+   }catch{}
+  }
+  throw Error("ACCOUNT_DETAIL_HOLD");
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

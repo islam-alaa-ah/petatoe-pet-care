@@ -38,14 +38,24 @@ function verifyExtendedEvidence({scope,documents,references,linked,accountCatego
   return stop(j.financialPostingVerified===true?"ACCOUNT_JOURNAL_MATCH":"ACCOUNT_JOURNAL_HOLD",{...partial,accountMappingVerified:true,accountJournalMatch:j.financialPostingVerified===true});
  }catch{return stop("EXTENDED_SCHEMA_HOLD");}
 }
-export async function runExtendedAudit(scope,transport,reader,verifyJournals){
+export async function runExtendedAudit(scope,transport,reader,verifyJournals,shared=null){
  const read=async f=>{try{return await f();}catch{return null;}};
  if(scope?.snapshot?.ledgerState!=="complete"||!scope.finalization)return {reason:"EXTENDED_SCOPE_HOLD",dispatchAllowed:false,writeAttempts:0};
  const i=scope.snapshot.plan.intent,f=scope.finalization;
  const [documents,references,linked,accountCategories,invoiceJournal,paymentJournal]=await Promise.all([
-  read(()=>transport.readDocuments(i)),read(()=>transport.readReferenceDocuments(scope.snapshot.plan)),read(()=>transport.readLinkedDocuments(i)),
+  shared?.documents??read(()=>transport.readDocuments(i)),read(()=>transport.readReferenceDocuments(scope.snapshot.plan)),read(()=>transport.readLinkedDocuments(i)),
   read(()=>Promise.all([69,72,36,31].map(id=>transport.readAccountCategory(id)))),
-  read(()=>reader.readJournal(f.invoiceJournal)),read(()=>reader.readJournal(f.paymentJournal))
+  shared?.journals?.[0]??read(()=>reader.readJournal(f.invoiceJournal)),shared?.journals?.[1]??read(()=>reader.readJournal(f.paymentJournal))
  ]);
- return verifyExtendedEvidence({scope,documents,references,linked,accountCategories,invoiceJournal,paymentJournal},verifyJournals);
+ const result=verifyExtendedEvidence({scope,documents,references,linked,accountCategories,invoiceJournal,paymentJournal},verifyJournals);
+ if(result.accountMappingVerified||!invoiceJournal||!paymentJournal)return result;
+ // A targeted account read can verify the identities used by these exact journals,
+ // but cannot establish exhaustive account-category uniqueness for new dispatch.
+ try{
+  const pick=(j,k)=>{const lines=j.journal_transaction.filter(x=>x.subkey===k);if(lines.length!==1)throw Error("ACCOUNT_LINE");return lines[0].journal_account_id;};
+  const ids=[pick(invoiceJournal,"sales"),pick(invoiceJournal,"1-VAT"),pick(paymentJournal,"treasury"),pick(invoiceJournal,"client")];
+  const rows=await Promise.all(ids.map(id=>transport.readAccountIdentity(id)));
+  const limited=verifyExtendedEvidence({scope,documents,references,linked,accountCategories:rows.map(x=>[x]),invoiceJournal,paymentJournal},verifyJournals);
+  return {...result,accountDetailMatch:limited.accountMappingVerified===true&&limited.accountJournalMatch===true,accountDetailReason:limited.accountJournalMatch===true?"ACCOUNT_DETAIL_JOURNAL_MATCH":"ACCOUNT_DETAIL_HOLD"};
+ }catch{return {...result,accountDetailMatch:false,accountDetailReason:"ACCOUNT_DETAIL_HOLD"};}
 }
