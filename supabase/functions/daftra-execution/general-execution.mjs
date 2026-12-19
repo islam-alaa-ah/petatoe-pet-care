@@ -43,7 +43,6 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
-  if(absence&&multi&&!policy.permissions.includes(413))return {reason:"INVOICE_DATE_PERMISSION_HOLD"};
   if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
    if(expanded){
@@ -87,7 +86,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
    if(needed&&!proof.inventoryEvidence)return {reason:"STOCK_READBACK_HOLD"};
    inventory={stockNotRequired:!needed,expandedCoverageVerified:true,expandedCoverageSha256:policy.evidenceSha256,...(needed?{inventoryPostingVerified:true,inventoryEvidence:proof.inventoryEvidence}:{})};
   }
-  return {reason:"REMOTE_PROOF_MATCH",proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),remotePayment:Number(pay.id),invoiceJournal:Number(ij.id),paymentJournal:Number(pj.id),remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:"Valid",...(multi?{issueDateVerified:true,issueDate:i.issueDate}:{}),linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
+  return {reason:"REMOTE_PROOF_MATCH",proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),remotePayment:Number(pay.id),invoiceJournal:Number(ij.id),paymentJournal:Number(pj.id),remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:"Valid",...(multi?{issueDateVerified:true,issueDate:i.issueDate,invoiceDate:i.invoiceDate}:{}),linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
  }catch{return {reason:"OPERATION_EVIDENCE_HOLD"};}
 }
 export async function executeGeneral({actor,issueId,revision,action},ports){

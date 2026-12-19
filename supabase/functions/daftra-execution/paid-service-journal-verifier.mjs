@@ -15,7 +15,7 @@ export function verifyPaidServiceJournals(expected, invoiceJournal, paymentJourn
   if(eq(invoiceJournal.id,paymentJournal.id))return fail("JOURNAL_ID_CONFLICT");
   const seen=new Set();
   function check(j,type,entity,lines){
-   if(!j||j.entity_type!==type||!eq(j.entity_id,entity)||!eq(j.branch_id,expected.branchId)||j.date!==expected.executionDate||j.currency_code!=="SAR"||String(j.is_automatic)!=="1"||String(j.draft)!=="0"||String(j.currency_rate)!=="1")return false;
+   if(!j||j.entity_type!==type||!eq(j.entity_id,entity)||!eq(j.branch_id,expected.branchId)||j.date!==(type==="invoice"?(expected.invoiceDate??expected.executionDate):(expected.paymentDate??expected.executionDate))||j.currency_code!=="SAR"||String(j.is_automatic)!=="1"||String(j.draft)!=="0"||String(j.currency_rate)!=="1")return false;
    if(!Array.isArray(j.journal_transaction)||j.journal_transaction.length!==lines.length||[j.total_debit,j.total_credit,j.currency_debit,j.currency_credit].some(v=>money(v)!==gross))return false;
    const matched=new Set();let debit=0n,credit=0n;
    for(const t of j.journal_transaction){

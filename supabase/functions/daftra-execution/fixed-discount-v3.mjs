@@ -70,7 +70,7 @@ export function verifyFixedDiscountJournals(expected,invoiceJournal,paymentJourn
   if(cents(exactNet)!==cents(net)||cents(exactVat)!==cents(vat))return fail("FIXED_DISCOUNT_JOURNAL_VAT_HOLD");
   const seen=new Set();
   function check(j,type,entity,rules){
-   if(j.entity_type!==type||!eq(j.entity_id,entity)||!eq(j.branch_id,expected.branchId)||j.date!==expected.executionDate||j.currency_code!=="SAR"||String(j.draft)!=="0"||String(j.is_automatic)!=="1"||String(j.currency_rate)!=="1"||!Array.isArray(j.journal_transaction)||j.journal_transaction.length!==rules.length||[j.total_debit,j.total_credit,j.currency_debit,j.currency_credit].some(v=>!close(money(v),gross)))return false;
+   if(j.entity_type!==type||!eq(j.entity_id,entity)||!eq(j.branch_id,expected.branchId)||j.date!==(type==="invoice"?(expected.invoiceDate??expected.executionDate):(expected.paymentDate??expected.executionDate))||j.currency_code!=="SAR"||String(j.draft)!=="0"||String(j.is_automatic)!=="1"||String(j.currency_rate)!=="1"||!Array.isArray(j.journal_transaction)||j.journal_transaction.length!==rules.length||[j.total_debit,j.total_credit,j.currency_debit,j.currency_credit].some(v=>!close(money(v),gross)))return false;
    const matched=new Set();let debit=0n,credit=0n;
    for(const t of j.journal_transaction){
     const key=t.subkey,r=rules.find(x=>x.key===key),tid=id(t.id);

@@ -58,9 +58,9 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   });
  }
  async function readDocuments(intent){
-  const {client,date}=validScope(intent),filter={client_id:client,date_from:date,date_to:date};
+  const {client,date}=validScope(intent),invoiceDay=intent.roundingContract==="MULTI_SERVICE_EXACT_4DP"?day(intent.invoiceDate):date,filter={client_id:client,date_from:date,date_to:date},invoiceFilter={client_id:client,date_from:invoiceDay,date_to:invoiceDay};
   const [invoices,payments]=await Promise.all([
-   list("/api2/invoices","Invoice",{...filter,recursive:1},false,r=>same(r.client_id,client)&&r.date===date),
+   list("/api2/invoices","Invoice",{...invoiceFilter,recursive:1},false,r=>same(r.client_id,client)&&r.date===invoiceDay),
    list("/api2/invoice_payments.json","InvoicePayment",filter,true,r=>Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client))&&(r.date===date||r.date===date+" 00:00:00"))
   ]);
   return {invoices,payments};
