@@ -1,19 +1,17 @@
 {
-  "version": "18.56.165",
-  "build": 185765,
+  "version": "18.56.166",
+  "build": 185766,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "متابعة إصدار فواتير دفترة — P09.22 R2",
-  "titleEn": "Daftra invoice progress — P09.22 R2",
+  "title": "مزامنة شاشات المواعيد — P09.23",
+  "titleEn": "Appointment workspace synchronization — P09.23",
   "notes": [
-    "تحديث ملفات شاشة الإصدار والمتابعة.",
-    "استرداد آمن للطلب المحفوظ دون إعادة إصدار.",
-    "إصلاح تكرار إعادة تحميل البرنامج بعد التحديث."
+    "قراءة البيانات من الخادم عند فتح شاشات المواعيد وتحديثها.",
+    "تحديث شاشة تأكيد المواعيد عند اكتمال المزامنة الخلفية، مع الاحتفاظ بالقراءة المحلية عند تعذر الاتصال."
   ],
   "notesEn": [
-    "Updated invoice execution and progress UI.",
-    "Safe reconciliation of saved requests without reissuing.",
-    "Fixed repeated reload after updating."
+    "Read appointment workspaces from the server on entry and refresh.",
+    "Apply background completion updates while preserving offline reads."
   ],
-  "cacheToken": "petatoe-pwa-18-56-165-daftra-timeline-r3"
+  "cacheToken": "petatoe-pwa-18-56-166-appointment-sync"
 }

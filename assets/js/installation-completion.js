@@ -53,7 +53,32 @@
       return `<tr><td data-label="${esc(t('appointments.col.number','رقم الطلب'))}"><strong>${esc(r.executionNumber||r.requestNumber)}</strong></td><td data-label="${esc(t('appointments.col.customer','العميل'))}">${esc(r.customerName||"—")}</td><td data-label="${esc(t('appointments.col.customerNumber','رقم العميل'))}" dir="ltr">${esc(r.customerPhone||"—")}</td><td data-label="${esc(t('appointments.col.team','الفرقة'))}">${esc(r.teamName||"—")}</td><td data-label="${esc(t('appointments.completion.requestDate','تاريخ الطلب'))}">${esc(date(r.requestCreatedAt))}</td><td data-label="${esc(t('invoices.attachments.title','المرفقات'))}">${completionAttachments(r).length?`<button class="secondary-btn compact-btn" type="button" data-completion-attachments="${esc(r.rowKey||r.id)}">${esc(t('invoices.attachments.view','عرض المرفقات'))} (${completionAttachments(r).length})</button>`:`<span class="field-hint">${esc(t('invoices.attachments.none','لا توجد مرفقات'))}</span>`}</td><td data-label="${esc(t('appointments.completion.transferStatus','حالة التحويل'))}"><span class="installation-doc-status is-pending">${esc(r.confirmedHistory?t('appointments.completion.status.quantityConfirmed','Quantity confirmed'):(r.quantityConfirmed?t('appointments.completion.status.readyToConvert','Ready to convert'):t('appointments.completion.status.awaitingConfirmation','Awaiting execution confirmation')))}</span></td><td data-label="${esc(t('appointments.col.actions','الإجراءات'))}"><div class="installation-completion-actions">${actions}</div></td></tr>`;
     }).join(""):`<tr class="installation-completion-empty-row"><td colspan="8"><div class="empty-state">${esc(t('appointments.completion.empty','لا توجد مواعيد مكتملة بانتظار التحويل إلى فاتورة.'))}</div></td></tr>`;
   }
-  async function load(){status($("installationCompletionStatus"),t('appointments.completion.loading','جاري تحميل المواعيد المكتملة...'));try{rows=await window.InstallationsServiceSafe.completionList();fillReps();render();status($("installationCompletionStatus"),window.InstallationsService?.getReadStatusMessage?.("completion")||"")}catch(e){status($("installationCompletionStatus"),uiMessage(e.message,t('appointments.completion.error.load','Unable to load completed appointments.')),"error")}}
+  let completionLoadSerial=0,completionLoading=false;
+  function completionReadMessage(){
+    const service=window.InstallationsService,read=service?.getReadStatus?.('completion'),cached=service?.getReadStatusMessage?.('completion')||'';
+    if(read?.source==='network')return lang()==='en'?'Data synchronized with the server.':'تمت مزامنة البيانات مع الخادم.';
+    if(cached&&read?.stale&&navigator.onLine!==false)return (lang()==='en'?'Server refresh unavailable. ':'تعذرت المزامنة مع الخادم. ')+cached;
+    return cached;
+  }
+  async function load(){
+    const serial=++completionLoadSerial,owner=window.PetatoeReadBatch.captureOwner(),btn=$('refreshInstallationCompletionBtn');completionLoading=true;if(btn)btn.disabled=true;
+    status($('installationCompletionStatus'),lang()==='en'?'Synchronizing appointments…':'جاري مزامنة المواعيد...');
+    try{
+      const data=await window.InstallationsServiceSafe.completionList({force:true});
+      window.PetatoeReadBatch.assertOwner(owner);
+      if(serial!==completionLoadSerial)return;
+      rows=data;fillReps();render();status($('installationCompletionStatus'),completionReadMessage());
+    }catch(e){
+      if(serial!==completionLoadSerial)return;
+      try{window.PetatoeReadBatch.assertOwner(owner);}catch{rows=[];fillReps();render();return;}
+      status($('installationCompletionStatus'),uiMessage(e.message,t('appointments.completion.error.load','Unable to load completed appointments.')),'error');
+    }finally{if(serial===completionLoadSerial){completionLoading=false;if(btn)btn.disabled=false;}}
+  }
+  function receiveCompletionUpdate(event){
+    const detail=event?.detail;
+    if(completionLoading||detail?.kind!=='completion'||!Array.isArray(detail.data)||!can('view','installationCompletion')||!window.InstallationsService?.isCurrentReadUpdate?.(detail))return;
+    rows=detail.data;fillReps();render();status($('installationCompletionStatus'),completionReadMessage());
+  }
   function removeInvoicedRowsFromLocalState(detail={}){
     if(detail?.sourceType!=="installation")return;
     const requestId=String(detail.requestId||""),visitId=String(detail.visitId||"");
@@ -326,9 +351,10 @@
   function openQuotation(q){if(!can("add","salesInvoices")){alert(t('appointments.completion.error.salesInvoicePermission','You do not have permission to add sales invoices.'));return}setMode("quotation");current=q;$("installationCompletionRequestId").value=q.quotationId;$("installationCompletionRequestLabel").textContent=`${q.quotationCode||q.requestNumber} — ${q.customerName}`;$("installationCompletionCustomer").textContent=q.customerName||"—";$('installationCompletionTechnician').textContent=t('appointments.common.notApplicable','Not applicable');$('installationCompletionDate').textContent=t('appointments.completion.directContract','Direct contract');$("installationCompletionAddress").textContent=q.customerPhone||"—";$("installationCompletionWorkSummary").value="";$("installationCompletionRecipientName").value="";$("installationCompletionCustomerOrderNumber").value=q.requestNumber||q.quotationCode||"";$("installationCompletionInvoiceNumber").value="";$("installationCompletionInvoiceDate").value=today();$("installationCompletionInvoiceAmount").value=Number(q.invoiceAmount||0).toFixed(2);$("installationCompletionInstallationExpenses").value="0.00";status($("installationCompletionFormStatus"),"");$("installationCompletionDialog").showModal()}
   document.addEventListener("DOMContentLoaded",()=>{
     window.addEventListener("kyum-view-changed",e=>{if(e.detail?.view==="installationCompletion")load()});window.addEventListener("petatoe-language-changed",()=>{if(!document.getElementById("installationCompletionView")?.classList.contains("hidden")){fillReps();render()}if($("installationCompletionDialog")?.open)setMode(mode);if($("installationQuantityConfirmationDialog")?.open&&quantityCurrent){renderWorkspace(quantityDetail||{});if(quantityCurrent.quantities)$("installationQuantityLines").innerHTML=quantityCurrent.quantities.map(quantityLineHtml).join("");syncQuantityResults()}});
+    window.addEventListener("appointments-data-updated",receiveCompletionUpdate);
     window.addEventListener("kyum-sales-invoice-created",e=>removeInvoicedRowsFromLocalState(e.detail||{}));
     window.addEventListener("kyum-open-unified-invoice-conversion",e=>{if(e.detail?.sourceType==="quotation")openQuotation(e.detail)});
-    $("refreshInstallationCompletionBtn")?.addEventListener("click",load);
+    $("refreshInstallationCompletionBtn")?.addEventListener("click",()=>load());
     ["installationCompletionSearch","installationCompletionRepresentativeFilter","installationCompletionDateFrom","installationCompletionDateTo"].forEach(id=>$(id)?.addEventListener(id.includes("Search")?"input":"change",render));
     $("resetInstallationCompletionFilters")?.addEventListener("click",()=>{$("installationCompletionSearch").value="";$("installationCompletionRepresentativeFilter").value="";$("installationCompletionDateFrom").value="";$("installationCompletionDateTo").value="";render()});
     $("installationCompletionTableBody")?.addEventListener("click",e=>{
