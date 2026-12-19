@@ -1,3 +1,4 @@
+import {parseCustomerCoveragePage} from './appointment-preflight.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
 // P09.15 production network transport. No external write route; single POST only after consumed DB claim.
 export function parseAccountIdentityPage(body,entity,entityId){
@@ -160,6 +161,23 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   }
   return {rows:null,reason:errors.includes("HTTP_403")||errors.includes("HTTP_401")?"ACCOUNT_NATIVE_PERMISSION_HOLD":errors.includes("HTTP_429")?"ACCOUNT_NATIVE_RATE_LIMIT_HOLD":errors.includes("SCHEMA_OR_NETWORK")?"ACCOUNT_NATIVE_SCHEMA_HOLD":errors.includes("EMPTY")?"ACCOUNT_NATIVE_EMPTY_HOLD":"ACCOUNT_NATIVE_ROUTE_HOLD"};
  }
+ async function readCustomerCoverage(){
+  const fields=["id","business_name","first_name","last_name","phone1","phone2","branch_id","suspend"];
+  const page=async n=>{
+   const u=makeURL("/v2/api/entity/client/list/1",origin);if(u.origin!==origin)throw Error("CUSTOMER_ROUTE_HOLD");
+   for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:String(n),per_page:"100"}))u.searchParams.set(k,v);
+   for(const k of fields)u.searchParams.append("fields[]","clients."+k);
+   const r=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+   if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("CUSTOMER_HTTP_HOLD");}
+   return parseCustomerCoveragePage(await readJson(r,1048576),n,100);
+  };
+  const first=await page(1),rows=[...first.rows];
+  for(let n=2;n<=first.pages;n++){
+   const r=await page(n);if(r.total!==first.total||r.pages!==first.pages)throw Error("CUSTOMER_PAGE_CHANGED");rows.push(...r.rows);
+  }
+  if(rows.length!==first.total||new Set(rows.map(r=>String(r.id))).size!==rows.length)throw Error("CUSTOMER_COUNT_HOLD");
+  return {readComplete:true,total:first.total,rows};
+ }
  async function readClientIdentity(value){
   const n=id(value);
   for(const key of ["clients","client"]){
@@ -273,7 +291,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockCoverage,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

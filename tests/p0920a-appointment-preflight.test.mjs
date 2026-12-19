@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {reviewGrossDiscount,reviewCustomerIdentity,parseCustomerCoveragePage,createAppointmentPreflight} from "../supabase/functions/daftra-execution/appointment-preflight.mjs";
+const request={"tax_rate":"15.00","discount_type":"amount","discount_amount":"23.00","discount_value":"23.00","total_services_amount":"200.00","tax_amount":"30.00","final_amount":"207.00"},line={"id":"demo","quantity":1,"unit_price":"200.00","line_total":"200.00"},visit={"request_service_id":"demo","scheduled_quantity":1,"executed_quantity":null},collection={"new_amount":"207.00","new_method":"demo","new_collected_at":"2026-01-01T10:00:00Z"};
+const good=reviewGrossDiscount(request,[line],[visit],collection);
+assert.equal(good.mathVerified,true);assert.equal(good.totals.net,"180.00");assert.equal(good.totals.vat,"27.00");assert.equal(good.totals.gross,"207.00");assert.equal(good.dispatchAllowed,false);
+assert.equal(reviewGrossDiscount({...request,final_amount:208},[line],[visit],collection).reason,"REQUEST_TOTAL_HOLD");
+assert.equal(reviewGrossDiscount(request,[line],[{...visit,executed_quantity:2}],collection).reason,"QUANTITY_CHANGED_HOLD");
+const local={"customer_name":"Example Client","phone":"0500000000","normalized_phone":"0500000000","secondary_phone":null},row={"id":1,"branch_id":1,"suspend":0,"business_name":"Example Client","first_name":null,"last_name":null,"phone1":"0500000000","phone2":null},cov=rows=>({readComplete:true,total:rows.length,rows});
+assert.equal(reviewCustomerIdentity(local,null,cov([row])).reason,"EXISTING_LINK_REVIEW_READY");
+assert.equal(reviewCustomerIdentity(local,null,cov([row,{...row,id:2}])).reason,"IDENTITY_OR_DUPLICATE_REVIEW");
+const absent=reviewCustomerIdentity(local,null,cov([]));assert.equal(absent.absenceProvisional,true);assert.equal(absent.creationAllowed,false);
+assert.throws(()=>parseCustomerCoveragePage({current_page:1,last_page:1,per_page:100,total:2,from:1,to:1,data:[row]},1));
+const handler=createAppointmentPreflight({authenticate:async()=>null,isAdmin:async()=>false,readScope:async()=>{throw Error("must not read")},readCustomers:async()=>{throw Error("must not read")}});
+assert.equal((await handler({action:"appointment_preflight",requestNumber:"INS-2000-000001"},null)).http,401);
+console.log("P09.20A regression PASS");
