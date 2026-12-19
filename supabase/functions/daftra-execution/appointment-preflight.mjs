@@ -85,9 +85,21 @@ export function reviewCustomerIdentity(local,linkedId,coverage){
  }catch{return result("CUSTOMER_SEARCH_INCOMPLETE");}
 }
 
-export function createAppointmentPreflight({authenticate,isAdmin,readScope,readCustomers}){
+export function canonicalCustomerCoverage(coverage){
+ const fields=["id","business_name","first_name","last_name","phone1","phone2","branch_id","suspend"];
+ if(coverage?.readComplete!==true||!Number.isSafeInteger(coverage.total)||!Array.isArray(coverage.rows)||coverage.rows.length!==coverage.total||coverage.total>2000)throw Error("CUSTOMER_COVERAGE_HOLD");
+ const seen=new Set(),rows=[];
+ for(const r of coverage.rows){
+  if(!r||!fields.every(k=>Object.hasOwn(r,k))||!/^[1-9]\d{0,14}$/.test(String(r.id))||seen.has(String(r.id))||String(r.branch_id)!=="1"||!["0","1"].includes(String(r.suspend))||!fields.slice(1,6).every(k=>r[k]===null||typeof r[k]==="string"&&r[k].length<=500))throw Error("CUSTOMER_COVERAGE_ROW_HOLD");
+  seen.add(String(r.id));rows.push(fields.map(k=>r[k]===null?null:String(r[k])));
+ }
+ rows.sort((a,b)=>Number(a[0])-Number(b[0]));
+ return {version:1,branchId:"1",total:coverage.total,rows};
+}
+
+export function createAppointmentPreflight({authenticate,isAdmin,readScope,readCustomers,digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")}){
  const fixed={dispatchAllowed:false,financialApproved:false,customerCreationAllowed:false,customerLinkAllowed:false,localConfirmationAllowed:false,writeAttempts:0};
- const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920C1_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
+ const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920BC2_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  return async(body,token)=>{
   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return out("AUTH_REQUIRED",401);
@@ -98,7 +110,12 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
    if(a?.requestNumber!==body.requestNumber||a?.scopeReady!==true)return out("APPOINTMENT_SCOPE_HOLD");
    const discount=reviewGrossDiscount(a.request,a.lines,a.visitLines,a.collection);
    const precision=reviewPrecisionContract(discount,a.lines);
-   let customer;try{customer=reviewCustomerIdentity(a.customer,a.linkedId,await readCustomers());}catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
+   let customer;try{
+    const observedFrom=new Date().toISOString(),coverage=await readCustomers(),canonical=canonicalCustomerCoverage(coverage);
+    const sha256=await digest(JSON.stringify(canonical));
+    if(typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw Error("COVERAGE_DIGEST_HOLD");
+    customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
+   }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    const b=await readScope(body.requestNumber);if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
    return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,customer});
