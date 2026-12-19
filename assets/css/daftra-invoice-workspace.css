@@ -28,3 +28,29 @@
 #daftraInvoiceWorkspace .diw-audit-result{margin-block:.75rem;min-width:0;overflow-wrap:anywhere}
 #daftraInvoiceWorkspace .diw-audit-code{font-size:.8rem;color:var(--df-muted)}
 #daftraReadinessSummary[hidden]{display:none!important}
+
+/* P09.22 — live progress and application-owned confirmation. */
+#daftraInvoiceWorkspace .diw-flow{padding:1rem;margin-block:1rem;border:1px solid var(--df-border);border-radius:12px;min-width:0;color:inherit}
+#daftraInvoiceWorkspace .diw-flow-heading{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+#daftraInvoiceWorkspace .diw-flow progress{width:100%;height:.65rem;accent-color:#16a34a;margin-block:.8rem}
+#daftraInvoiceWorkspace .diw-flow-list{list-style:none;padding:0;margin:0;display:grid;gap:0}
+#daftraInvoiceWorkspace .diw-flow-step{display:flex;gap:.8rem;position:relative;padding-block:.6rem;align-items:flex-start;min-width:0}
+#daftraInvoiceWorkspace .diw-flow-step:not(:last-child)::after{content:"";position:absolute;inset-inline-start:14px;top:41px;bottom:-7px;border-inline-start:2px solid var(--df-border)}
+#daftraInvoiceWorkspace .diw-flow-step.is-done:not(:last-child)::after{border-color:#16a34a}
+#daftraInvoiceWorkspace .diw-flow-mark{box-sizing:border-box;flex:0 0 30px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--df-border);color:var(--df-muted)}
+#daftraInvoiceWorkspace .is-done .diw-flow-mark{background:#15803d;border-color:#15803d;color:#fff}
+#daftraInvoiceWorkspace .is-running .diw-flow-mark{border-color:#16a34a;border-inline-end-color:transparent;animation:diw-spin .8s linear infinite}
+#daftraInvoiceWorkspace .is-held .diw-flow-mark{border-color:#d97706;color:#d97706}
+#daftraInvoiceWorkspace .diw-flow-step strong,#daftraInvoiceWorkspace .diw-flow-step small{display:block;overflow-wrap:anywhere}
+#daftraInvoiceWorkspace .diw-flow-step small{margin-block-start:.2rem;color:var(--df-muted)}
+#daftraInvoiceWorkspace .diw-flow-result,#daftraInvoiceWorkspace .diw-flow-error{font-size:.9rem;margin-block:.6rem 0;overflow-wrap:anywhere}
+#daftraInvoiceWorkspace .diw-flow-error{border-inline-start:3px solid #d97706;padding-inline-start:.65rem}
+@keyframes diw-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#daftraInvoiceWorkspace .is-running .diw-flow-mark{animation:none}}
+.diw-confirm-dialog{box-sizing:border-box;width:min(94vw,480px);max-height:85vh;max-height:85dvh;overflow:auto;padding:1.3rem;border:1px solid var(--df-border,#cbd5e1);border-radius:16px;background:var(--df-bg,Canvas);color:var(--df-text,CanvasText);box-shadow:0 18px 65px #0005}
+.diw-confirm-dialog::backdrop{background:rgba(10,20,35,.65)}
+.diw-confirm-dialog h3{margin:0 0 .75rem;color:inherit}
+.diw-confirm-dialog p{line-height:1.8;overflow-wrap:anywhere}
+.diw-confirm-actions{display:flex;justify-content:flex-end;gap:.7rem;flex-wrap:wrap;margin-block-start:1rem}
+.diw-confirm-actions button{min-height:44px}
+@media(max-width:640px){.diw-confirm-actions button{flex:1 1 100%}#daftraInvoiceWorkspace .diw-flow{padding:.7rem}}

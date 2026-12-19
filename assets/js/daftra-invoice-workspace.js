@@ -32,19 +32,113 @@
   pass:['مطابق','Matched'],notVerified:['غير مثبت','Not verified'],ownOnly:['التحقق العام متاح لصاحب طلب الإصدار المصرح له فقط.','General review is available only to the authorized issue owner.'],
   controlledNotice:['الإصدار يخضع لفحوصات الخادم. لا تعاود إرسال طلب غير مؤكد.','Dispatch is server-validated. Never resend an uncertain request.'],issueNow:['إصدار فاتورة دفترة','Issue Daftra invoice'],resumeNow:['استكمال الربط المحلي دون إعادة إرسال','Complete local link without resending'],writeConfirm:['تأكيد تنفيذ العملية المالية المحددة؟','Confirm the selected financial operation?'],readOnlyNotice:['هذه الأدوات للقراءة فقط. الإصدار الفعلي والإغلاق المالي مغلقان من الخادم.','These tools are read only. Financial dispatch and finalization are server-locked.']
  });
+ Object.assign(words,{flowTitle:['متابعة إصدار الفاتورة','Invoice execution progress'],flowSaved:['حفظ الموعد والكميات المعتمدة','Appointment and approved quantities saved'],flowCheck:['فحص العميل والأصناف والأسعار والضريبة والتحصيل','Check customer, items, prices, tax and receipts'],flowReserve:['حجز العملية والتحقق من عدم التكرار','Reserve operation and prevent duplicates'],flowSend:['إصدار الفاتورة أو البحث عن نتيجة الإرسال','Issue invoice or locate delivery result'],flowRead:['مطابقة الفاتورة والتحصيل والفاتورة الإلكترونية','Verify invoice, payment and electronic invoice'],flowPost:['التحقق من القيود المحاسبية والمخزون عند الحاجة','Verify journals and inventory when applicable'],flowLink:['الربط المحلي وإغلاق الطلب','Link locally and close request'],flowDone:['تم بنجاح','Completed'],flowRunning:['جاري التنفيذ…','In progress…'],flowWait:['في الانتظار','Waiting'],flowHold:['توقف للمراجعة — لا تعاود الإرسال','Review required — do not resend'],flowIdle:['آخر حالة محفوظة؛ لا يوجد تنفيذ مؤكد الآن','Last saved state; no confirmed active execution'],flowRecover:['استرداد تلقائي دون إعادة إرسال','Automatic reconciliation without resend'],flowUnavailable:['تعذر قراءة تقدم الخادم؛ لم يتم افتراض نجاح أي مرحلة.','Server progress unavailable; no stage was assumed successful.'],flowConfirmTitle:['تأكيد إصدار الفاتورة','Confirm invoice issuance'],flowConfirm:['تأكيد','Confirm'],flowCancel:['إلغاء','Cancel']});
  const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
  const state=r=>['none','reserved','sent_unknown','hold','remote_verified','complete'].includes(r.executionState)?t(r.executionState):t('missing');
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
  let active=false,owner=null,seq=0,model=null,busy=false,failed=false,tab='queue',query='',reviewDialog=null;
+ let handoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
  const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean'));
  const valid=d=>d?.code==='P0914_INVOICE_WORKSPACE'&&['manual','simulation','live'].includes(d.mode)&&Number.isSafeInteger(d.revision)&&d.dispatchAllowed===false&&Array.isArray(d.queue)&&d.queue.length<=50&&d.queue.every(r=>safeRow(r,'queue'))&&Array.isArray(d.preview)&&d.preview.length<=50&&d.preview.every(r=>safeRow(r,'preview'))&&Array.isArray(d.completed)&&d.completed.length<=50&&d.completed.every(r=>safeRow(r,'completed'));
  const current=(id,n)=>active&&owner===id&&id===actor()&&seq===n&&can()&&online();
+ function confirmAction(message){
+  if(confirmDialog||typeof message!=='string'||!message)return Promise.resolve(false);
+  return new Promise(resolve=>{
+   const d=el('dialog',undefined,'diw-confirm-dialog glass-dialog'),h=el('h3',t('flowConfirmTitle')),p=el('p',message),actions=el('div',undefined,'diw-confirm-actions'),yes=el('button',t('flowConfirm'),'primary-btn'),no=el('button',t('flowCancel'),'secondary-btn');
+   h.id='diwConfirmTitle';p.id='diwConfirmText';d.setAttribute('aria-labelledby',h.id);d.setAttribute('aria-describedby',p.id);yes.type=no.type='button';no.autofocus=true;
+   const previous=document.activeElement;let agreed=false,settled=false;
+   const finish=()=>{if(settled)return;settled=true;if(confirmDialog===d)confirmDialog=null;d.remove();if(previous?.isConnected)previous.focus();resolve(agreed);};
+   yes.addEventListener('click',e=>{if(!e.isTrusted)return;agreed=true;d.close();});no.addEventListener('click',()=>d.close());d.addEventListener('close',finish,{once:true});actions.append(yes,no);d.append(h,p,actions);document.body.append(d);confirmDialog=d;
+   try{d.showModal();no.focus();}catch{finish();}
+  });
+ }
+ const rowById=id=>model?.queue.find(r=>r.issueId===id)||model?.completed.find(r=>r.issueId===id);
+ const recoverable=r=>r?.status==='awaiting_issue'&&['sent_unknown','hold','remote_verified'].includes(r.executionState);
+ function validProgress(p,id){return p?.code==='P0922_PROGRESS'&&p.issueId===id&&Number.isInteger(p.stage)&&p.stage>=0&&p.stage<=7&&['idle','running','hold','complete'].includes(p.state)&&typeof p.fresh==='boolean'&&(p.reason===null||typeof p.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(p.reason));}
+ function timeline(r){
+  const host=el('section',undefined,'diw-flow');host.dataset.issueId=r.issueId;host.setAttribute('aria-label',t('flowTitle'));updateTimeline(host,r);return host;
+ }
+ function updateTimeline(host,r){
+  host.replaceChildren();const p=progress?.issueId===r.issueId?progress:null,ownRun=run?.id===r.issueId&&run.actor===owner,complete=r.status==='complete'&&r.executionState==='complete';
+  // Queue completion is authoritative; telemetry alone cannot mark an invoice complete.
+  const stage=complete?7:Math.min(6,p?.stage??(recoverable(r)?3:r.executionState==='reserved'?2:0));
+  const activeStage=!complete&&p?.state!=='hold'&&(ownRun||p?.state==='running'&&p.fresh)?Math.max(1,stage):null;
+  const hold=!complete&&(p?.state==='hold'||ownRun&&run.reason||!ownRun&&recoverable(r)&&activeStage===null);
+  const top=el('div',undefined,'diw-flow-heading');top.append(el('strong',t('flowTitle')),el('span',Math.round((complete?7:Math.max(1,stage))/7*100)+'%'));host.append(top);
+  const bar=el('progress');bar.max=7;bar.value=complete?7:Math.max(1,stage);bar.setAttribute('aria-label',t('flowTitle'));host.append(bar);
+  const list=el('ol',undefined,'diw-flow-list');
+  for(const [i,key] of ['flowSaved','flowCheck','flowReserve','flowSend','flowRead','flowPost','flowLink'].entries()){
+   const done=complete||i===0||i<stage,working=!done&&i===activeStage,stopped=!done&&hold&&i===Math.max(1,stage);
+   const item=el('li',undefined,'diw-flow-step '+(done?'is-done':stopped?'is-held':working?'is-running':'is-waiting')),mark=el('span',done?'✓':stopped?'!':working?'':'·','diw-flow-mark'),body=el('div');mark.setAttribute('aria-hidden','true');body.append(el('strong',t(key)),el('small',t(done?'flowDone':stopped?'flowHold':working?'flowRunning':'flowWait')));item.append(mark,body);list.append(item);
+  }
+  host.append(list);
+  if(complete&&r.verifiedNumber)host.append(el('p',t('complete')+' — '+r.verifiedNumber,'diw-flow-result'));
+  else if(ownRun&&run.action==='resume')host.append(el('p',t('flowRecover'),'diw-flow-result'));
+  if(hold){const reason=p?.reason||run?.reason;host.append(el('p',t('flowHold')+(reason?' — '+reason:''),'diw-flow-error'));}
+  else if(!complete&&!activeStage)host.append(el('p',t('flowIdle'),'diw-flow-result'));
+  if(!complete&&progressUnavailable)host.append(el('p',t('flowUnavailable'),'diw-flow-error'));
+ }
+ function paintProgress(){const r=rowById(focusIssue);if(!r)return;for(const node of root()?.querySelectorAll('.diw-flow')||[])if(node.dataset.issueId===r.issueId)updateTimeline(node,r);}
+ function stopPoll(){if(pollTimer!==null)clearTimeout(pollTimer);pollTimer=null;}
+ function schedulePoll(ms=1800){stopPoll();if(!active||!can()||!online()||!focusIssue)return;pollTimer=setTimeout(()=>{pollTimer=null;void poll();},ms);}
+ async function readWorkspace(){const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(error||!valid(data))throw Error('WORKSPACE_INVALID');return data;}
+ async function poll(){
+  if(pollBusy||!active||!can()||!online()||!focusIssue||busy){schedulePoll();return;}
+  const id=focusIssue,who=owner,n=seq;pollBusy=true;
+  try{
+   const [{data,error},fresh]=await Promise.all([window.customerSupabase.rpc('daftra_p0922_progress_read',{p_issue:id}),readWorkspace()]);
+   if(!current(who,n)||focusIssue!==id)return;
+   const old=rowById(id),next=fresh.queue.find(r=>r.issueId===id)||fresh.completed.find(r=>r.issueId===id);
+   if(!error&&validProgress(data,id)){progress=data;progressUnavailable=false;}else progressUnavailable=true;
+   if(!reviewDialog){const changed=old?.status!==next?.status||old?.executionState!==next?.executionState||model.revision!==fresh.revision||model.mode!==fresh.mode||model.queue.length!==fresh.queue.length||model.completed.length!==fresh.completed.length;model=fresh;if(next?.status==='complete'&&tab==='queue'){tab='completed';query='';render();}else if(changed)render();else paintProgress();}
+  }catch{if(current(who,n)){progressUnavailable=true;paintProgress();}}
+  finally{pollBusy=false;if(current(who,n)&&focusIssue===id&&rowById(id)?.status!=='complete'&&(run||progress?.state==='running'&&progress.fresh))schedulePoll();}
+ }
+ function safeExecution(x){return x?.buildTag==='P0915_GENERAL_EXECUTION'&&['HOLD','COMPLETE'].includes(x.status)&&Number.isSafeInteger(x.writeAttempts)&&x.writeAttempts>=0&&x.writeAttempts<=1&&x.dispatchAllowed===false&&x.retryAllowed===false&&x.localConfirmationAllowed===false;}
+ async function invokeFinancial(id,revision,action){
+  const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,issueId:id,revision}});let x=data;
+  if(error&&typeof error.context?.json==='function')try{x=await error.context.json();}catch{}
+  return safeExecution(x)?x:null;
+ }
+ // One explicitly authorized issue; at most one follow-up resume, never another issue.
+ async function runFinancial(id,revision,action){
+  if(run||!active||!can()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
+  const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(model.mode==='live'||r.controlledLive===true)||!['none','reserved'].includes(r.executionState):!recoverable(r)))return;
+  const op={id,actor:owner,action,reason:null};run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
+  const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&can()&&online();
+  try{
+   let x=await invokeFinancial(id,revision,action);if(!same())return;
+   let fresh=await readWorkspace();if(!same())return;
+   const row=fresh.queue.find(r=>r.issueId===id);
+   // Only a definitive returned server result can start the one automatic recovery.
+   // A transport timeout may leave the original invocation running; never overlap it.
+   if(action==='issue'&&x?.status==='HOLD'&&fresh.revision===revision&&recoverable(row)){
+    model=fresh;op.action='resume';progress=null;render();schedulePoll(0);
+    x=await invokeFinancial(id,revision,'resume');if(!same())return;
+    fresh=await readWorkspace();if(!same())return;
+   }
+   model=fresh;const done=fresh.completed.some(r=>r.issueId===id&&r.executionState==='complete');
+   if(done){tab='completed';query='';}else op.reason=x?.reason&&/^[A-Z0-9_]{1,90}$/.test(x.reason)?x.reason:'RESULT_UNCONFIRMED';
+   render();await poll();
+  }catch{if(same()){op.reason='RESULT_UNCONFIRMED';paintProgress();}}
+  finally{if(run===op){const last=op.reason;run=null;if(active&&owner===actor()){if(last&&rowById(id)?.status!=='complete'){progress={issueId:id,stage:Math.max(1,Math.min(6,progress?.stage??(recoverable(rowById(id))?3:1))),state:'hold',reason:last,fresh:false};}render();schedulePoll(0);}}}
+ }
+ function beginHandoff(x){
+  if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run)return false;
+  handoff={...x};focusIssue=x.issueId;progress=null;return true;
+ }
+ function afterLoad(){
+  if(!active||!can()||!online()||!model)return;
+  if(handoff&&handoff.actor===owner){const x=handoff;handoff=null;focusIssue=x.issueId;query='';tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else schedulePoll(0);return;}
+  if(!focusIssue||!rowById(focusIssue)){focusIssue=model.queue[0]?.issueId||model.completed[0]?.issueId||null;progress=null;if(focusIssue&&model.queue.length===0&&tab==='queue')tab='completed';render();}
+  schedulePoll(0);
+ }
  function closeReview(){const d=reviewDialog;reviewDialog=null;if(d?.open)d.close();d?.remove();}
- function clear(){closeReview();++seq;model=null;busy=false;failed=false;query='';tab='queue';}
+ function clear(){closeReview();if(confirmDialog?.open)confirmDialog.close();stopPoll();++seq;model=null;busy=false;failed=false;query='';tab='queue';progress=null;progressUnavailable=false;if(handoff?.actor!==actor())handoff=null;if(!handoff&&!run)focusIssue=null;}
  function detail(parent,key,value){const wrap=el('div');wrap.append(el('dt',t(key)),el('dd',value));parent.append(wrap);}
  function openReview(r,trigger){
-  if(!active||owner!==actor()||!can()||!online()||busy||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
+  if(!active||owner!==actor()||!can()||!online()||busy||run||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
   closeReview();const host=root();if(!host)return;
   const d=el('dialog',undefined,'diw-review-dialog');if(typeof d.showModal!=='function')return;
   d.setAttribute('aria-labelledby','diwReviewTitle');d.setAttribute('aria-describedby','diwReviewNotice');
@@ -62,7 +156,7 @@
   let pending=false;const controls=[];
   async function invoke(action,event){
    if(!event.isTrusted||pending||!validView()||!uuid(r.issueId))return;
-   const financial=['issue','resume'].includes(action);if(financial&&!window.confirm(t('writeConfirm')))return;
+   const financial=['issue','resume'].includes(action);if(financial){pending=true;const accepted=await confirmAction(t('writeConfirm'));pending=false;if(accepted&&validView()){closeReview();void runFinancial(r.issueId,revision,action);}return;}
    pending=true;controls.forEach(x=>x.disabled=true);result.replaceChildren(el('p',t('checking')));
    try{
     const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,issueId:r.issueId,revision}});
@@ -112,12 +206,12 @@
   host.append(d);reviewDialog=d;try{d.showModal();close.focus();}catch{closeReview();}
  }
 
- function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(r.executionState==='complete'&&r.verifiedNumber)detail(info,'complete',r.verifiedNumber);box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(r.status==='awaiting_issue'||r.status==='complete'){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
+ function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(r.executionState==='complete'&&r.verifiedNumber)detail(info,'complete',r.verifiedNumber);box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(uuid(r.issueId)&&(r.status==='awaiting_issue'||r.status==='complete')){box.append(timeline(r));box.open=r.issueId===focusIssue;box.addEventListener('toggle',()=>{if(box.open&&focusIssue!==r.issueId&&!run){focusIssue=r.issueId;progress=null;schedulePoll(0);}});}if(r.status==='awaiting_issue'||r.status==='complete'){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.disabled=Boolean(run);review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
  function renderRows(host){host.replaceChildren();if(!model)return;const list=model[tab],q=query.trim().toLocaleLowerCase();const filtered=list.filter(r=>`${r.requestNumber} ${r.customerName}`.toLocaleLowerCase().includes(q));if(!filtered.length){host.append(el('p',list.length?'—':t(tab==='queue'?'emptyQueue':tab==='completed'?'emptyCompleted':'emptyPreview')));return;}for(const r of filtered)host.append(record(r));}
- function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||!online();refresh.addEventListener('click',load);toolbar.append(refresh);host.append(toolbar,el('p',t(model?.mode==='live'||model?.queue?.some(r=>r.controlledLive===true)?'controlledNotice':'notice'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):t('manual'),'daftra-settings-status');state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
- const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview','completed']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview','completed']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{tab=k;query='';render();});tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
- async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();}}}
- function onViewChanged(name){clear();active=name===screen;owner=actor();render();if(active&&can()&&online())void load();}
- window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',render);window.addEventListener('pagehide',()=>onViewChanged(''));
- window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged});
+ function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||Boolean(run)||!online();refresh.addEventListener('click',load);toolbar.append(refresh);host.append(toolbar,el('p',t(model?.mode==='live'||model?.queue?.some(r=>r.controlledLive===true)?'controlledNotice':'notice'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):t('manual'),'daftra-settings-status');state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
+ const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview','completed']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview','completed']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{if(run)return;tab=k;query='';render();});b.disabled=Boolean(run);tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;input.disabled=Boolean(run);const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
+ async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();if(model)afterLoad();}}}
+ function onViewChanged(name){const next=name===screen;if(next&&active&&owner===actor()&&model&&can()){render();afterLoad();return;}clear();active=next;owner=actor();if(!active){handoff=null;}render();if(active&&can()&&online())void load();}
+ window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',()=>{render();if(active&&can())void load();});window.addEventListener('pagehide',()=>onViewChanged(''));
+ window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,confirm:confirmAction});
 })();

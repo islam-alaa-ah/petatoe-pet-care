@@ -199,14 +199,19 @@
     if(actor!==state.actor)return;
     const currentLines=[...document.querySelectorAll('.installation-confirmed-qty')].map(input=>({requestServiceId:input.dataset.requestServiceId,scheduledQuantity:Number(input.dataset.scheduled),executedQuantity:input.value.trim()===''?NaN:Number(input.value)}));
     if(JSON.stringify(currentLines)!==JSON.stringify(state.lines)){invalidateP09Review();renderP09Confirmation();return;}
-    if(!window.confirm(state.data.generalEligible===true?p09ReviewText('تأكيد الموعد وإصدار فاتورة حقيقية في دفترة؟ سيتم قفل الطلب بعد الحفظ، وأي نتيجة إرسال غير مؤكدة ستحتاج استردادًا دون إعادة إرسال.','Confirm this appointment and issue a real Daftra invoice? The request will be locked; uncertain delivery requires recovery without resend.'):p09ReviewText('سيتم تأكيد الموعد الفعلي وحفظ طلب إصدار محمي. لن تُرسل فاتورة إلى دفترة، ولا يمكن التعديل اليدوي بعد الحفظ. متابعة؟','Confirm the real appointment and save a protected issue request? No Daftra invoice is sent. Manual edits will be locked.')))return;
+    p09PilotBusy=true;renderP09Confirmation();
+    let accepted=false;
+    try{accepted=await window.DaftraInvoiceWorkspace?.confirm?.(state.data.generalEligible===true?p09ReviewText('تأكيد الموعد وإصدار فاتورة حقيقية في دفترة؟ سيتم قفل الطلب بعد الحفظ، وأي نتيجة إرسال غير مؤكدة ستحتاج استردادًا دون إعادة إرسال.','Confirm this appointment and issue a real Daftra invoice? The request will be locked; uncertain delivery requires recovery without resend.'):p09ReviewText('سيتم تأكيد الموعد الفعلي وحفظ طلب إصدار محمي. لن تُرسل فاتورة إلى دفترة، ولا يمكن التعديل اليدوي بعد الحفظ. متابعة؟','Confirm the real appointment and save a protected issue request? No Daftra invoice is sent. Manual edits will be locked.'));}catch{}
+    if(!accepted||!dialog.open||state.r!==quantityCurrent||state.seq!==p09ReviewSerial||!p09ReviewAllowed()||quantityWorkspaceDirty||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim()||$('installationQuantityAttachments')?.files?.length||state.actor!==(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id)||JSON.stringify([...document.querySelectorAll('.installation-confirmed-qty')].map(input=>({requestServiceId:input.dataset.requestServiceId,scheduledQuantity:Number(input.dataset.scheduled),executedQuantity:input.value.trim()===''?NaN:Number(input.value)})))!==JSON.stringify(state.lines)){p09PilotBusy=false;renderP09Confirmation();return;}
     p09PilotBusy=true;const submit=$('saveInstallationQuantityConfirmation');if(submit)submit.disabled=true;renderP09Confirmation();
     try{
       const queued=await window.InstallationsServiceSafe.prepareDaftraIssuePilot({id:state.r.id,visitId:state.r.visitId,groupVisitIds:state.r.groupVisitIds||[state.r.visitId],lines:state.lines,review:state.data,notes:$('installationQuantityConfirmationNotes')?.value||''});
       if(state.actor!==(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id))return;
       window.dispatchEvent(new CustomEvent('kyum-installation-quantities-confirmed',{detail:{requestId:state.r.id,action:'completed'}}));
-      if(state.data.generalEligible===true){try{await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'issue',issueId:queued.id,revision:state.data.revision}});}catch{} /* Durable queue; never retry automatically. Workspace shows server state. */}
-      if(dialog.open&&quantityCurrent===state.r){dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true});}
+      if(dialog.open&&quantityCurrent===state.r){
+       window.DaftraInvoiceWorkspace?.beginHandoff?.({issueId:queued.id,revision:state.data.revision,actor:state.actor,issue:state.data.generalEligible===true});
+       dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true});
+      }
     }catch(error){if(dialog.open&&quantityCurrent===state.r&&state.actor===(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id)){invalidateP09Review();result.hidden=false;result.textContent=p09ReviewText('تعذر تأكيد النتيجة. راجع قائمة الإصدار قبل أي محاولة أخرى. ','Result could not be confirmed. Check the issue workspace before retrying. ')+String(error.message||'');}}
     finally{p09PilotBusy=false;if(submit)submit.disabled=false;renderP09Confirmation();}
   }
