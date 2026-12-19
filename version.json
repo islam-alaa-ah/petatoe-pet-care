@@ -1,17 +1,15 @@
 {
-  "version": "18.56.169",
-  "build": 185769,
+  "version": "18.56.170",
+  "build": 185770,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "المزامنة المشروطة للتقارير المالية — P09.24C",
-  "titleEn": "Conditional financial reports — P09.24C",
+  "title": "ربط العميل المطابق — P09.25B",
+  "titleEn": "Existing customer match — P09.25B",
   "notes": [
-    "تحديث مشروط لكشف الحساب وميزان المراجعة وقائمة الدخل والميزانية العمومية في SEA VIBE.",
-    "الحسابات والصلاحيات الأصلية محفوظة، ولا قراءة مالية دون الاتصال."
+    "ربط العميل الموجود بعد مطابقة الاسم والهاتف والتحقق من نطاق الموعد. لا إنشاء تلقائي أو إصدار فاتورة في خطوة الربط."
   ],
   "notesEn": [
-    "Conditional refresh for SEA VIBE account statement, trial balance, income statement and balance sheet.",
-    "Original calculations and permissions retained; financial report reads remain online-only."
+    "Link an existing customer after verifying identity and appointment scope. Linking does not create a customer or invoice."
   ],
-  "cacheToken": "petatoe-pwa-18-56-169-sea-financial"
+  "cacheToken": "petatoe-pwa-18-56-170-customer-match"
 }

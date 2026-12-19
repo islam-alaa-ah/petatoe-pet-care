@@ -1,5 +1,6 @@
 import {buildFixedDiscountPayload,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {createAppointmentPreflight} from './appointment-preflight.mjs';
+import {createExistingCustomerLink} from './customer-match-link.mjs';
 import {createProbeTrace} from './acceptance-trace.mjs';
 import {createAcceptanceProbe} from './acceptance-probe.mjs';
 import {canonicalStockCoverage} from './expanded-execution.mjs';
@@ -195,7 +196,15 @@ const appointmentPreflight=createAppointmentPreflight({
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage()
 });
-const handler=(body,token)=>body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const customerMatchLink=createExistingCustomerLink({
+ authenticate:authenticateGeneral,
+ isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
+ readScope:readAppointmentPreflightScope,
+ readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
+ digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join(""),
+ commit:body=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0925_customer_match_commit",{token:"Bearer "+service,key:service,body});}
+});
+const handler=(body,token)=>body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});
