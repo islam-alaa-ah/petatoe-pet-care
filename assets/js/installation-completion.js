@@ -221,6 +221,23 @@
     }catch{if(same()){result.hidden=false;result.textContent=p09ReviewText('تعذر تأكيد نتيجة الربط. أعد فحص الحالة قبل المحاولة.','Could not confirm link result. Review state before retrying.');}}
     finally{p09PilotBusy=false;renderP09Confirmation();}
   }
+  async function createP0925IndividualCustomer(){
+    const result=$('p09HandoffReviewStatus'),dialog=$('installationQuantityConfirmationDialog'),r=quantityCurrent;
+    if(!result||!dialog?.open||!p09ReviewAllowed()||p09ReviewBusy||p09PilotBusy||quantityWorkspaceDirty||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim()||!/^INS-\d{4}-\d{6}$/.test(r?.requestNumber||''))return;
+    const actor=window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id;if(!actor)return;
+    const same=()=>dialog.open&&quantityCurrent===r&&p09ReviewAllowed()&&actor===(window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id)&&!quantityWorkspaceDirty&&!$('installationQuantityNoInvoice')?.checked&&!$('installationQuantityInvoiceNumber')?.value.trim();
+    p09PilotBusy=true;renderP09Confirmation();
+    try{
+      const ok=await window.DaftraInvoiceWorkspace?.confirm?.(p09ReviewText('أؤكد أن هذا العميل فرد وليس منشأة. هل تريد إنشاءه في دفترة وربطه بالموعد؟ لن يتم إصدار فاتورة.','I confirm this customer is an individual, not a business. Create and link the customer in Daftra? No invoice will be issued.'));
+      if(!ok||!same())return;
+      invalidateP09Review();result.hidden=false;result.textContent=p09ReviewText('جاري التحقق وإنشاء العميل الفردي…','Verifying and creating the individual customer…');
+      const response=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'customer_create_individual',requestNumber:r.requestNumber}});
+      if(!same())return;
+      const value=response?.data;
+      result.hidden=false;result.textContent=!response.error&&value?.status==='LINKED'&&[0,1].includes(value?.remoteWrites)&&value?.dispatchAllowed===false?p09ReviewText('تم ربط العميل. أعد فحص طلب الإصدار.','Customer linked. Review the issue request again.'):p09ReviewText('لم يكتمل ربط العميل. إذا كانت نتيجة الإنشاء غير مؤكدة، لا تنشئه يدوياً؛ يلزم فحص الاسترداد وتجديد الأدلة. لم تُرسل فاتورة.','Customer link incomplete. If creation is uncertain, do not create manually; recovery and fresh evidence are required. No invoice sent.');
+    }catch{if(same()){result.hidden=false;result.textContent=p09ReviewText('تعذر تأكيد نتيجة الربط. أعد فحص الحالة قبل المحاولة.','Could not confirm link result. Review state before retrying.');}}
+    finally{p09PilotBusy=false;renderP09Confirmation();}
+  }
   async function reviewP09Handoff(){
     const result=$('p09HandoffReviewStatus'),dialog=$('installationQuantityConfirmationDialog');
     if(!result||!dialog?.open||!p09ReviewAllowed()||p09ReviewBusy||p09PilotBusy||$('installationQuantityNoInvoice')?.checked||$('installationQuantityInvoiceNumber')?.value.trim())return;
@@ -271,6 +288,7 @@
       if(allowed){auto.textContent=p09ReviewText('فحص طلب إصدار دفترة','Review Daftra issue request');const hint=$('p09AutoHint');if(hint)hint.textContent=p09ReviewText('فحص الموعد والكميات الحالية دون حفظ؛ الإصدار المتحكم فيه متاح للنطاق المؤهل فقط. يمكنك الاستمرار يدويًا أو التأكيد بدون فاتورة.','Review this appointment without saving. Controlled issue is available only for eligible scope. Continue manually or confirm without an invoice.');}
     }
     const match=$('p0925CustomerMatch');if(match){match.hidden=!p09ReviewAllowed();match.disabled=!p09ReviewAllowed()||p09ReviewBusy||p09PilotBusy||quantityWorkspaceDirty||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());match.textContent=p09ReviewText('ربط عميل موجود في دفترة','Link existing Daftra customer');}
+    const create=$('p0925CustomerCreate');if(create){create.hidden=!p09ReviewAllowed();create.disabled=!p09ReviewAllowed()||p09ReviewBusy||p09PilotBusy||quantityWorkspaceDirty||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());create.textContent=p09ReviewText('إنشاء وربط عميل فردي في دفترة','Create and link individual Daftra customer');}
     const pilot=$('p09PilotSave');if(pilot){pilot.title=$('installationQuantityAttachments')?.files?.length?p09ReviewText('احفظ المرفقات أولًا عبر المسار المعتمد؛ لا يرفع اختبار النقل مرفقات جديدة.','New attachments are not uploaded by the handoff pilot.'):'';pilot.textContent=p09PilotReview?.data?.generalEligible===true?p09ReviewText('تأكيد وإصدار فاتورة دفترة','Confirm and issue Daftra invoice'):p09ReviewText('تأكيد وحفظ طلب الإصدار التجريبي','Confirm and queue pilot invoice');pilot.hidden=!p09PilotReview;pilot.disabled=!p09PilotReview||p09PilotBusy||p09ReviewBusy||!p09ReviewAllowed()||quantityWorkspaceDirty||Boolean($('installationQuantityAttachments')?.files?.length)||Boolean($('installationQuantityNoInvoice')?.checked)||Boolean($('installationQuantityInvoiceNumber')?.value.trim());}
   }
   function syncNoInvoiceOption(){
@@ -450,6 +468,7 @@
     });
     $('p09AutoInvoice')?.addEventListener('click',reviewP09Handoff);
     $('p0925CustomerMatch')?.addEventListener('click',linkP0925ExistingCustomer);
+    $('p0925CustomerCreate')?.addEventListener('click',createP0925IndividualCustomer);
     $('p09PilotSave')?.addEventListener('click',saveP09Pilot);
     for(const event of ['input','change'])$('installationQuantityConfirmationForm')?.addEventListener(event,()=>{invalidateP09Review();renderP09Confirmation();});
     $('installationQuantityConfirmationDialog')?.addEventListener('close',invalidateP09Review);

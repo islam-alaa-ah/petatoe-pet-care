@@ -1,0 +1,76 @@
+// P09.25D: explicit individual customer creation, one durable claim, never replay a POST.
+import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone} from './appointment-preflight.mjs';
+import {selectExactExistingCustomer} from './customer-match-link.mjs';
+export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,readCustomers,digest,step,sendOnce,readIndividual}){
+ const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0925D_INDIVIDUAL_CUSTOMER_CREATE",status:"HOLD",reason,dispatchAllowed:false,retryPostAllowed:false,...extra}});
+ const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
+ const coverageDigest=async coverage=>{const canonical=canonicalCustomerCoverage(coverage),sha=await digest(JSON.stringify(canonical));if(!/^[0-9a-f]{64}$/.test(sha))throw Error("COVERAGE_HOLD");return {sha,count:canonical.total};};
+ return async(body,token)=>{
+  let claimed=false,attempted=false;
+  if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return out("AUTH_REQUIRED",401);
+  if(!body||Object.keys(body).sort().join(",")!=="action,requestNumber"||body.action!=="customer_create_individual"||typeof body.requestNumber!=="string"||!/^INS-\d{4}-\d{6}$/.test(body.requestNumber))return out("INPUT_HOLD",400);
+  try{
+   const actor=await authenticate(token);if(!uuid(actor)||await isAdmin(actor)!==true)return out("DENIED",403);
+   const a=await readScope(body.requestNumber,actor);
+   if(a?.scopeReady!==true||a.requestNumber!==body.requestNumber||![a.request?.id,a.request?.customer_id,a.visit?.id].every(uuid))return out("CUSTOMER_SCOPE_HOLD");
+   if(a.linkedId!==null)return out("CUSTOMER_ALREADY_LINKED",200,{status:"LINKED",remoteWrites:0});
+   const coverage=await readCustomers(),ref=await coverageDigest(coverage),review=reviewCustomerIdentity(a.customer,null,coverage);
+   if(review.searchComplete!==true||await isAdmin(actor)!==true)return out("CUSTOMER_REFERENCE_HOLD");
+   const b=await readScope(body.requestNumber,actor);if(JSON.stringify(a)!==JSON.stringify(b))return out("CUSTOMER_SCOPE_CHANGED");
+   const args={p_actor:actor,p_request_number:body.requestNumber,p_request:a.request.id,p_visit:a.visit.id,p_crm:a.request.customer_id,p_coverage_sha256:ref.sha,p_count:ref.count};
+   if(review.reason==="EXISTING_LINK_REVIEW_READY"){
+    const remote=selectExactExistingCustomer(a.customer,coverage);if(!remote)return out("CUSTOMER_DUPLICATE_HOLD");
+    const detail=await readIndividual(remote.id);if(!detail||String(detail.id)!==String(remote.id))return out("CUSTOMER_TYPE_HOLD");
+    const recovered=await step({...args,p_action:"recover",p_remote:{...remote,...detail}});
+    if(recovered?.state!=="linked"||recovered.postAllowed!==false||recovered.dispatchAllowed!==false)return out("CUSTOMER_EXISTING_MATCH_REVIEW");
+    return out("CUSTOMER_RECOVERED_LINKED",200,{status:"LINKED",remoteWrites:0});
+   }
+   if(review.reason!=="CUSTOMER_CREATION_REVIEW_READY"||review.verifiedCandidateCount!==0||review.phoneCandidateCount!==0||review.nameCandidateCount!==0)return out("CUSTOMER_DUPLICATE_HOLD");
+   const primary=normalizeCustomerPhone(a.customer.phone)||normalizeCustomerPhone(a.customer.normalized_phone),secondary=normalizeCustomerPhone(a.customer.secondary_phone);
+   const name=String(a.customer.customer_name??"").trim().replace(/\s+/gu," ");
+   if(!primary||!name||name.length>200)return out("CUSTOMER_IDENTITY_HOLD");
+   const claim=await step({...args,p_action:"claim",p_remote:null});
+   if(claim?.state!=="create_unknown"||claim.replay!==false||claim.postAllowed!==true||claim.dispatchAllowed!==false||!uuid(claim.operationId))return out("CUSTOMER_CLAIM_HOLD");
+   claimed=true;
+   // Once this durable claim exists, there is no repeat POST even on timeout or HTTP error.
+   let remoteId=null;attempted=true;
+   try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:""}});}catch{}
+   const after=await readCustomers();await coverageDigest(after);
+   const remote=selectExactExistingCustomer(a.customer,after);
+   if(!remote||coverage.rows.some(x=>String(x.id)===String(remote.id))||(remoteId!==null&&String(remoteId)!==String(remote.id)))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   if(await isAdmin(actor)!==true)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   const detail=await readIndividual(remote.id);if(!detail||String(detail.id)!==String(remote.id))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   const final=await step({...args,p_action:"finish",p_remote:{...remote,...detail}});
+   if(final?.state!=="linked"||final.postAllowed!==false||final.dispatchAllowed!==false)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   return out("CUSTOMER_CREATED_LINKED",200,{status:"LINKED",remoteWrites:1});
+  }catch{return out(claimed||attempted?"CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY":"CUSTOMER_REFERENCE_OR_CREATE_HOLD",200,{status:claimed||attempted?"RECOVERY_REQUIRED":"HOLD",remoteWrites:attempted?1:0});}
+ };
+}
+export function createCustomerPost({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms)}){
+ let used=false;
+ return async body=>{
+  if(used)throw Error("CUSTOMER_POST_REPLAY_HOLD");used=true;
+  const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))throw Error("CUSTOMER_OAUTH_HOLD");
+  const r=await fetcher("https://petatoecare.daftra.com/api2/clients.json?request_branch_id=1&verify_phone2=1",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+t.token},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
+  if(r.status!==202||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("CUSTOMER_POST_UNKNOWN");}
+  const x=await readJson(r,262144);
+  if(x?.result!=="successful"||Number(x.code)!==202||!/^[1-9]\d{0,14}$/.test(String(x.id)))throw Error("CUSTOMER_POST_UNKNOWN");
+  return String(x.id);
+ };
+}
+
+export function createIndividualTypeReader({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms),makeURL=path=>new URL(path)}){
+ return async value=>{
+  const id=String(value);if(!/^[1-9]\d{0,14}$/.test(id))return null;
+  const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))return null;
+  const u=makeURL("https://petatoecare.daftra.com/v2/api/entity/client/list/1");
+  for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"20","filter[id][equal]":id}))u.searchParams.set(k,v);
+  const fields=["id","branch_id","suspend","type","bn1","bn2"];
+  for(const k of fields)u.searchParams.append("fields[]","clients."+k);
+  const r=await fetcher(u.href,{method:"GET",headers:{Accept:"application/json",Authorization:"Bearer "+t.token},redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
+  if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();return null;}
+  const b=await readJson(r,262144),p=b?.pagination??b,x=b?.data?.[0];
+  if(b?.success===false||b?.result==="failed"||Number(b?.code)>=400||!Array.isArray(b?.data)||b.data.length!==1||Number(p.current_page)!==1||Number(p.last_page)!==1||Number(p.total)!==1||Number(p.from)!==1||Number(p.to)!==1||!fields.every(k=>Object.hasOwn(x??{},k))||String(x.id)!==id||String(x.branch_id)!=="1"||String(x.suspend)!=="0"||String(x.type)!=="2"||![null,""].includes(x.bn1)||![null,""].includes(x.bn2))return null;
+  return Object.fromEntries(fields.map(k=>[k,x[k]]));
+ };
+}

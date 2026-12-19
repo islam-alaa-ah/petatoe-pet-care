@@ -1,15 +1,15 @@
 {
-  "version": "18.56.170",
-  "build": 185770,
+  "version": "18.56.171",
+  "build": 185771,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "ربط العميل المطابق — P09.25B",
-  "titleEn": "Existing customer match — P09.25B",
+  "title": "إنشاء عميل فردي — P09.25D",
+  "titleEn": "Individual customer creation — P09.25D",
   "notes": [
-    "ربط العميل الموجود بعد مطابقة الاسم والهاتف والتحقق من نطاق الموعد. لا إنشاء تلقائي أو إصدار فاتورة في خطوة الربط."
+    "إنشاء وربط عميل فردي بموافقة صريحة وتحقيق الهوية والنوع ومنع التكرار. لا إصدار فاتورة في خطوة العميل."
   ],
   "notesEn": [
-    "Link an existing customer after verifying identity and appointment scope. Linking does not create a customer or invoice."
+    "Create and link an individual customer after explicit confirmation and identity/type verification. No invoice is issued in this step."
   ],
-  "cacheToken": "petatoe-pwa-18-56-170-customer-match"
+  "cacheToken": "petatoe-pwa-18-56-171-customer-create"
 }
