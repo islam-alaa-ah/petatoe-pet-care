@@ -189,7 +189,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const store=id(storeId);
   const [headers,moves]=await Promise.all([
    readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>same(r.store_id,store)||(String(r.type)==="3"&&String(r.to_store_id)===store)),
-   readStockPages("/api2/stock_transactions","StockTransaction",{store_id:store},20,r=>same(r.store_id,store))
+   readStockPages("/api2/stock_transactions.json","StockTransaction",{store_id:store},20,r=>same(r.store_id,store))
   ]);
   return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves}};
  }
@@ -231,7 +231,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  }
  async function readProductUnitIdentity(productId){
   const n=id(productId),fields=["id","branch_id","type","status","deactivate","track_stock","tax1","tax2","tracking_type","unit_template_id","default_retail_factor_id","default_buy_factor_id"];
-  const u=makeURL("/v2/api/entity/products/list/1",origin);if(u.origin!==origin)throw Error("PRODUCT_UNIT_ROUTE_HOLD");
+  const u=makeURL("/v2/api/entity/product/list/1",origin);if(u.origin!==origin)throw Error("PRODUCT_UNIT_ROUTE_HOLD");
   for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"1","filter[id][equal]":n}))u.searchParams.set(k,v);
   for(const k of fields)u.searchParams.append("fields[]","products."+k);
   const response=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});

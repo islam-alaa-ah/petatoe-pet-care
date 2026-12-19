@@ -1,3 +1,4 @@
+import {createProbeTrace} from './acceptance-trace.mjs';
 import {createAcceptanceProbe} from './acceptance-probe.mjs';
 import {canonicalStockCoverage} from './expanded-execution.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
@@ -168,10 +169,10 @@ const acceptanceProbe=createAcceptanceProbe({
   const rows=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});
   return Array.isArray(rows)&&rows.length===1&&rows[0].id===actor&&rows[0].role==="super_admin"&&rows[0].is_active===true;
  },
- transport:{
-  readStockCoverage:store=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readStockCoverage(store),
-  readCurrentStockBalances:(store,ids)=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCurrentStockBalances(store,ids),
-  readProductUnitIdentity:id=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readProductUnitIdentity(id)
+ transportFor:()=>{
+  const observer=createProbeTrace({fetcher:fetch,readJson:limitedJson});
+  const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:observer.readJson,fetcher:observer.fetcher});
+  return {transport,trace:observer.trace};
  },
  canonicalCoverage:canonicalStockCoverage,reviewCandidate:reviewExpandedCandidate,
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")
