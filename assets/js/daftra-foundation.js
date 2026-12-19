@@ -7,10 +7,12 @@
   const can = action => Boolean(window.CustomerAuth?.getState?.().profile && window.PermissionEngine?.can?.(SCREEN, action));
   const identity = () => window.CustomerAuth?.getState?.().profile?.id || null;
   let active = false, sequence = 0, settings = null, busy = false, message = '', account = null, readiness = null, readinessBusy = false;
+  let confirmation=null;
   function status(key) {
     message = key;
     const node = $('daftraSettingsStatus');
-    if (node) node.textContent = key ? t(key) : '';
+    const labels={saveRejected:tr('لم يتغير وضع التشغيل إلى الوضع المطلوب. تم تحديث الحالة المحفوظة.','Requested mode was not confirmed. Saved status has been refreshed.'),saveUnverified:tr('تعذر تأكيد نتيجة الحفظ أو إعادة قراءة الحالة. اضغط تحديث قبل أي محاولة أخرى.','Could not confirm the save or reread the state. Refresh before trying again.'),saveRecovered:tr('تم التحقق من حفظ الوضع بإعادة القراءة من الخادم.','Mode saved and verified by rereading the server.')};
+    if (node) node.textContent = key ? labels[key]||t(key) : '';
   }
   const ar=()=>!document.documentElement.lang?.startsWith('en');
   const tr=(a,b)=>ar()?a:b;
@@ -76,23 +78,24 @@
     if(mode==='controlled')delete saved.dataset.petatoeI18n;else saved.dataset.petatoeI18n='daftra.settings.'+mode;
     saved.textContent=modeLabel(mode);
     const controlled=$('daftraControlledOption');if(controlled){controlled.textContent=modeLabel('controlled');controlled.disabled=window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin';}
-    const effective=$('daftraEffectiveMode');if(effective){effective.textContent=mode==='controlled'?modeLabel(mode):t('manual');}
-    const warning=$('daftraControlledWarning');if(warning)warning.textContent=mode==='controlled'?tr('التكامل متاح للمواعيد المؤهلة فقط بعد موافقتك. الفوترة التلقائية العامة غير مفعلة.','Integration is available for eligible appointments only after explicit approval. Automatic mode is disabled.'):tr('الإصدار الفعلي مغلق؛ يستمر المسار اليدوي.','Live dispatch is locked; manual billing continues.');
+    const effective=$('daftraEffectiveMode');if(effective){effective.textContent=mode==='unknown'?t('unknown'):mode==='controlled'?modeLabel(mode):t('manual');}
+    const warning=$('daftraControlledWarning');if(warning)warning.textContent=mode==='unknown'?tr('حالة التشغيل غير معروفة؛ أعد قراءة الإعدادات.','Operating mode unknown; refresh settings.'):mode==='controlled'?tr('التكامل متاح للمواعيد المؤهلة فقط بعد موافقتك. الفوترة التلقائية العامة غير مفعلة.','Integration is available for eligible appointments only after explicit approval. Automatic mode is disabled.'):tr('الإصدار الفعلي مغلق؛ يستمر المسار اليدوي.','Live dispatch is locked; manual billing continues.');
     const help=$('daftraControlledHelp');if(help)help.textContent=tr('الفوترة اليدوية متاحة للمواعيد الأخرى.','Manual billing remains available for other appointments.');
-    select.value = allowed && settings ? settings.selected_mode : 'manual';
-    select.disabled = !edit || !settings || busy;
+    const unknown=$('daftraUnknownOption');if(unknown)unknown.textContent=t('unknown');
+    select.value = allowed && settings ? settings.selected_mode : '';
+    select.disabled = !edit || !settings || busy || !!confirmation;
     save.hidden = !edit;
-    save.disabled = !edit || !settings || busy || select.value===settings.selected_mode;
+    save.disabled = !edit || !settings || busy || !!confirmation || select.value===settings.selected_mode;
     refresh.disabled = !allowed || busy;
     status(message);renderOverview();renderReadiness();
   }
-  function invalidate() { sequence++; settings = null; readiness = null; readinessBusy = false; busy = false; message = ''; render(); }
+  function invalidate() { finishConfirmation(false); sequence++; settings = null; readiness = null; readinessBusy = false; busy = false; message = ''; render(); }
   function valid(data) {
     return data && ['manual','simulation'].includes(data.requested_mode) && MODES.has(data.selected_mode) && typeof data.controlled_enabled==='boolean' && data.controlled_enabled===(data.selected_mode==='controlled') && (data.controlled_enabled?data.requested_mode==='manual':data.selected_mode===data.requested_mode) && data.effective_mode==='manual' && data.live_ready===false && data.automatic_enabled===false && typeof data.coverage_fresh==='boolean' && Number.isSafeInteger(data.controlled_generation) && data.controlled_generation>=0 && Number.isSafeInteger(data.revision) && data.revision>=0;
   }
   function current(seq, user) { return active && seq === sequence && user === identity() && can('view'); }
   async function reload() {
-    if (!active || !can('view') || busy) return;
+    if (!active || !can('view') || busy || confirmation) return;
     const seq = ++sequence, user = identity();
     settings = null; readiness = null; readinessBusy = false; busy = true; message = 'loading'; render();
     try {
@@ -104,13 +107,42 @@
     } catch (_) { if (current(seq, user)) { settings = null; message = 'unavailable'; } }
     finally { if (current(seq, user)) { busy = false; render(); } }
   }
+  function finishConfirmation(value){
+    const pending=confirmation;confirmation=null;
+    const dialog=$('daftraModeConfirmDialog');
+    if(dialog?.open)dialog.close();
+    if(pending)pending.resolve(value);
+  }
+  function confirmMode(mode){
+    const dialog=$('daftraModeConfirmDialog');
+    if(!dialog||typeof dialog.showModal!=='function'||confirmation)return Promise.resolve(false);
+    $('daftraModeConfirmTitle').textContent=tr('تأكيد تغيير وضع التشغيل','Confirm operating mode change');
+    $('daftraModeConfirmText').textContent=tr('سيتم حفظ وضع التشغيل التالي دون إرسال أي فاتورة إلى دفترة.','The following operating mode will be saved without sending any invoice to Daftra.');
+    $('daftraModeConfirmValue').textContent=modeLabel(mode);
+    $('daftraModeConfirmCancel').textContent=tr('إلغاء','Cancel');
+    $('daftraModeConfirmApply').textContent=tr('تأكيد الحفظ','Confirm save');
+    return new Promise(resolve=>{
+      confirmation={resolve,mode};
+      try{dialog.showModal();$('daftraModeConfirmCancel').focus();}catch{finishConfirmation(false);}
+    });
+  }
+  async function rereadAfterSave(seq,user,mode,expected,generation){
+    const {data,error}=await window.customerSupabase.rpc('daftra_p0916_get_mode');
+    if(!current(seq,user))return;
+    if(error||!valid(data))throw Error('unverified');
+    settings=data;
+    message=data.selected_mode===mode&&[expected,expected+1].includes(data.revision)&&data.controlled_generation===generation+1?'saveRecovered':'saveRejected';
+    await readReadiness(seq,user);
+  }
   async function save(event) {
     event?.preventDefault();
-    if (!active || !can('view') || !can('edit') || window.CustomerAuth?.getState?.().offline || !settings || busy || account !== identity()) return;
+    if (!active || !can('view') || !can('edit') || window.CustomerAuth?.getState?.().offline || !settings || busy || confirmation || account !== identity()) return;
     const mode = $('daftraModeSelect')?.value;
     if (!MODES.has(mode) || mode === settings.selected_mode || mode==='controlled'&&window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin') return;
-    if (!window.confirm(mode==='controlled'?tr('تفعيل التكامل المتحكم فيه؟ لن يتم إصدار أي فاتورة بمجرد التفعيل.','Enable controlled live? Enabling alone does not issue any invoices.'):t('confirm'))) return;
-    const expected = settings.revision, generation=settings.controlled_generation, seq = ++sequence, user = identity();
+    const before=settings,requestSeq=sequence,user=identity();
+    if(!await confirmMode(mode)){if(current(requestSeq,user))render();return;}
+    if(!current(requestSeq,user)||!can('edit')||window.CustomerAuth?.getState?.()?.offline||busy||settings!==before||account!==identity()||mode==='controlled'&&window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin')return;
+    const expected = before.revision, generation=before.controlled_generation, seq = ++sequence;
     busy = true; readiness=null; readinessBusy=false; message = 'saving'; render();
     try {
       const {data, error} = await window.customerSupabase.rpc('daftra_p0916_save_mode', {p_mode: mode, p_expected_revision: expected,p_expected_generation:generation});
@@ -119,7 +151,7 @@
       if (!valid(data) || data.selected_mode !== mode || ![expected,expected+1].includes(data.revision) || data.controlled_generation!==generation+1) throw new Error('invalid response');
       settings = data; message = 'saved'; await readReadiness(seq,user);
     } catch (error) {
-      if (current(seq, user)) { settings = null; message = error?.code === '40001' ? 'conflict' : 'saveFailed'; }
+      if (current(seq, user)) { settings=null;readiness=null;try{await rereadAfterSave(seq,user,mode,expected,generation);}catch{if(current(seq,user)){settings=null;readiness=null;message='saveUnverified';}} }
     } finally { if (current(seq, user)) { busy = false; render(); } }
   }
   function onViewChanged(name) {
@@ -132,6 +164,10 @@
   }
   function bind() {
     $('daftraModeForm')?.addEventListener('submit', save);
+    $('daftraModeConfirmCancel')?.addEventListener('click',()=>finishConfirmation(false));
+    $('daftraModeConfirmApply')?.addEventListener('click',()=>finishConfirmation(true));
+    $('daftraModeConfirmDialog')?.addEventListener('cancel',e=>{e.preventDefault();finishConfirmation(false);});
+    $('daftraModeConfirmDialog')?.addEventListener('close',()=>{if(confirmation&&!$('daftraModeConfirmDialog')?.open)finishConfirmation(false);});
     $('daftraModeSelect')?.addEventListener('change',()=>{const select=$('daftraModeSelect'),save=$('daftraModeSave');if(save)save.disabled=!active||!can('view')||!can('edit')||!settings||busy||window.CustomerAuth?.getState?.()?.offline||!MODES.has(select?.value)||select.value===settings.selected_mode;});
     $('daftraModeRefresh')?.addEventListener('click', reload);
     window.addEventListener('petatoe-language-changed', () => { if (active) {render();} });
