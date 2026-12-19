@@ -56,7 +56,11 @@
   let completionLoadSerial=0,completionLoading=false;
   function completionReadMessage(){
     const service=window.InstallationsService,read=service?.getReadStatus?.('completion'),cached=service?.getReadStatusMessage?.('completion')||'';
-    if(read?.source==='network')return lang()==='en'?'Data synchronized with the server.':'تمت مزامنة البيانات مع الخادم.';
+    if(read?.source==='network'){
+      const m=read.metadata;
+      if(m?.syncMode==='delta')return lang()==='en'?`Changes synchronized — ${m.changedRows??0} requests.`:`تمت مزامنة التغييرات — ${m.changedRows??0} طلب.`;
+      return lang()==='en'?'Data synchronized with the server.':'تمت مزامنة البيانات مع الخادم.';
+    }
     if(cached&&read?.stale&&navigator.onLine!==false)return (lang()==='en'?'Server refresh unavailable. ':'تعذرت المزامنة مع الخادم. ')+cached;
     return cached;
   }

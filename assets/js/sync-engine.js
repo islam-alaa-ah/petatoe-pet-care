@@ -126,6 +126,59 @@
     try { return await operation; } finally { inFlight.delete(flightKey); }
   }
 
+
+  // P09.24: dependency-manifest strategy for grouped workspaces. The original
+  // timestamp delta API remains unchanged. Cursor and rows share one cache bundle.
+  async function syncManifest({entity,namespace,scopeKey,kind,cached,fetchManifest,fetchRows,validateRows,sortRows,commit}){
+    if(!entity||!namespace||!scopeKey||typeof fetchManifest!=='function'||typeof fetchRows!=='function'||typeof validateRows!=='function'||typeof commit!=='function')throw Error('invalid_manifest_configuration');
+    const flightKey='manifest:'+namespace+':'+entity+':'+scopeKey;
+    if(inFlight.has(flightKey))return inFlight.get(flightKey);
+    const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+    const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+    function entriesValid(entries){return Array.isArray(entries)&&entries.length<=20000&&entries.every(e=>Array.isArray(e)&&e.length===2&&uuid(e[0])&&hex(e[1]))&&new Set(entries.map(e=>e[0])).size===entries.length;}
+    function parseManifest(raw,prior){
+      if(raw?.version!==1||raw.kind!==kind||!hex(raw.digest)||!Number.isFinite(Date.parse(raw.observedAt))||typeof raw.unchanged!=='boolean')throw Error('MANIFEST_INVALID');
+      if(raw.unchanged){if(!prior||raw.digest!==prior.digest||raw.entries!==null)throw Error('MANIFEST_UNCHANGED_INVALID');return {...raw,entries:prior.entries};}
+      if(!entriesValid(raw.entries))throw Error('MANIFEST_ENTRIES_INVALID');
+      return raw;
+    }
+    const operation=(async()=>{
+      const previous=readState(namespace,entity,scopeKey);
+      writeState(namespace,entity,scopeKey,{status:'syncing',lastAttemptAt:Date.now()});
+      try{
+        let prior=null;
+        if(cached?.version===1&&cached.manifest?.version===1&&cached.manifest.kind===kind&&hex(cached.manifest.digest)&&entriesValid(cached.manifest.entries)&&Number.isFinite(Date.parse(cached.fullObservedAt))&&Array.isArray(cached.rows)&&validateRows(cached.rows,cached.manifest.entries.map(e=>e[0])))prior=cached;
+        const first=parseManifest(await fetchManifest(prior?.manifest.digest??null),prior?.manifest);
+        const elapsed=prior?Date.parse(first.observedAt)-Date.parse(prior.fullObservedAt):Infinity;
+        const full=!prior||elapsed<0||elapsed>=FULL_RECONCILE_MS;
+        const oldMap=new Map(prior?.manifest.entries||[]),next=new Map(first.entries);
+        const changed=first.entries.filter(([id,sig])=>oldMap.get(id)!==sig).map(e=>e[0]);
+        const removed=[...oldMap.keys()].filter(id=>!next.has(id));
+        let rows,manifest=first;
+        if(full||changed.length){
+          const wanted=full?[...next.keys()]:changed;
+          const fresh=wanted.length?await fetchRows(wanted,full):[];
+          if(!validateRows(fresh,wanted))throw Error('MANIFEST_ROW_SCOPE_HOLD');
+          const affected=new Set(changed);
+          rows=full?fresh:[...prior.rows.filter(r=>next.has(String(r.id))&&!affected.has(String(r.id))),...fresh];
+        }else rows=prior.rows.filter(r=>next.has(String(r.id)));
+        if(full||changed.length||removed.length){
+          const checked=parseManifest(await fetchManifest(first.digest),first);
+          if(checked.digest!==first.digest||!checked.unchanged)throw Error('MANIFEST_CHANGED_DURING_READ');
+          manifest=checked;
+        }
+        if(!validateRows(rows,[...next.keys()]))throw Error('MANIFEST_MERGE_HOLD');
+        if(typeof sortRows==='function')rows=sortRows([...rows]);
+        const bundle={version:1,rows,manifest,fullObservedAt:full?manifest.observedAt:prior.fullObservedAt};
+        await commit(bundle);
+        const state=writeState(namespace,entity,scopeKey,{status:'idle',mode:full?'full':'delta',cursor:manifest.observedAt,lastSuccessAt:Date.now(),lastFullSyncAt:full?Date.now():previous.lastFullSyncAt,changedRows:full?next.size:changed.length+removed.length,recordCount:rows.length,failures:0,error:''});
+        return {rows,bundle,mode:state.mode,changedRows:state.changedRows,removedRequests:removed.length,state};
+      }catch(error){writeState(namespace,entity,scopeKey,{status:'error',failures:Number(previous.failures||0)+1,lastFailureAt:Date.now(),error:String(error?.message||error)});throw error;}
+    })();
+    inFlight.set(flightKey,operation);
+    try{return await operation;}finally{inFlight.delete(flightKey);}
+  }
+
   function currentUser() {
     return window.CustomerAuth?.getState?.().user?.id || window.KYUMOfflineSessionStore?.currentUserId?.() || null;
   }
@@ -245,11 +298,12 @@
   }
 
   window.KYUMSyncEngine = Object.freeze({
-    version: "M13.13-READSYNC01",
+    version: "M13.13-READSYNC02-P0924",
     supportsCommit: true,
     reportFailure, reportSuccess,
     getTaskStatus: () => Object.fromEntries([...taskStatus].map(([key,value])=>[key,{...value,inFlight:taskFlights.has(key)}])),
     sync,
+    syncManifest,
     register,
     triggerAll,
     getState: readState,

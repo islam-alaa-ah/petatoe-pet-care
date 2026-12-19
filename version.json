@@ -1,17 +1,17 @@
 {
-  "version": "18.56.166",
-  "build": 185766,
+  "version": "18.56.167",
+  "build": 185767,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "مزامنة شاشات المواعيد — P09.23",
-  "titleEn": "Appointment workspace synchronization — P09.23",
+  "title": "المزامنة التفاضلية للمواعيد — P09.24",
+  "titleEn": "Appointment delta synchronization — P09.24",
   "notes": [
-    "قراءة البيانات من الخادم عند فتح شاشات المواعيد وتحديثها.",
-    "تحديث شاشة تأكيد المواعيد عند اكتمال المزامنة الخلفية، مع الاحتفاظ بالقراءة المحلية عند تعذر الاتصال."
+    "توصيل قائمتي الطلبات وتأكيد المواعيد بمحرك المزامنة الحالي عبر بصمات الاعتماديات.",
+    "جلب تفاصيل الطلبات المتغيرة فقط في النطاق الأولي للمدير العام، مع استمرار المسار السابق لباقي الشاشات والأدوار."
   ],
   "notesEn": [
-    "Read appointment workspaces from the server on entry and refresh.",
-    "Apply background completion updates while preserving offline reads."
+    "Connect appointment requests and completion to the existing sync engine using dependency signatures.",
+    "Fetch changed requests only for initial super-admin rollout; retain existing read paths elsewhere."
   ],
-  "cacheToken": "petatoe-pwa-18-56-166-appointment-sync"
+  "cacheToken": "petatoe-pwa-18-56-167-appointment-delta"
 }
