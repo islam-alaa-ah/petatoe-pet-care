@@ -20,7 +20,7 @@ DECLARE l jsonb; rec record; n numeric; q numeric; g numeric; net numeric:=0; ex
 BEGIN
  IF jsonb_typeof(p_lines) IS DISTINCT FROM 'array' OR jsonb_array_length(p_lines) NOT BETWEEN 2 AND 20 OR (SELECT count(DISTINCT x->>'productId') FROM jsonb_array_elements(p_lines) x)<>jsonb_array_length(p_lines) THEN RAISE EXCEPTION 'P0925F_MULTI_LINES';END IF;
  FOR l IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
-  IF coalesce(l->>'productId','') !~ '^[1-9][0-9]{0,14}$' OR l->'stock' IS DISTINCT FROM 'false'::jsonb OR l->>'expectedType' IS DISTINCT FROM '2' OR l->'approvedUnitBasis' IS DISTINCT FROM 'null'::jsonb OR coalesce(l->>'quantity','') !~ '^[1-9][0-9]{0,5}$' OR coalesce(l->>'netUnit','') !~ '^[0-9]{1,8}(\.[0-9]{1,2})?$' THEN RAISE EXCEPTION 'P0925F_MULTI_LINE'; END IF;
+  IF coalesce(l->>'productId','') !~ '^[1-9][0-9]{0,14}$' OR l->'stock' IS DISTINCT FROM 'false'::jsonb OR l->>'expectedType' IS DISTINCT FROM '2' OR l->'approvedUnitBasis' IS DISTINCT FROM 'null'::jsonb OR coalesce(l->>'quantity','') !~ '^[1-9][0-9]{0,5}(\.0{1,6})?$' OR coalesce(l->>'netUnit','') !~ '^[0-9]{1,8}(\.[0-9]{1,2})?$' THEN RAISE EXCEPTION 'P0925F_MULTI_LINE'; END IF;
   q:=(l->>'quantity')::numeric;n:=(l->>'netUnit')::numeric;g:=n*1.15;
   IF n NOT BETWEEN .01 AND 10000000 THEN RAISE EXCEPTION 'P0925F_MULTI_AMOUNT';END IF;
   net:=net+n*q;exact_gross:=exact_gross+g*q;
