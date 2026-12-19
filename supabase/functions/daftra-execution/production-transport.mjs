@@ -1,3 +1,4 @@
+import {verifyStockReadback} from './stock-readback.mjs';
 // P09.15 production network transport. No external write route; single POST only after consumed DB claim.
 export function parseAccountIdentityPage(body,entity,entityId){
  const bad=()=>{throw Error("ACCOUNT_NATIVE_SHAPE_HOLD");};
@@ -223,7 +224,11 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(rows.length!==first.total||new Set(rows.map(r=>r.id)).size!==rows.length||new Set(rows.map(r=>r.productId)).size!==rows.length)throw Error("BALANCE_COUNT_HOLD");
   return {rows:rows.filter(r=>ids.has(r.productId)),storeId:store,readComplete:true,dispatchAllowed:false};
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,sendOnce});
+ async function reviewStockChain(expected,invoice){
+  try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
+  catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
