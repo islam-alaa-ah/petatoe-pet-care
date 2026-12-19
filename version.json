@@ -7,11 +7,13 @@
   "titleEn": "Daftra invoice progress — P09.22 R2",
   "notes": [
     "تحديث ملفات شاشة الإصدار والمتابعة.",
-    "استرداد آمن للطلب المحفوظ دون إعادة إصدار."
+    "استرداد آمن للطلب المحفوظ دون إعادة إصدار.",
+    "إصلاح تكرار إعادة تحميل البرنامج بعد التحديث."
   ],
   "notesEn": [
     "Updated invoice execution and progress UI.",
-    "Safe reconciliation of saved requests without reissuing."
+    "Safe reconciliation of saved requests without reissuing.",
+    "Fixed repeated reload after updating."
   ],
-  "cacheToken": "petatoe-pwa-18-56-165-daftra-timeline-r2"
+  "cacheToken": "petatoe-pwa-18-56-165-daftra-timeline-r3"
 }

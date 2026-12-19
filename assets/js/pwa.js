@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CURRENT_VERSION = "18.56.164";
+  const CURRENT_VERSION = "18.56.165";
   const VERSION_ENDPOINT = "./version.json";
   const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
   const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
@@ -9,6 +9,16 @@
   let deferredPrompt = null;
   let serviceWorkerRegistration = null;
   let updateInProgress = false;
+  // Bound automatic stale-runtime recovery across page reloads. A storage failure must never cause a reload loop.
+  function claimAutomaticRecovery(target) {
+    if (!target || compareVersions(target, CURRENT_VERSION) <= 0) return false;
+    try {
+      const key = "kyumAutomaticRecoveryAttempt";
+      if (localStorage.getItem(key) === target) return false;
+      localStorage.setItem(key, target);
+      return localStorage.getItem(key) === target;
+    } catch (_) { return false; }
+  }
   const updateState = {
     checking: false,
     lastCheckedAt: null,
@@ -116,6 +126,7 @@
     try {
       localStorage.removeItem("kyumExpectedRelease");
       localStorage.removeItem("kyumUpdateRequestedAt");
+      localStorage.removeItem("kyumAutomaticRecoveryAttempt");
       localStorage.setItem("kyumActiveRelease", CURRENT_VERSION);
     } catch (_) {}
   }
@@ -228,7 +239,7 @@
   }
 
   async function checkForUpdate({ silent = true, showDialog = true } = {}) {
-    if (isNative || location.protocol === "file:") return null;
+    if (isNative || location.protocol === "file:" || updateInProgress || updateState.checking) return null;
     updateState.checking = true;
     updateState.lastError = null;
     emitUpdateState();
@@ -246,8 +257,13 @@
       if (updateState.latestRelease && showDialog) {
         const expectedRelease = readExpectedRelease();
         if (expectedRelease && compareVersions(expectedRelease, updateState.latestRelease.version) >= 0) {
-          // The user already requested this exact release. Do not reopen the modal
-          // forever; complete the stale-runtime recovery automatically.
+          // At most one automatic reload per target release. If still stale, leave the app usable and allow explicit retry.
+          if (!claimAutomaticRecovery(expectedRelease)) {
+            updateState.lastError = "stale_runtime_manual_retry";
+            showUpdateDialog(updateState.latestRelease);
+            return updateState.latestRelease;
+          }
+          updateInProgress = true;
           await withTimeout(clearApplicationCaches(), 5000).catch(() => undefined);
           await withTimeout(unregisterServiceWorkers(), 5000).catch(() => undefined);
           window.setTimeout(() => reloadWithCacheBuster(expectedRelease), 100);
@@ -317,6 +333,7 @@
 
       try {
         localStorage.setItem("kyumExpectedRelease", targetVersion);
+        localStorage.removeItem("kyumAutomaticRecoveryAttempt");
         localStorage.setItem("kyumUpdateRequestedAt", new Date().toISOString());
       } catch (_) {}
 

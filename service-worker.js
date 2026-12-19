@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-165-daftra-timeline-r2";
+const CACHE_VERSION = "petatoe-pwa-18-56-165-daftra-timeline-r3";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -323,6 +323,16 @@ self.addEventListener("fetch", event => {
     return;
   }
 
+  // The updater itself must use the current release while online, without falling back to an older cached runtime.
+  if (url.origin === self.location.origin && /\/assets\/js\/pwa\.js$/.test(url.pathname)) {
+    event.respondWith((async()=>{
+      try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
+      return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
+        (url.searchParams.get("v")==="18.56.165-P0922-R3" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        new Response("",{status:503,statusText:"Current updater unavailable"});
+    })());
+    return;
+  }
   // Financial dispatch UI must not use an older cached script while online.
   if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:installation-completion|daftra-invoice-workspace)\.js|css\/daftra-invoice-workspace\.css)$/.test(url.pathname)) {
     event.respondWith((async()=>{
