@@ -25,7 +25,7 @@ export function buildDynamicPayload(snapshot,issueId){
   return {product_id:id(l.productId),quantity:Number(l.quantity),unit_price:num(unit),tax1:1,tax2:null,store_id:store};
  });
  if(total!==gross||base!==net||!Array.isArray(p.paymentEvents)||p.paymentEvents.length!==1)bad();
- const e=p.paymentEvents[0];if(!uuid(e.paymentIntentId)||e.reference!=="PETATOE-PAY-"+e.paymentIntentId||e.date!==i.executionDate||e.method!=="manual_payment_20"||e.treasuryId!=="2"||cents(e.amount)!==gross)bad();
+ const e=p.paymentEvents[0];if(!uuid(e.paymentIntentId)||e.reference!=="PETATOE-PAY-"+e.paymentIntentId||e.date!==i.executionDate||!(e.method==="manual_payment_20"||(p.schemaVersion===2&&e.method==="bank"&&i.lines.every(l=>l.stock===false&&l.expectedType==="2")))||e.treasuryId!=="2"||cents(e.amount)!==gross)bad();
  return {url:"https://petatoecare.daftra.com/api2/invoices?request_branch_id=1",body:{Invoice:{client_id:client,store_id:store,branch_id:1,order_source_id:source,currency_code:"SAR",date:i.executionDate,po_number:i.reference,notes:i.reference,draft:false,is_offline:true},InvoiceItem:items,Payment:[{amount:num(gross),payment_method:e.method,treasury_id:2,date:e.date,transaction_id:e.reference}]},dispatchAllowed:false,remoteEvidenceVerified:false};
 }
 export async function runGatedDispatch({actor,issueId,revision},ports){

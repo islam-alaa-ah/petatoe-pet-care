@@ -14,9 +14,9 @@ export function unitMatchesPlan(row,line){
 }
 export function expandedCatalogMatches(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],eq=(a,b)=>String(a)===String(b);
- if(plan.schemaVersion!==2||i?.branchId!=="1"||!["1:2","2:3"].includes(i.sourceId+":"+i.storeId)||i.routeName!==({"1":"VAN A - AXB 2558","2":"VAN B - SXB 6066"})[i.sourceId]||plan.paymentEvents?.length!==1||e?.treasuryId!=="2"||e.method!=="manual_payment_20"||!Array.isArray(i.lines)||!i.lines.length||i.lines.length>20)return false;
+ if(plan.schemaVersion!==2||i?.branchId!=="1"||!["1:2","2:3"].includes(i.sourceId+":"+i.storeId)||i.routeName!==({"1":"VAN A - AXB 2558","2":"VAN B - SXB 6066"})[i.sourceId]||plan.paymentEvents?.length!==1||e?.treasuryId!=="2"||!(e.method==="manual_payment_20"||(e.method==="bank"&&Array.isArray(i.lines)&&i.lines.length>0&&i.lines.every(l=>l.stock===false&&l.expectedType==="2")))||!Array.isArray(i.lines)||!i.lines.length||i.lines.length>20)return false;
  const one=(k,id)=>{const a=resources?.[k];if(a?.state!=="read_complete")return null;const r=a.rows.filter(x=>eq(x.id,id));return r.length===1&&eq(r[0].branch_id,1)?r[0]:null;};
- const tax=one("taxes",1),store=one("stores",i.storeId),source=one("sources",i.sourceId),treasury=one("treasuries",2),gateway=one("gateways",20);
+ const tax=one("taxes",1),store=one("stores",i.storeId),source=one("sources",i.sourceId),treasury=one("treasuries",2),gateway=one("gateways",e.method==="bank"?3:20);
  return !!(tax&&Number(tax.value)===15&&eq(tax.included,1)&&eq(tax.is_active,1)&&store&&eq(store.active,1)&&String(store.name).trim()===i.routeName&&source&&eq(source.status,1)&&String(source.name).trim()===i.routeName&&treasury&&eq(treasury.active,1)&&gateway&&eq(gateway.active,1)&&eq(gateway.treasury_id,2)&&gateway.payment_gateway===e.method);
 }
 export async function verifyExpandedInputs(plan,ports,{absence}){
