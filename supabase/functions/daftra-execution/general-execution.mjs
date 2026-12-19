@@ -1,3 +1,4 @@
+import {isSingleServiceV2Precision,verifySingleServiceV2Tax,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,exactDiscountCents,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {expandedCatalogMatches,verifyExpandedInputs,verifyExpandedCoverage,unitMatchesPlan} from './expanded-execution.mjs';
 // Scoped production execution. No client-supplied payload, proof, mapping, or remote IDs.
@@ -30,7 +31,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
  try{
   const plan=snapshot.plan,i=plan.intent,e=plan.paymentEvents[0],same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
   const [resources,groups,policy,branch,client,references,documents,customer]=await Promise.all([ports.catalog(),ports.accounts(plan),ports.coverage(),ports.branch(),ports.linked(i),ports.references(plan),ports.documents(i),ports.customer(i.clientId)]);
-  const expanded=plan.schemaVersion===2,fixed=plan.schemaVersion===3;
+  const expanded=plan.schemaVersion===2,fixed=plan.schemaVersion===3,precise=isSingleServiceV2Precision(plan);
   let mappingPlan=plan;
   if(fixed){
    buildFixedDiscountPayload(snapshot,plan.issueRequestId);
@@ -60,7 +61,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if(!same(references.invoices[0].id,inv.id)||!same(references.payments[0].id,pay.id)||!same(pay.invoice_id,inv.id)||(remoteId!==null&&!same(remoteId,inv.id))||(snapshot.remoteId!=null&&!same(snapshot.remoteId,inv.id))||documents.payments.filter(x=>same(x.invoice_id,inv.id)).length!==1)return {reason:"REMOTE_DOCUMENT_ID_HOLD"};
   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id)))return {reason:"LINKED_DOCUMENT_PRESENT"};
   const zero=x=>["number","string"].includes(typeof x)&&/^0+(?:\.0+)?$/.test(String(x));
-  if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>expanded||fixed?!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id))):x.unit_factor!=null||x.unit_factor_id!=null)||!Array.isArray(inv.InvoiceTax)||inv.InvoiceTax.length!==1||Number(inv.InvoiceTax[0].value)!==15||(!fixed&&Number(inv.InvoiceTax[0].invoice_value)!==Number(i.vat)))return {reason:"TAX_OR_LINK_SUMMARY_HOLD"};
+  if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>expanded||fixed?!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id))):x.unit_factor!=null||x.unit_factor_id!=null)||!Array.isArray(inv.InvoiceTax)||inv.InvoiceTax.length!==1||Number(inv.InvoiceTax[0].value)!==15||(!fixed&&(precise?!verifySingleServiceV2Tax(plan,inv,inv.InvoiceTax):Number(inv.InvoiceTax[0].invoice_value)!==Number(i.vat))))return {reason:"TAX_OR_LINK_SUMMARY_HOLD"};
   await progress(4);
   const scope={reason:"DISPATCH_READBACK_CANDIDATE",dispatchAllowed:false,snapshot:{...snapshot,remoteId:String(inv.id)}};
   const env=(k,x)=>({result:"successful",code:200,data:{[k]:x}});
@@ -72,7 +73,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if(ijs.length!==1||pjs.length!==1)return {reason:"JOURNAL_COUNT_HOLD"};
   const normalize=j=>{if(Array.isArray(j.JournalTransaction)&&Array.isArray(j.journal_transaction))throw Error("JOURNAL");return {...j,journal_transaction:j.JournalTransaction??j.journal_transaction};};
   const ij=normalize(ijs[0]),pj=normalize(pjs[0]);
-  const j=(fixed?verifyFixedDiscountJournals:ports.verifyJournals)({accountMappingVerified:true,branchId:"1",currency:"SAR",executionDate:i.executionDate,net:i.net,vat:i.vat,gross:i.gross,accounts,invoiceId:String(inv.id),paymentId:String(pay.id)},ij,pj);
+  const j=(fixed?verifyFixedDiscountJournals:precise?(expected,ij,pj)=>verifySingleServiceV2Journals(plan,expected,ij,pj):ports.verifyJournals)({accountMappingVerified:true,branchId:"1",currency:"SAR",executionDate:i.executionDate,net:i.net,vat:i.vat,gross:i.gross,accounts,invoiceId:String(inv.id),paymentId:String(pay.id)},ij,pj);
   if(j.financialPostingVerified!==true)return {reason:"JOURNAL_ACCOUNT_HOLD"};
   let inventory={stockNotRequired:true,...(fixed?{fixedDiscountVerified:true}:{})};
   if(expanded){
