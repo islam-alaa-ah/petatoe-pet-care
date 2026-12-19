@@ -50,6 +50,7 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path TO '' AS $f$
  JOIN public.daftra_customer_links c ON c.crm_id=r.customer_id AND c.branch_id=1
  JOIN public.user_profiles u ON u.id=a.actor_id AND u.is_active AND u.role='super_admin'
  WHERE a.request_id=p_request AND a.visit_id=p_visit AND a.issue_date=(statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date
+ AND EXISTS(SELECT 1 FROM petatoe_p0913.linked_audit_baseline t JOIN public.daftra_invoice_issue_requests q ON q.id=t.issue_id AND q.status='complete' JOIN petatoe_p12.finalization_evidence e ON e.issue=q.id JOIN public.daftra_p0906_operation_ledger l ON l.id=e.operation AND l.state='complete' AND l.fingerprint=t.fingerprint WHERE t.branch_id=1 AND t.staff_id=3 AND t.role_id=4 AND t.settings_revision=a.settings_revision AND t.expires_at>clock_timestamp()+interval '2 minutes' AND t.observed_at>clock_timestamp()-interval '13 minutes' AND t.permissions @> '[413,24,2109,2118,4,25,131]'::jsonb)
  AND a.execution_date=(v.completed_at AT TIME ZONE 'Asia/Riyadh')::date
  AND v.status IN ('بانتظار التأكيد','مؤكدة') AND (SELECT count(*) FROM public.installation_execution_visits x WHERE x.installation_request_id=r.id)=1
  AND r.tax_rate=15 AND r.discount_amount=0 AND r.total_services_amount>0 AND r.tax_amount=round(r.total_services_amount*.15,2) AND r.final_amount=r.total_services_amount+r.tax_amount

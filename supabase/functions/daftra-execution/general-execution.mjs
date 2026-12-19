@@ -43,6 +43,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
+  if(absence&&multi&&!policy.permissions.includes(413))return {reason:"INVOICE_DATE_PERMISSION_HOLD"};
   if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
    if(expanded){
