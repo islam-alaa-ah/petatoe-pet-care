@@ -599,6 +599,23 @@
   }
   async function signedTreasuryVoucherAttachment(path){ const {data,error}=await client().storage.from('sea-vibe-treasury-vouchers').createSignedUrl(path,300);if(error)throw new Error(`SEA_VIBE_VOUCHER_ATTACHMENT_OPEN_FAILED: ${error.message}`);return data?.signedUrl||''; }
 
+  async function readSeaFinancialConditional(kind,screen,rpc,args,message){
+      const c=client(),fallback=()=>unwrap(c.rpc(rpc,args),message);
+      const auth=window.CustomerAuth?.getState?.()||{},current=window.KYUMNavigation?.current?.();
+      const canView=()=>Boolean(window.CustomerPermissions?.canAction?.(screen,'view')??window.PermissionEngine?.can?.(screen,'view'));
+      if(auth.profile?.role!=='super_admin'||current!==screen||!auth.profile?.id||!window.KYUMSyncEngine?.syncConditional||!window.KYUMSmartCache||!window.PetatoeReadBatch?.captureOwner||!window.PetatoeReadBatch?.assertOwner||!canView())return fallback();
+      const owner=window.PetatoeReadBatch.captureOwner(),ns=await namespace(),scopeKey='sea-vibe:financial:v1:'+screen+':'+kind+':'+JSON.stringify(args);
+      const assertScope=()=>{window.PetatoeReadBatch.assertOwner(owner,ns);const now=window.CustomerAuth?.getState?.()||{};if(navigator.onLine===false||now.profile?.id!==auth.profile.id||now.profile?.role!=='super_admin'||window.KYUMNavigation?.current?.()!==screen||!canView())throw Object.assign(Error('READ_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
+      try{
+        const result=await window.KYUMSyncEngine.syncConditional({entity:'sea_vibe_financial',namespace:ns,scopeKey,kind,cacheOptions:{ttlMs:CACHE_TTL,staleMaxMs:CACHE_TTL,schemaVersion:1},assertScope,fetchResponse:async digest=>{const r=await c.rpc('sea_vibe_financial_conditional_p0924c',{p_kind:kind,p_args:args,p_known_digest:digest});if(r.error)throw r.error;return r.data;}});
+        assertScope();return result;
+      }catch(error){
+        assertScope();
+        if(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED')throw error;
+        const result=await fallback();assertScope();return result;
+      }
+  }
+
   async function loadAccountStatementAccounts(){
     permission('seaVibeAccountStatement','view');
     if(navigator.onLine===false)throw new Error('SEA_VIBE_ACCOUNT_STATEMENT_ONLINE_REQUIRED');
@@ -611,27 +628,27 @@
     if(!accountId)throw new Error('SEA_VIBE_ACCOUNT_STATEMENT_ACCOUNT_REQUIRED');
     if(!fromDate||!toDate)throw new Error('SEA_VIBE_ACCOUNT_STATEMENT_DATE_REQUIRED');
     if(String(fromDate)>String(toDate))throw new Error('SEA_VIBE_ACCOUNT_STATEMENT_DATE_RANGE_INVALID');
-    return await unwrap(client().rpc('sea_vibe_account_statement_r44r38r15',{p_account_id:accountId,p_from_date:fromDate,p_to_date:toDate}),'SEA_VIBE_ACCOUNT_STATEMENT_LOAD_FAILED');
+    return await readSeaFinancialConditional('accountStatement','seaVibeAccountStatement','sea_vibe_account_statement_r44r38r15',{p_account_id:accountId,p_from_date:fromDate,p_to_date:toDate},'SEA_VIBE_ACCOUNT_STATEMENT_LOAD_FAILED');
   }
   async function loadTrialBalance(fromDate,toDate){
     permission('seaVibeTrialBalance','view');
     if(navigator.onLine===false)throw new Error('SEA_VIBE_FINANCIAL_REPORT_ONLINE_REQUIRED');
     if(!fromDate||!toDate)throw new Error('SEA_VIBE_TRIAL_BALANCE_DATE_REQUIRED');
     if(String(fromDate)>String(toDate))throw new Error('SEA_VIBE_TRIAL_BALANCE_DATE_RANGE_INVALID');
-    return await unwrap(client().rpc('sea_vibe_trial_balance_r44r38r19',{p_from_date:fromDate,p_to_date:toDate}),'SEA_VIBE_TRIAL_BALANCE_LOAD_FAILED');
+    return await readSeaFinancialConditional('trialBalance','seaVibeTrialBalance','sea_vibe_trial_balance_r44r38r19',{p_from_date:fromDate,p_to_date:toDate},'SEA_VIBE_TRIAL_BALANCE_LOAD_FAILED');
   }
   async function loadIncomeStatement(fromDate,toDate){
     permission('seaVibeIncomeStatement','view');
     if(navigator.onLine===false)throw new Error('SEA_VIBE_FINANCIAL_REPORT_ONLINE_REQUIRED');
     if(!fromDate||!toDate)throw new Error('SEA_VIBE_INCOME_STATEMENT_DATE_REQUIRED');
     if(String(fromDate)>String(toDate))throw new Error('SEA_VIBE_INCOME_STATEMENT_DATE_RANGE_INVALID');
-    return await unwrap(client().rpc('sea_vibe_income_statement_r44r38r19',{p_from_date:fromDate,p_to_date:toDate}),'SEA_VIBE_INCOME_STATEMENT_LOAD_FAILED');
+    return await readSeaFinancialConditional('incomeStatement','seaVibeIncomeStatement','sea_vibe_income_statement_r44r38r19',{p_from_date:fromDate,p_to_date:toDate},'SEA_VIBE_INCOME_STATEMENT_LOAD_FAILED');
   }
   async function loadBalanceSheet(asOfDate){
     permission('seaVibeBalanceSheet','view');
     if(navigator.onLine===false)throw new Error('SEA_VIBE_FINANCIAL_REPORT_ONLINE_REQUIRED');
     if(!asOfDate)throw new Error('SEA_VIBE_BALANCE_SHEET_DATE_REQUIRED');
-    return await unwrap(client().rpc('sea_vibe_balance_sheet_r44r38r19',{p_as_of_date:asOfDate}),'SEA_VIBE_BALANCE_SHEET_LOAD_FAILED');
+    return await readSeaFinancialConditional('balanceSheet','seaVibeBalanceSheet','sea_vibe_balance_sheet_r44r38r19',{p_as_of_date:asOfDate},'SEA_VIBE_BALANCE_SHEET_LOAD_FAILED');
   }
 
   async function loadManualJournalContext(){

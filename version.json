@@ -1,19 +1,17 @@
 {
-  "version": "18.56.168",
-  "build": 185768,
+  "version": "18.56.169",
+  "build": 185769,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "توسيع المزامنة التفاضلية — P09.24B",
-  "titleEn": "Workspace delta coverage — P09.24B",
+  "title": "المزامنة المشروطة للتقارير المالية — P09.24C",
+  "titleEn": "Conditional financial reports — P09.24C",
   "notes": [
-    "استكمال المزامنة التفاضلية للجدولة والتنفيذ والاستثناءات وفواتير المبيعات الحالية والتاريخية.",
-    "تحديث مشروط للتقارير والرواتب والعمولات وأقسام SEA VIBE دون تغيير الحسابات.",
-    "النطاق الأولي للمدير العام؛ المسارات الأصلية باقية لبقية الأدوار والشاشات غير المغطاة."
+    "تحديث مشروط لكشف الحساب وميزان المراجعة وقائمة الدخل والميزانية العمومية في SEA VIBE.",
+    "الحسابات والصلاحيات الأصلية محفوظة، ولا قراءة مالية دون الاتصال."
   ],
   "notesEn": [
-    "Extend delta synchronization to scheduling, execution, exceptions and current/historical invoice registry.",
-    "Conditional report, payroll, commission and SEA VIBE section refresh without altering calculations.",
-    "Initial super-admin rollout; existing read paths retained for other roles and uncovered workspaces."
+    "Conditional refresh for SEA VIBE account statement, trial balance, income statement and balance sheet.",
+    "Original calculations and permissions retained; financial report reads remain online-only."
   ],
-  "cacheToken": "petatoe-pwa-18-56-168-workspace-delta"
+  "cacheToken": "petatoe-pwa-18-56-169-sea-financial"
 }
