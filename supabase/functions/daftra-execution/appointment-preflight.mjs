@@ -100,14 +100,14 @@ export function canonicalCustomerCoverage(coverage){
 
 export function createAppointmentPreflight({authenticate,isAdmin,readScope,readCustomers,digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")}){
  const fixed={dispatchAllowed:false,financialApproved:false,customerCreationAllowed:false,customerLinkAllowed:false,localConfirmationAllowed:false,writeAttempts:0};
- const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920BC2_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
+ const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920BC2_R2_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  return async(body,token)=>{
   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return out("AUTH_REQUIRED",401);
   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).sort().join(",")!=="action,requestNumber"||body.action!=="appointment_preflight"||typeof body.requestNumber!=="string"||!/^INS-\d{4}-\d{6}$/.test(body.requestNumber))return out("INPUT_HOLD",400);
   try{
    const actor=await authenticate(token);if(!uuid(actor)||await isAdmin(actor)!==true)return out("DENIED",403);
-   const a=await readScope(body.requestNumber);
+   let a;try{a=await readScope(body.requestNumber,actor);}catch{return out("APPOINTMENT_SCOPE_READ_HOLD");}
    if(a?.requestNumber!==body.requestNumber||a?.scopeReady!==true)return out("APPOINTMENT_SCOPE_HOLD");
    const discount=reviewGrossDiscount(a.request,a.lines,a.visitLines,a.collection);
    const precision=reviewPrecisionContract(discount,a.lines);
@@ -119,7 +119,7 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
     customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
    }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
-   const b=await readScope(body.requestNumber);if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
+   let b;try{b=await readScope(body.requestNumber,actor);}catch{return out("APPOINTMENT_SCOPE_RECHECK_HOLD");}if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
    return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,fixedDiscount,customer});
   }catch{return out("APPOINTMENT_READ_HOLD");}
  };

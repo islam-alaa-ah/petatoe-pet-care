@@ -178,27 +178,9 @@ const acceptanceProbe=createAcceptanceProbe({
  canonicalCoverage:canonicalStockCoverage,reviewCandidate:reviewExpandedCandidate,
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")
 });
-async function readAppointmentPreflightScope(requestNumber){
+async function readAppointmentPreflightScope(requestNumber,actor){
  const {service}=config();
- const rows=(table,params)=>call("/rest/v1/"+table+"?"+new URLSearchParams(params).toString(),{token:"Bearer "+service,key:service});
- const scoped=(column,id,select,limit)=>({select,[column]:"eq."+id,limit:String(limit)});
- const requests=await rows("installation_requests",scoped("request_number",requestNumber,"id,request_number,customer_id,discount_type,discount_value,discount_amount,total_services_amount,tax_rate,tax_amount,final_amount",2));
- if(!Array.isArray(requests)||requests.length!==1||requests[0].request_number!==requestNumber)return null;
- const request=requests[0],id=request.id,cid=request.customer_id,uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
- if(!uuid(id)||!uuid(cid))return null;
- const [visits,lines,customer,links,invoices,issues,events]=await Promise.all([
-  rows("installation_execution_visits",scoped("installation_request_id",id,"id,status,completed_at,confirmed_at",2)),
-  rows("installation_request_services",{...scoped("installation_request_id",id,"id,quantity,unit_price,line_total",21),order:"id.asc"}),
-  rows("customers",scoped("id",cid,"customer_name,phone,normalized_phone,secondary_phone",2)),
-  rows("daftra_customer_links",{...scoped("crm_id",cid,"daftra_id,branch_id",2),branch_id:"eq.1"}),
-  rows("sales_invoices",scoped("installation_request_id",id,"id",1)),
-  rows("daftra_invoice_issue_requests",scoped("request_id",id,"id",1)),
-  rows("installation_collection_events",{...scoped("request_id",id,"event_id,new_amount,new_method,new_collected_at",1),order:"event_id.desc"})
- ]);
- if(![visits,lines,customer,links,invoices,issues,events].every(Array.isArray)||visits.length!==1||!uuid(visits[0].id)||visits[0].status!=="بانتظار التأكيد"||visits[0].confirmed_at!==null||typeof visits[0].completed_at!=="string"||!Number.isFinite(Date.parse(visits[0].completed_at))||lines.length<1||lines.length>20||customer.length!==1||links.length>1||invoices.length||issues.length)return null;
- const visitLines=await rows("installation_execution_visit_services",{...scoped("visit_id",visits[0].id,"request_service_id,scheduled_quantity,executed_quantity",21),order:"request_service_id.asc"});
- if(!Array.isArray(visitLines)||visitLines.length!==lines.length)return null;
- return {scopeReady:true,requestNumber,request,visit:visits[0],lines,visitLines,customer:customer[0],linkedId:links.length===1?String(links[0].daftra_id):null,collection:events[0]??null};
+ return call("/rest/v1/rpc/daftra_p0920_appointment_read_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_request_number:requestNumber}});
 }
 const appointmentPreflight=createAppointmentPreflight({
  authenticate:authenticateGeneral,
