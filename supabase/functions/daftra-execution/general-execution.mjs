@@ -43,13 +43,20 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
-  if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
+  const stockPreflight=absence&&expanded&&i.lines.some(l=>l.stock===true);
+  if((expanded||fixed)&&!stockPreflight&&!(await verifyExpandedInputs(mappingPlan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
    if(expanded){
-    const policy=await ports.stockPolicy();if(policy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
+    const stockPolicy=await ports.stockPolicy();if(stockPolicy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
     const scan=await ports.stockScans(i);
-    const proof=await verifyExpandedCoverage(policy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now});
+    const proof=await verifyExpandedCoverage(stockPolicy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now});
     if(!proof?.independentCoverageVerified)return {reason:"STOCK_ADMIN_COVERAGE_HOLD"};
+    // Stock balance is deliberately the last remote preflight read, repeated after reservation.
+    if(stockPreflight){
+     if(!(await verifyExpandedInputs(mappingPlan,ports,{absence:true})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
+     const t=(ports.now??Date.now)();
+     if(!Number.isFinite(t)||t>=Date.parse(stockPolicy.expiresAt)||t>=Date.parse(policy.expiresAt))return {reason:"STOCK_PREFLIGHT_EVIDENCE_EXPIRED"};
+    }
    }
    // Same-day existing invoice/payment is a manual-review blocker in the initial scope.
    if(references.invoices.length||references.payments.length||documents.invoices.length||documents.payments.length)return {reason:"REMOTE_DUPLICATE_OR_SAME_DAY_HOLD"};

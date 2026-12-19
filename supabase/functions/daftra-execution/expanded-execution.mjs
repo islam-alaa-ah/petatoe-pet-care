@@ -24,10 +24,11 @@ export async function verifyExpandedInputs(plan,ports,{absence}){
  try{
   const i=plan.intent,ids=[...new Set(i.lines.map(x=>x.productId))],stock=[...new Set(i.lines.filter(x=>x.stock===true).map(x=>x.productId))],products=[];
   if(ids.length>20)return false;
-  const balancePromise=absence&&stock.length?ports.stockBalances(i.storeId,stock).catch(()=>null):Promise.resolve(null);
   for(let n=0;n<ids.length;n+=4){const group=await Promise.all(ids.slice(n,n+4).map(id=>ports.productUnit(id).catch(()=>null)));products.push(...group.filter(Boolean));}
   const preview={status:"PREVIEW_ONLY",...(multiMarker(i)?{roundingContract:i.roundingContract}:{}),branchId:i.branchId,storeId:i.storeId,sourceId:i.sourceId,dispatchAllowed:false,financialApproved:false,writeAttempts:0,net:Number(i.net),vat:Number(i.vat),gross:Number(i.gross),invoiceLines:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),grossUnit:Number(l.grossUnit),taxId:Number(l.taxId),storeId:Number(i.storeId),stock:l.stock})),itemBasis:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),netUnit:Number(l.netUnit),stock:l.stock,expectedType:l.expectedType,approvedUnitBasis:l.approvedUnitBasis}))};
-  const r=ports.reviewCandidate(preview,products,await balancePromise,{checkBalance:absence});
+  // Read stock after product/unit identity checks, not in parallel with them.
+  const balance=absence&&stock.length?await ports.stockBalances(i.storeId,stock).catch(()=>null):null;
+  const r=ports.reviewCandidate(preview,products,balance,{checkBalance:absence});
   return r?.status==="PREVIEW_ONLY"&&r.reason==="EXPANDED_CANDIDATE_MATCH"&&(!absence||stock.length===0||r.liveBalanceRead===true);
  }catch{return false;}
 }
