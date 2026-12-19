@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {handler} from '../supabase/functions/daftra-evidence/index.mjs';
+const env={DAFTRA_BG_WORKER_TOKEN:'test-only',SUPABASE_URL:'https://example.invalid',DAFTRA_OAUTH_USERNAME:'issuer'};
+const now=()=>1800000000000, ts='1800000000', n='a'.repeat(36);
+const request=(secret='test-only')=>new Request('https://example.invalid',{method:'POST',headers:{'x-nonce':n,'x-ts':ts,'x-signature':createHmac('sha256',secret).update('evidence:'+ts+':'+n).digest('hex')}});
+const calls=[];
+let allow=true;
+const fetcher=async(url,o)=>{
+ if(!String(url).startsWith(env.SUPABASE_URL+'/rest/'))throw Error('network');
+ const a=JSON.parse(o.body).p_action;calls.push(a);
+ return Response.json(a==='claim'?(allow?'claimed':'DENIED'):a);
+};
+const run=handler(k=>env[k],fetcher,now);
+assert.equal((await run(request('wrong'))).status,401);
+assert.equal((await handler(k=>env[k],fetcher,()=>now()+70000)(request())).status,401);
+assert.equal(calls.length,0);
+assert.equal((await (await run(request())).json()).code,'CONFIG_HOLD');
+for(const k of ['CLIENT_ID','CLIENT_SECRET','USERNAME','PASSWORD'])env['DAFTRA_AUDIT_'+k]='issuer';
+assert.equal((await (await run(request())).json()).code,'CONFIG_HOLD');
+env.DAFTRA_AUDIT_USERNAME='independent';
+assert.equal((await run(request())).status,503);
+allow=false;assert.equal((await run(request())).status,403);
+assert.deepEqual(calls,['claim','CONFIG_HOLD','claim','CONFIG_HOLD','claim','READ_HOLD','claim']);
