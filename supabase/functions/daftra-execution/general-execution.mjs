@@ -26,7 +26,7 @@ async function operationCoverage({policy,branch,client,clientId,usernameDigest,c
   return [...refunds,...credits];
  }catch{return null;}
 }
-export async function makeOperationEvidence(snapshot,ports,{absence=false,remoteId=null}={}){
+export async function makeOperationEvidence(snapshot,ports,{absence=false,remoteId=null,progress=async()=>{}}={}){
  try{
   const plan=snapshot.plan,i=plan.intent,e=plan.paymentEvents[0],same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
   const [resources,groups,policy,branch,client,references,documents,customer]=await Promise.all([ports.catalog(),ports.accounts(plan),ports.coverage(),ports.branch(),ports.linked(i),ports.references(plan),ports.documents(i),ports.customer(i.clientId)]);
@@ -61,10 +61,12 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id)))return {reason:"LINKED_DOCUMENT_PRESENT"};
   const zero=x=>["number","string"].includes(typeof x)&&/^0+(?:\.0+)?$/.test(String(x));
   if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>expanded||fixed?!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id))):x.unit_factor!=null||x.unit_factor_id!=null)||!Array.isArray(inv.InvoiceTax)||inv.InvoiceTax.length!==1||Number(inv.InvoiceTax[0].value)!==15||(!fixed&&Number(inv.InvoiceTax[0].invoice_value)!==Number(i.vat)))return {reason:"TAX_OR_LINK_SUMMARY_HOLD"};
+  await progress(4);
   const scope={reason:"DISPATCH_READBACK_CANDIDATE",dispatchAllowed:false,snapshot:{...snapshot,remoteId:String(inv.id)}};
   const env=(k,x)=>({result:"successful",code:200,data:{[k]:x}});
   const d=ports.verifyDocuments(scope,env("Invoice",inv),env("InvoicePayment",pay));
   if(!d.invoiceContentMatch||!d.paymentContentMatch||!d.taxDetailMatch||!d.electronicStatusValid)return {reason:"DOCUMENT_READBACK_HOLD"};
+  await progress(5);
   const [ijs,pjs]=await Promise.all([ports.journals("invoice",inv.id),ports.journals("invoice_payment",pay.id)]);
   if(ijs.length!==1||pjs.length!==1)return {reason:"JOURNAL_COUNT_HOLD"};
   const normalize=j=>{if(Array.isArray(j.JournalTransaction)&&Array.isArray(j.journal_transaction))throw Error("JOURNAL");return {...j,journal_transaction:j.JournalTransaction??j.journal_transaction};};
@@ -84,7 +86,9 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
  }catch{return {reason:"OPERATION_EVIDENCE_HOLD"};}
 }
 export async function executeGeneral({actor,issueId,revision,action},ports){
- const hold=(reason,attempts=0)=>({status:"HOLD",reason,writeAttempts:attempts,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false});
+ let stage=0;
+ const progress=async(n,state="running",reason=null)=>{if(n<stage)return;stage=n;try{await ports.progress?.(n,state,reason);}catch{}};
+ const hold=async(reason,attempts=0)=>{if(stage>0&&stage<7)await progress(stage,"hold",/^[A-Z0-9_]{1,90}$/.test(reason??"")?reason:"EXECUTION_HOLD");return {status:"HOLD",reason,writeAttempts:attempts,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false};};
  let attempts=0,claimed=false;
  const gate=s=>((s?.mode==="live"&&s.enabled===true)||(s?.mode==="manual"&&s.controlledLive===true))&&s.revision===revision&&s.queueState==="awaiting_issue";
  const same=(a,b)=>a?.scopeKey===b?.scopeKey&&a?.fingerprint===b?.fingerprint&&JSON.stringify(a?.plan)===JSON.stringify(b?.plan);
@@ -95,9 +99,11 @@ export async function executeGeneral({actor,issueId,revision,action},ports){
   if(s?.revision!==revision||s.queueState!=="awaiting_issue")return hold("SCOPE_HOLD");
   if(action==="resume"){
    if(!["sent_unknown","hold","remote_verified"].includes(l?.ledgerState)||l.reason!=="STORED_PLAN_INTEGRITY_PASS"||l.plan?.issueRequestId!==issueId)return hold("RECOVERY_SCOPE_HOLD");
+  await progress(3);
   }else{
    if(!gate(s))return hold("LIVE_NOT_AUTHORIZED");
    if(["sent_unknown","hold","remote_verified"].includes(l?.ledgerState))return hold("RECOVERY_ONLY");
+   await progress(1);
    let snap;
    if(l?.ledgerState==="reserved"&&l.reason==="STORED_PLAN_INTEGRITY_PASS"&&l.ledgerRevision===0){snap=l;}
    else{
@@ -109,6 +115,7 @@ export async function executeGeneral({actor,issueId,revision,action},ports){
    const candidate=ports.build(snap,issueId);
    let proof=await ports.evidence(snap,{absence:true});
    if(proof.reason!=="PRE_SEND_MATCH"||proof.fingerprint!==snap.fingerprint||proof.remoteAbsenceProven!==true)return hold(proof.reason);
+   await progress(2);
    const r=await ports.reserve(args);
    if(r?.state!=="reserved"||r.fingerprint!==snap.fingerprint||!r.operationId)return hold("RESERVATION_HOLD");
    s=await ports.status(args);l=s.ledger;
@@ -120,24 +127,27 @@ export async function executeGeneral({actor,issueId,revision,action},ports){
    const t=await ports.consume({...args,operationId:l.operationId,fingerprint:l.fingerprint,ticket:c.ticket});
    s=await ports.status(args);l=s.ledger;
    if(!gate(s)||l.ledgerState!=="sent_unknown"||l.ledgerRevision!==1||l.operationId!==r.operationId||!same(snap,l)||t?.consumed!==true||t.operationId!==l.operationId||t.fingerprint!==l.fingerprint||JSON.stringify(t.plan)!==JSON.stringify(l.plan))return hold("CONSUMED_SCOPE_HOLD");
+   await progress(3);
    attempts=1;
    let remoteId;try{remoteId=await ports.send(candidate,t,l,issueId,ports.build);}catch{return hold("SEND_UNKNOWN_RECOVERY_ONLY",attempts);}
    if(!/^[1-9]\d{0,14}$/.test(String(remoteId)))return hold("SEND_UNKNOWN_RECOVERY_ONLY",attempts);
-   const result=await ports.evidence(l,{remoteId});
+   const result=await ports.evidence(l,{remoteId,progress});
    if(!result.proof)return hold(result.reason,attempts);
    return await complete(result.proof);
   }
   ports.build(l,issueId);
-  const result=await ports.evidence(l,{remoteId:l.remoteId??null});
+  const result=await ports.evidence(l,{remoteId:l.remoteId??null,progress});
   if(!result.proof)return hold(result.reason);
   return await complete(result.proof);
   async function complete(proof){
    if(proof.operationId!==l.operationId||proof.fingerprint!==l.fingerprint||proof.ledgerRevision!==l.ledgerRevision)return hold("PROOF_SCOPE_HOLD",attempts);
    const before=await ports.status(args);
    if(before?.revision!==revision||before.queueState!=="awaiting_issue"||before.ledger?.operationId!==l.operationId||before.ledger?.ledgerRevision!==l.ledgerRevision||before.ledger?.ledgerState!==l.ledgerState||!same(l,before.ledger))return hold("COMMIT_SCOPE_CHANGED",attempts);
+   await progress(6);
    const result=await ports.commit(args,l,proof);
    const after=await ports.status(args);
    if(result?.state!=="complete"||result.operationId!==l.operationId||result.localLinkVerified!==true||String(result.remoteId)!==String(proof.remoteInvoice)||after?.queueState!=="complete"||after.ledger?.ledgerState!=="complete"||after.ledger.operationId!==l.operationId||String(after.ledger.remoteId)!==String(proof.remoteInvoice))return hold("LOCAL_COMMIT_UNKNOWN",attempts);
+   await progress(7,"complete");
    return {status:"COMPLETE",reason:"LOCAL_COMMIT_VERIFIED",writeAttempts:attempts,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,invoiceNumber:proof.invoiceNumber};
   }
  }catch{return hold(claimed||attempts?"RECOVERY_ONLY":"EXECUTION_HOLD",attempts);}
