@@ -18,7 +18,17 @@ export function reviewExpandedCandidate(preview,products,balance){
    const matches=products.filter(x=>eq(x.id,l.productId));
    const r=matches[0],has=k=>r&&Object.hasOwn(r,k);
    if(matches.length!==1||!["id","branch_id","type","status","deactivate","track_stock","tax1","tax2","tracking_type"].every(has)||!eq(r.branch_id,1)||!eq(r.type,b.expectedType)||!eq(r.status,0)||!(eq(r.deactivate,0)||(["253","254"].includes(l.productId)&&r.deactivate===null&&!l.stock&&b.expectedType==="2"))||!eq(r.tax1,1)||!(r.tax2===null||eq(r.tax2,0))||r.tracking_type!=="quantity_only"||(l.stock?(!eq(r.track_stock,1)||b.expectedType!=="1"):!(r.track_stock===null||eq(r.track_stock,0))))mappingHolds++;
-   else if(!["unit_template_id","default_retail_factor_id","default_buy_factor_id"].every(has)||r.unit_template_id!==null||r.default_retail_factor_id!==null||r.default_buy_factor_id!==null)unitHolds++;
+   else {
+    const fields=["unit_template_id","default_retail_factor_id","default_buy_factor_id"];
+    const approved=b.approvedUnitBasis;
+    if(approved!=null){
+     const factors=[[0,1,"عبوه"],[1,12,"شده"],[2,144,"كرتونة"]];
+     const normalized=(rows,remote=false)=>Array.isArray(rows)&&rows.length===3?rows.map(x=>[Number(x.id),Number(x.factor),remote?x.factor_name:x.name]).sort((a,b)=>a[0]-b[0]):null;
+     const basisMatch=["189","270","275"].includes(l.productId)&&l.stock&&b.expectedType==="1"&&approved.templateId===1&&approved.retailFactorId===0&&approved.buyFactorId===0&&approved.baseFactor===1&&approved.priceBasis==="crm_quantity_one_base_pack_gross_price_from_appointment"&&JSON.stringify(normalized(approved.factors))===JSON.stringify(factors);
+     const remoteMatch=fields.every(has)&&eq(r.unit_template_id,1)&&eq(r.default_retail_factor_id,0)&&eq(r.default_buy_factor_id,0)&&r.unitDetail?.factor?.id!=null&&eq(r.unitDetail.factor.id,0)&&eq(r.unitDetail.factor.factor,1)&&r.unitDetail.factor.factor_name==="عبوه"&&JSON.stringify(normalized(r.unitDetail.unit_factors,true))===JSON.stringify(factors)&&r.unitDetail.unit_factors.filter(x=>String(x.id)!=="0").every(x=>String(x.unit_template_id)==="1"&&String(x.branch_id)==="1");
+     if(!basisMatch||!remoteMatch)unitHolds++;
+    }else if(!fields.every(has)||r.unit_template_id!==null||r.default_retail_factor_id!==null||r.default_buy_factor_id!==null)unitHolds++;
+   }
    if(l.stock)demand.set(l.productId,(demand.get(l.productId)||0)+l.quantity);
    items.push({product_id:Number(l.productId),quantity:l.quantity,unit_price:l.grossUnit,tax1:1,tax2:null,store_id:Number(p.storeId)});
   }

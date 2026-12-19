@@ -233,7 +233,14 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("PRODUCT_UNIT_HTTP_HOLD");}
   const x=await readJson(response,262144),p=x?.pagination??x,r=x?.data?.[0];
   if(!x||x.success===false||x.result==="failed"||Number(x.code)>=400||!Array.isArray(x.data)||x.data.length!==1||count(p.current_page)!==1||count(p.last_page)!==1||count(p.per_page)!==1||count(p.total)!==1||count(p.from)!==1||count(p.to)!==1||!r||!same(r.id,n)||!same(r.branch_id,1)||!fields.every(k=>Object.hasOwn(r,k)))throw Error("PRODUCT_UNIT_SCHEMA_HOLD");
-  return Object.fromEntries(fields.map(k=>[k,r[k]]));
+  const identity=Object.fromEntries(fields.map(k=>[k,r[k]]));
+  if(["189","270","275"].includes(n)&&String(r.unit_template_id)==="1"){
+   // Re-read detail, including all factors, not just the default template ID.
+   const detail=await request("/api2/products/"+n+".json",{},{oauth:true}),d=detail.data?.Product;
+   if(!d||!same(d.id,n)||!same(d.branch_id,1)||String(d.type)!==String(r.type)||String(d.track_stock)!==String(r.track_stock)||!Array.isArray(d.unit_factors)||!d.factor)throw Error("PRODUCT_UNIT_DETAIL_HOLD");
+   identity.unitDetail={unit_factors:d.unit_factors,factor:d.factor};
+  }
+  return identity;
  }
  async function reviewStockChain(expected,invoice){
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
