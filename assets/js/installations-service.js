@@ -1151,7 +1151,7 @@
     if(error)throw new Error(String(error.message||'P090607B_REVIEW_FAILED'));
     const valid=data?.code==='P090607B_HANDOFF_REVIEW'&&['manual','simulation','live'].includes(data.mode)&&typeof data.generalEligible==='boolean'&&(!data.generalEligible||['live','manual'].includes(data.mode)&&data.scopeReady===true)&&Number.isSafeInteger(data.revision)&&data.revision>=0&&data.requestId===id.toLowerCase()&&data.visitId===visitId.toLowerCase()&&data.handoffAllowed===false&&data.financialApproved===false&&data.dispatchAllowed===false&&data.writeAttempts===0&&typeof data.scopeReady==='boolean'&&typeof data.scopeSha256==='string'&&/^[0-9a-f]{64}$/.test(data.scopeSha256)&&Array.isArray(data.blockers)&&data.blockers.length<=30&&data.blockers.every(x=>typeof x==='string'&&/^[A-Z_]{1,80}$/.test(x))&&data.scopeReady===(data.blockers.length===0)&&Array.isArray(data.groupVisitIds)&&data.groupVisitIds.length<=100&&data.groupVisitIds.every(uuid)&&(!data.scopeReady||JSON.stringify([...data.groupVisitIds].map(x=>x.toLowerCase()).sort())===JSON.stringify(groupIds))&&data.lineCount===lines.length&&Number.isSafeInteger(data.positiveLineCount)&&data.positiveLineCount===lines.filter(x=>x.executedQuantity>0).length;
     if(!valid)throw new Error('P090607B_REVIEW_INVALID');
-    if(data.scopeReady&&data.expandedPreview?.status==='PREVIEW_ONLY'&&!data.generalEligible){
+    if(data.evidenceRefresh!=='pending'&&data.scopeReady&&data.expandedPreview?.status==='PREVIEW_ONLY'&&!data.generalEligible){
       try{
         const r=await db().functions.invoke('daftra-execution',{body:{action:'expanded_preview',requestId:id.toLowerCase(),visitId:visitId.toLowerCase(),groupVisitIds:groupIds,lines,scopeSha256:data.scopeSha256}});
         const e=r.data;

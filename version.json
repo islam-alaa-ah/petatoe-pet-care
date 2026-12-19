@@ -1,15 +1,15 @@
 {
-  "version": "18.56.171",
-  "build": 185771,
+  "version": "18.56.172",
+  "build": 185772,
   "forceUpdate": false,
-  "releaseDate": "2026-12-19",
-  "title": "إنشاء عميل فردي — P09.25D",
-  "titleEn": "Individual customer creation — P09.25D",
+  "releaseDate": "2026-12-20",
+  "title": "جاهزية فاتورة دفترة عند التأكيد",
+  "titleEn": "Daftra invoice readiness at confirmation",
   "notes": [
-    "إنشاء وربط عميل فردي بموافقة صريحة وتحقيق الهوية والنوع ومنع التكرار. لا إصدار فاتورة في خطوة العميل."
+    "تتحقق الشاشة من الجاهزية تلقائيًا عند الفتح وبعد الحفظ، وتحافظ على مبلغ التحصيل بالهللات. إصدار الفاتورة يتطلب تأكيدك."
   ],
   "notesEn": [
-    "Create and link an individual customer after explicit confirmation and identity/type verification. No invoice is issued in this step."
+    "Automatic checks on open and after saving. Collection amounts retain two decimals. Issuing still requires confirmation."
   ],
-  "cacheToken": "petatoe-pwa-18-56-171-customer-create"
+  "cacheToken": "petatoe-pwa-18-56-172-invoice-review"
 }

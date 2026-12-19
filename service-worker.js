@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-171-customer-create";
+const CACHE_VERSION = "petatoe-pwa-18-56-172-invoice-review";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -328,7 +328,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (url.searchParams.get("v")==="18.56.171-P0925D" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (url.searchParams.get("v")==="18.56.172-P0926F" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;
@@ -339,7 +339,7 @@ self.addEventListener("fetch", event => {
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D","P0926F"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current financial UI unavailable"});
     })());
     return;
