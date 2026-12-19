@@ -1,4 +1,4 @@
-// P09.25F: approved late non-stock multi-service contract, exact payable in 4DP.
+// P09.26B: same-month non-stock multi-service contract, exact payable in 4DP.
 // Accounting/supply day is preserved; the electronic issue date is independently verified.
 import {verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {verifyPaidServiceJournals} from './paid-service-journal-verifier.mjs';
@@ -30,7 +30,7 @@ function multiMath(i){
 export function verifyMultiMath(i){try{multiMath(i);return true;}catch{return false;}}
 function expected(plan){
  const i=plan?.intent,e=plan?.paymentEvents?.[0];
- if(plan?.schemaVersion!==2||i?.branchId!=="1"||i.headerDiscount!=null||!day(i.executionDate)||!day(i.issueDate)||i.invoiceDate!==i.issueDate||Date.parse(i.issueDate)-Date.parse(i.executionDate)!==86400000||i.issueDate.slice(0,7)!==i.executionDate.slice(0,7)||plan.paymentEvents?.length!==1||e?.date!==i.executionDate||e?.treasuryId!=="2"||e.method!=="bank")throw Error("MULTI_PLAN");
+ if(plan?.schemaVersion!==2||i?.branchId!=="1"||i.headerDiscount!=null||!day(i.executionDate)||!day(i.issueDate)||i.invoiceDate!==i.issueDate||i.issueDate<i.executionDate||i.issueDate.slice(0,7)!==i.executionDate.slice(0,7)||plan.paymentEvents?.length!==1||e?.date!==i.executionDate||e?.treasuryId!=="2"||e.method!=="bank")throw Error("MULTI_PLAN");
  const ex=multiMath(i);if(amount(e.amount)!==ex.gross)throw Error("MULTI_PAYMENT");return ex;
 }
 export function isMultiServiceV2(plan){try{expected(plan);return true;}catch{return false;}}
