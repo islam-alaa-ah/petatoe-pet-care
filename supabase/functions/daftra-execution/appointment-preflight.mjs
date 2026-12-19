@@ -1,3 +1,4 @@
+import {reviewPrecisionContract} from './financial-v3-preview.mjs';
 // P09.20A: read-only gross discount and customer identity contract. No write authority.
 export function reviewGrossDiscount(request,lines,visitLines,collection){
  const stop=(reason,extra={})=>({status:"HOLD",reason,dispatchAllowed:false,financialApproved:false,writeAttempts:0,...extra});
@@ -86,7 +87,7 @@ export function reviewCustomerIdentity(local,linkedId,coverage){
 
 export function createAppointmentPreflight({authenticate,isAdmin,readScope,readCustomers}){
  const fixed={dispatchAllowed:false,financialApproved:false,customerCreationAllowed:false,customerLinkAllowed:false,localConfirmationAllowed:false,writeAttempts:0};
- const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920A_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
+ const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0920C1_APPOINTMENT_PREFLIGHT",status:"HOLD",reason,...extra,...fixed}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  return async(body,token)=>{
   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return out("AUTH_REQUIRED",401);
@@ -96,10 +97,11 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
    const a=await readScope(body.requestNumber);
    if(a?.requestNumber!==body.requestNumber||a?.scopeReady!==true)return out("APPOINTMENT_SCOPE_HOLD");
    const discount=reviewGrossDiscount(a.request,a.lines,a.visitLines,a.collection);
+   const precision=reviewPrecisionContract(discount,a.lines);
    let customer;try{customer=reviewCustomerIdentity(a.customer,a.linkedId,await readCustomers());}catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    const b=await readScope(body.requestNumber);if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
-   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,customer});
+   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,customer});
   }catch{return out("APPOINTMENT_READ_HOLD");}
  };
 }

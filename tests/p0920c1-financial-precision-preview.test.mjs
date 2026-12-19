@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {reviewPrecisionContract} from "../supabase/functions/daftra-execution/financial-v3-preview.mjs";
+const base={reason:"GROSS_DISCOUNT_MATH_MATCH",lineCount:1,collectionAmountMatched:true,quantitiesRecorded:false,quantityPending:1,totals:{beforeNet:"200.00",beforeVat:"30.00",beforeGross:"230.00",discountGross:"23.00",net:"180.00",vat:"27.00",gross:"207.00"}};
+const line={id:"example",quantity:1,unit_price:"200.00",line_total:"200.00"};
+const out=reviewPrecisionContract(base,[line]);
+assert.equal(out.mathVerified,true);assert.equal(out.totals.vat,"27.00");assert.equal(out.totals.gross,"207.00");assert.equal(out.dispatchAllowed,false);assert.equal(out.remotePrecisionVerified,false);
+const m={reason:"LINE_GROSS_ROUNDING_HOLD",lineCount:1,collectionAmountMatched:true,quantityPending:1,totals:{beforeNet:"60.86",beforeVat:"9.13",beforeGross:"69.99",discountGross:"0.00",net:"60.86",vat:"9.13",gross:"69.99"}};
+const v=reviewPrecisionContract(m,[{id:"example",quantity:2,unit_price:"30.43",line_total:"60.86"}]);assert.equal(v.totals.grossUnit4dpExactSum,"69.9890");assert.equal(v.totals.grossUnit4dpRoundedSum,"69.99");assert.equal(v.dispatchAllowed,false);
+assert.equal(reviewPrecisionContract({...base,collectionAmountMatched:false},[line]).reason,"BASE_REVIEW_HOLD");
+console.log("P09.20C1 precision preview PASS");
