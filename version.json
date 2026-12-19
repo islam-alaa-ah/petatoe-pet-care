@@ -1,17 +1,17 @@
 {
-  "version": "18.56.164",
-  "build": 185764,
+  "version": "18.56.165",
+  "build": 185765,
   "forceUpdate": false,
-  "releaseDate": "2026-12-16",
-  "title": "المزامنة الخلفية — P09.03E",
-  "titleEn": "Background synchronization — P09.03E",
+  "releaseDate": "2026-12-19",
+  "title": "متابعة إصدار فواتير دفترة — P09.22 R2",
+  "titleEn": "Daftra invoice progress — P09.22 R2",
   "notes": [
-    "مزامنة خلفية مجدولة للقراءة فقط.",
-    "مراجعة تاريخية بحد ثابت، دفعات 50 مستندًا."
+    "تحديث ملفات شاشة الإصدار والمتابعة.",
+    "استرداد آمن للطلب المحفوظ دون إعادة إصدار."
   ],
   "notesEn": [
-    "Scheduled read-only background synchronization.",
-    "Fixed historical cutoff, 50-document batches."
+    "Updated invoice execution and progress UI.",
+    "Safe reconciliation of saved requests without reissuing."
   ],
-  "cacheToken": "petatoe-pwa-18-56-164-daftra-background-sync"
+  "cacheToken": "petatoe-pwa-18-56-165-daftra-timeline-r2"
 }

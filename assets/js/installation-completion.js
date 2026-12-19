@@ -199,6 +199,7 @@
     if(actor!==state.actor)return;
     const currentLines=[...document.querySelectorAll('.installation-confirmed-qty')].map(input=>({requestServiceId:input.dataset.requestServiceId,scheduledQuantity:Number(input.dataset.scheduled),executedQuantity:input.value.trim()===''?NaN:Number(input.value)}));
     if(JSON.stringify(currentLines)!==JSON.stringify(state.lines)){invalidateP09Review();renderP09Confirmation();return;}
+    if(window.DaftraInvoiceWorkspace?.buildTag!=='P0922_R2'){result.hidden=false;result.textContent=p09ReviewText('يلزم تحديث البرنامج قبل إصدار الفاتورة.','Update the app before issuing an invoice.');return;}
     p09PilotBusy=true;renderP09Confirmation();
     let accepted=false;
     try{accepted=await window.DaftraInvoiceWorkspace?.confirm?.(state.data.generalEligible===true?p09ReviewText('تأكيد الموعد وإصدار فاتورة حقيقية في دفترة؟ سيتم قفل الطلب بعد الحفظ، وأي نتيجة إرسال غير مؤكدة ستحتاج استردادًا دون إعادة إرسال.','Confirm this appointment and issue a real Daftra invoice? The request will be locked; uncertain delivery requires recovery without resend.'):p09ReviewText('سيتم تأكيد الموعد الفعلي وحفظ طلب إصدار محمي. لن تُرسل فاتورة إلى دفترة، ولا يمكن التعديل اليدوي بعد الحفظ. متابعة؟','Confirm the real appointment and save a protected issue request? No Daftra invoice is sent. Manual edits will be locked.'));}catch{}

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-164-daftra-issue-review-p090607e";
+const CACHE_VERSION = "petatoe-pwa-18-56-165-daftra-timeline-r2";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -323,6 +323,15 @@ self.addEventListener("fetch", event => {
     return;
   }
 
+  // Financial dispatch UI must not use an older cached script while online.
+  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:installation-completion|daftra-invoice-workspace)\.js|css\/daftra-invoice-workspace\.css)$/.test(url.pathname)) {
+    event.respondWith((async()=>{
+      try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
+      catch(_){}
+      return (await (await caches.open(RUNTIME_CACHE)).match(request)) || new Response("",{status:503,statusText:"Current financial UI unavailable"});
+    })());
+    return;
+  }
   if (url.origin === self.location.origin && isStaticAsset(request, url)) {
     event.respondWith(cacheFirstSameOrigin(request).catch(() => new Response("", { status: 504, statusText: "Offline asset unavailable" })));
     return;

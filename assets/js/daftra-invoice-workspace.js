@@ -38,6 +38,7 @@
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
  let active=false,owner=null,seq=0,model=null,busy=false,failed=false,tab='queue',query='',reviewDialog=null;
  let handoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
+ const autoRecoverySeen=new Set();
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
  const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean'));
  const valid=d=>d?.code==='P0914_INVOICE_WORKSPACE'&&['manual','simulation','live'].includes(d.mode)&&Number.isSafeInteger(d.revision)&&d.dispatchAllowed===false&&Array.isArray(d.queue)&&d.queue.length<=50&&d.queue.every(r=>safeRow(r,'queue'))&&Array.isArray(d.preview)&&d.preview.length<=50&&d.preview.every(r=>safeRow(r,'preview'))&&Array.isArray(d.completed)&&d.completed.length<=50&&d.completed.every(r=>safeRow(r,'completed'));
@@ -91,7 +92,11 @@
    if(!current(who,n)||focusIssue!==id)return;
    const old=rowById(id),next=fresh.queue.find(r=>r.issueId===id)||fresh.completed.find(r=>r.issueId===id);
    if(!error&&validProgress(data,id)){progress=data;progressUnavailable=false;}else progressUnavailable=true;
-   if(!reviewDialog){const changed=old?.status!==next?.status||old?.executionState!==next?.executionState||model.revision!==fresh.revision||model.mode!==fresh.mode||model.queue.length!==fresh.queue.length||model.completed.length!==fresh.completed.length;model=fresh;if(next?.status==='complete'&&tab==='queue'){tab='completed';query='';render();}else if(changed)render();else paintProgress();}
+   if(!reviewDialog){const changed=old?.status!==next?.status||old?.executionState!==next?.executionState||model.revision!==fresh.revision||model.mode!==fresh.mode||model.queue.length!==fresh.queue.length||model.completed.length!==fresh.completed.length;model=fresh;if(next?.status==='complete'&&tab==='queue'){tab='completed';query='';render();}else if(changed)render();else paintProgress();
+    if(!run&&recoverable(next)&&!error&&validProgress(data,id)&&data.action==='issue'&&data.state==='hold'&&data.queueState==='awaiting_issue'&&fresh.revision===model.revision&&!autoRecoverySeen.has(who+':'+id)){
+     autoRecoverySeen.add(who+':'+id);void runFinancial(id,fresh.revision,'resume');
+    }
+   }
   }catch{if(current(who,n)){progressUnavailable=true;paintProgress();}}
   finally{pollBusy=false;if(current(who,n)&&focusIssue===id&&rowById(id)?.status!=='complete'&&(run||progress?.state==='running'&&progress.fresh))schedulePoll();}
  }
@@ -105,7 +110,7 @@
  async function runFinancial(id,revision,action){
   if(run||!active||!can()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
   const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(model.mode==='live'||r.controlledLive===true)||!['none','reserved'].includes(r.executionState):!recoverable(r)))return;
-  const op={id,actor:owner,action,reason:null};run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
+  const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&can()&&online();
   try{
    let x=await invokeFinancial(id,revision,action);if(!same())return;
@@ -114,7 +119,7 @@
    // Only a definitive returned server result can start the one automatic recovery.
    // A transport timeout may leave the original invocation running; never overlap it.
    if(action==='issue'&&x?.status==='HOLD'&&fresh.revision===revision&&recoverable(row)){
-    model=fresh;op.action='resume';progress=null;render();schedulePoll(0);
+    autoRecoverySeen.add(op.actor+':'+id);model=fresh;op.action='resume';progress=null;render();schedulePoll(0);
     x=await invokeFinancial(id,revision,'resume');if(!same())return;
     fresh=await readWorkspace();if(!same())return;
    }
@@ -213,5 +218,5 @@
  async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();if(model)afterLoad();}}}
  function onViewChanged(name){const next=name===screen;if(next&&active&&owner===actor()&&model&&can()){render();afterLoad();return;}clear();active=next;owner=actor();if(!active){handoff=null;}render();if(active&&can()&&online())void load();}
  window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',()=>{render();if(active&&can())void load();});window.addEventListener('pagehide',()=>onViewChanged(''));
- window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,confirm:confirmAction});
+ window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,confirm:confirmAction,buildTag:'P0922_R2'});
 })();

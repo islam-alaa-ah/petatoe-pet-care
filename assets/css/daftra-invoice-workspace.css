@@ -54,3 +54,9 @@
 .diw-confirm-actions{display:flex;justify-content:flex-end;gap:.7rem;flex-wrap:wrap;margin-block-start:1rem}
 .diw-confirm-actions button{min-height:44px}
 @media(max-width:640px){.diw-confirm-actions button{flex:1 1 100%}#daftraInvoiceWorkspace .diw-flow{padding:.7rem}}
+
+/* P09.22 R2 — consistent RTL progress track across browsers. */
+#daftraInvoiceWorkspace .diw-flow progress{appearance:none;border:0;border-radius:999px;background:var(--df-border);overflow:hidden;direction:ltr}
+#daftraInvoiceWorkspace .diw-flow progress::-webkit-progress-bar{background:var(--df-border);border-radius:999px}
+#daftraInvoiceWorkspace .diw-flow progress::-webkit-progress-value{background:#16a34a;border-radius:999px}
+#daftraInvoiceWorkspace .diw-flow progress::-moz-progress-bar{background:#16a34a;border-radius:999px}

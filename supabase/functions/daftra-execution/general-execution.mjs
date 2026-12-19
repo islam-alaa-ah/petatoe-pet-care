@@ -65,7 +65,8 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const scope={reason:"DISPATCH_READBACK_CANDIDATE",dispatchAllowed:false,snapshot:{...snapshot,remoteId:String(inv.id)}};
   const env=(k,x)=>({result:"successful",code:200,data:{[k]:x}});
   const d=ports.verifyDocuments(scope,env("Invoice",inv),env("InvoicePayment",pay));
-  if(!d.invoiceContentMatch||!d.paymentContentMatch||!d.taxDetailMatch||!d.electronicStatusValid)return {reason:"DOCUMENT_READBACK_HOLD"};
+  if(!d.invoiceContentMatch||!d.paymentContentMatch||!d.taxDetailMatch)return {reason:"DOCUMENT_READBACK_HOLD"};
+  if(!d.electronicStatusValid)return {reason:"ELECTRONIC_STATUS_HOLD"};
   await progress(5);
   const [ijs,pjs]=await Promise.all([ports.journals("invoice",inv.id),ports.journals("invoice_payment",pay.id)]);
   if(ijs.length!==1||pjs.length!==1)return {reason:"JOURNAL_COUNT_HOLD"};
@@ -90,6 +91,16 @@ export async function executeGeneral({actor,issueId,revision,action},ports){
  const progress=async(n,state="running",reason=null)=>{if(n<stage)return;stage=n;try{await ports.progress?.(n,state,reason);}catch{}};
  const hold=async(reason,attempts=0)=>{if(stage>0&&stage<7)await progress(stage,"hold",/^[A-Z0-9_]{1,90}$/.test(reason??"")?reason:"EXECUTION_HOLD");return {status:"HOLD",reason,writeAttempts:attempts,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false};};
  let attempts=0,claimed=false;
+ const readback=async(l,remoteId)=>{
+  const retryable=new Set(["DOCUMENT_READBACK_HOLD","ELECTRONIC_STATUS_HOLD","REMOTE_DOCUMENT_COUNT_HOLD","JOURNAL_COUNT_HOLD"]);
+  let result;
+  for(let n=0;n<3;n++){
+   if(n){await (ports.pause?ports.pause(n*1500):new Promise(resolve=>setTimeout(resolve,n*1500)));}
+   result=await ports.evidence(l,{remoteId,progress});
+   if(result.proof||!retryable.has(result.reason))return result;
+  }
+  return result;
+ };
  const gate=s=>((s?.mode==="live"&&s.enabled===true)||(s?.mode==="manual"&&s.controlledLive===true))&&s.revision===revision&&s.queueState==="awaiting_issue";
  const same=(a,b)=>a?.scopeKey===b?.scopeKey&&a?.fingerprint===b?.fingerprint&&JSON.stringify(a?.plan)===JSON.stringify(b?.plan);
  const args={actor,issueId,revision};
@@ -131,12 +142,12 @@ export async function executeGeneral({actor,issueId,revision,action},ports){
    attempts=1;
    let remoteId;try{remoteId=await ports.send(candidate,t,l,issueId,ports.build);}catch{return hold("SEND_UNKNOWN_RECOVERY_ONLY",attempts);}
    if(!/^[1-9]\d{0,14}$/.test(String(remoteId)))return hold("SEND_UNKNOWN_RECOVERY_ONLY",attempts);
-   const result=await ports.evidence(l,{remoteId,progress});
+   const result=await readback(l,remoteId);
    if(!result.proof)return hold(result.reason,attempts);
    return await complete(result.proof);
   }
   ports.build(l,issueId);
-  const result=await ports.evidence(l,{remoteId:l.remoteId??null,progress});
+  const result=await readback(l,l.remoteId??null);
   if(!result.proof)return hold(result.reason);
   return await complete(result.proof);
   async function complete(proof){
