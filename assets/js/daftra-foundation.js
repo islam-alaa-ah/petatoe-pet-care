@@ -167,7 +167,58 @@
       if (current(seq, user)) { settings=null;readiness=null;try{await rereadAfterSave(seq,user,mode,expected,generation);}catch{if(current(seq,user)){settings=null;readiness=null;message='saveUnverified';}} }
     } finally { if (current(seq, user)) { busy = false; render(); } }
   }
+  // P09.27C: financial completion creates independent warehouse work. This
+  // workspace reads verified invoice links only; it cannot post stock.
+  const warehouseScreen='daftraInventory', warehouseLimit=50;
+  let warehouseActive=false,warehouseOwner=null,warehouseSeq=0,warehouseRows=null,warehouseBusy=false,warehouseOffset=0,warehouseError=false;
+  const warehouseAuth=()=>window.CustomerAuth?.getState?.();
+  const warehouseCan=()=>Boolean(identity()&&warehouseAuth()?.profile?.role==='super_admin'&&window.PermissionEngine?.can?.(warehouseScreen,'view')&&!warehouseAuth()?.offline);
+  const warehouseCurrent=(seq,owner)=>warehouseActive&&warehouseSeq===seq&&warehouseOwner===owner&&identity()===owner&&warehouseCan();
+  const warehouseClear=()=>{warehouseSeq++;warehouseRows=null;warehouseBusy=false;warehouseError=false;warehouseOffset=0;};
+  const warehouseValidRow=r=>r&&typeof r.invoiceNumber==='string'&&/^[A-Za-z0-9/_-]{1,64}$/.test(r.invoiceNumber)&&typeof r.remoteInvoice==='string'&&/^[1-9][0-9]{0,14}$/.test(r.remoteInvoice)&&['2','3'].includes(r.storeId)&&['pending','review_required','posted_verified'].includes(r.dispatchState)&&Array.isArray(r.lines)&&r.lines.length>=1&&r.lines.length<=100&&r.lines.every(l=>l&&typeof l.name==='string'&&/^[1-9][0-9]{0,14}$/.test(l.productId)&&Number.isSafeInteger(l.quantity)&&l.quantity>0);
+  function warehouseRender(){
+    const host=$('daftraInventoryWorkspace');if(!host)return;
+    host.replaceChildren();host.hidden=!warehouseActive||warehouseOwner!==identity()||!warehouseCan();if(host.hidden)return;
+    const title=node('h4',tr('الفواتير والصرف المخزني','Invoice warehouse dispatch'));
+    const actions=node('div',undefined,'daftra-settings-actions');
+    const button=(label,fn,disabled=false)=>{const b=node('button',label,'secondary-btn');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;};
+    actions.append(button(tr('تحديث','Refresh'),()=>warehouseLoad(warehouseOffset),warehouseBusy));
+    host.append(title,node('p',tr('إصدار الفاتورة مستقل عن الصرف. تظهر هنا الفواتير المرتبطة التي تحتوي أصنافًا مخزنية فقط. هذه القائمة للقراءة؛ حالة الصرف كما رُصدت عند الربط وليست رصيدًا لحظيًا.','Invoicing is independent of warehouse dispatch. Only linked invoices containing stock items appear here. This read-only list shows the dispatch status observed at linking, not live balances.'),'section-note'),actions);
+    const status=node('p',warehouseBusy?tr('جارٍ تحميل الفواتير…','Loading invoices…'):warehouseError?tr('تعذر قراءة الفواتير. أعد المحاولة.','Could not read invoices. Try again.'):warehouseRows?.length===0?tr('لا توجد فواتير مخزنية مرتبطة في هذه الصفحة.','No linked stock invoices on this page.'):tr('الصرف والتحويل من هذه الشاشة غير مفعّلين بعد.','Dispatch and transfer actions are not enabled yet.'),'daftra-settings-status');status.setAttribute('role','status');host.append(status);
+    if(warehouseBusy||warehouseError||!warehouseRows)return;
+    const grid=node('div',undefined,'daftra-foundation-grid');
+    const labels={pending:tr('لم يتم الصرف','Not dispatched'),review_required:tr('حالة الصرف تحتاج مراجعة','Dispatch needs review'),posted_verified:tr('تم الصرف — متحقق','Dispatched — verified')};
+    for(const r of warehouseRows){
+      const card=node('article',undefined,'daftra-foundation-card');
+      card.append(node('h4',tr('فاتورة ','Invoice ')+r.invoiceNumber),stateRow(tr('حالة الصرف','Dispatch status'),labels[r.dispatchState],r.dispatchState==='posted_verified'?'on':'warn'),
+        stateRow(tr('الموعد','Appointment'),String(r.requestNumber??'—'),'unknown'),
+        stateRow(tr('تاريخ الفاتورة','Invoice date'),String(r.invoiceDate??'—'),'unknown'),
+        stateRow(tr('السيارة / المخزن','Vehicle / store'),String(r.routeName??r.storeId),'unknown'));
+      if(r.observedAt)card.append(node('p',tr('وقت الرصد: ','Observed: ')+new Date(r.observedAt).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'})));
+      const list=node('ul');for(const l of r.lines)list.append(node('li',l.name+' × '+String(l.quantity)));card.append(list);
+      if(r.requisitionId)card.append(stateRow(tr('إذن الصرف','Requisition'),String(r.requisitionId),'unknown'));
+      if(r.stockJournalId)card.append(stateRow(tr('قيد المخزون','Stock journal'),String(r.stockJournalId),'unknown'));
+      grid.append(card);
+    }
+    host.append(grid);
+    const paging=node('div',undefined,'daftra-settings-actions');
+    paging.append(button(tr('السابق','Previous'),()=>warehouseLoad(Math.max(0,warehouseOffset-warehouseLimit)),warehouseOffset===0),button(tr('التالي','Next'),()=>warehouseLoad(warehouseOffset+warehouseLimit),warehouseRows.length<warehouseLimit||warehouseOffset>=100000));host.append(paging);
+  }
+  async function warehouseLoad(offset=0){
+    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy)return;
+    const seq=++warehouseSeq,owner=warehouseOwner;warehouseRows=null;warehouseError=false;warehouseBusy=true;warehouseOffset=offset;warehouseRender();
+    try{const {data,error}=await window.customerSupabase.rpc('daftra_p0927_inventory_workspace',{p_limit:warehouseLimit,p_offset:offset});
+      if(!warehouseCurrent(seq,owner))return;
+      if(error||data?.code!=='P0927_INVENTORY_WORKSPACE'||data.writeAllowed!==false||data.limit!==warehouseLimit||data.offset!==offset||!Array.isArray(data.rows)||data.rows.length>warehouseLimit||!data.rows.every(warehouseValidRow))throw Error('warehouse read');
+      warehouseRows=data.rows;
+    }catch{if(warehouseCurrent(seq,owner))warehouseError=true;}
+    finally{if(warehouseCurrent(seq,owner)){warehouseBusy=false;warehouseRender();}}
+  }
+  function warehouseOnView(name){
+    warehouseActive=name===warehouseScreen;warehouseOwner=identity();warehouseClear();warehouseRender();if(warehouseActive&&warehouseCan())return warehouseLoad(0);
+  }
   function onViewChanged(name) {
+    warehouseOnView(name);
     window.DaftraEngineUI?.onViewChanged?.(name);
     window.DaftraReadSyncUI?.onViewChanged?.(name);
     active = name === SCREEN;
@@ -183,9 +234,12 @@
     $('daftraModeConfirmDialog')?.addEventListener('close',()=>{if(confirmation&&!$('daftraModeConfirmDialog')?.open)finishConfirmation(false);});
     $('daftraModeSelect')?.addEventListener('change',()=>{const select=$('daftraModeSelect'),save=$('daftraModeSave');if(save)save.disabled=!active||!can('view')||!can('edit')||!settings||busy||window.CustomerAuth?.getState?.()?.offline||!MODES.has(select?.value)||select.value===settings.selected_mode;});
     $('daftraModeRefresh')?.addEventListener('click', reload);
-    window.addEventListener('petatoe-language-changed', () => { if (active) {render();} });
-    window.addEventListener('customer-auth-ready', () => { if (active) onViewChanged(SCREEN); });
+    window.addEventListener('petatoe-language-changed', () => { if (active) {render();} if(warehouseActive)warehouseRender(); });
+    window.addEventListener('customer-auth-ready', () => { if (active) onViewChanged(SCREEN); else if(warehouseActive)warehouseOnView(warehouseScreen); });
+    window.addEventListener('offline',()=>{if(warehouseActive){warehouseClear();warehouseRender();}});
+    window.addEventListener('online',()=>{if(warehouseActive)warehouseOnView(warehouseScreen);});
     window.addEventListener('kyum-navigation-permissions-applied', () => {
+      if(warehouseActive){if(warehouseOwner!==identity()||!warehouseCan())warehouseOnView(warehouseScreen);else if(!warehouseBusy&&warehouseRows===null)warehouseLoad(warehouseOffset);else warehouseRender();}
       if (!active) return;
       if (account !== identity()) { account = identity(); invalidate(); }
       if (!can('view')) invalidate(); else if (!busy) render();

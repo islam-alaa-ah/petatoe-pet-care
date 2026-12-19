@@ -43,20 +43,16 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
-  const stockPreflight=absence&&expanded&&i.lines.some(l=>l.stock===true);
-  if((expanded||fixed)&&!stockPreflight&&!(await verifyExpandedInputs(mappingPlan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
+  // Invoice identity/unit checks stay mandatory. Stock availability and dispatch evidence
+  // belong to the warehouse workflow, never to issuing or recovering a stock invoice.
+  const inventoryDeferred=expanded&&i.lines.some(l=>l.stock===true);
+  if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence:absence&&!inventoryDeferred})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
-   if(expanded){
+   if(expanded&&!inventoryDeferred){
     const stockPolicy=await ports.stockPolicy();if(stockPolicy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
     const scan=await ports.stockScans(i);
     const proof=await verifyExpandedCoverage(stockPolicy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now});
     if(!proof?.independentCoverageVerified)return {reason:"STOCK_ADMIN_COVERAGE_HOLD"};
-    // Stock balance is deliberately the last remote preflight read, repeated after reservation.
-    if(stockPreflight){
-     if(!(await verifyExpandedInputs(mappingPlan,ports,{absence:true})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
-     const t=(ports.now??Date.now)();
-     if(!Number.isFinite(t)||t>=Date.parse(stockPolicy.expiresAt)||t>=Date.parse(policy.expiresAt))return {reason:"STOCK_PREFLIGHT_EVIDENCE_EXPIRED"};
-    }
    }
    // Same-day existing invoice/payment is a manual-review blocker in the initial scope.
    if(references.invoices.length||references.payments.length||documents.invoices.length||documents.payments.length)return {reason:"REMOTE_DUPLICATE_OR_SAME_DAY_HOLD"};
@@ -85,7 +81,12 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const j=(fixed?verifyFixedDiscountJournals:multi?(expected,ij,pj)=>verifyMultiJournals(plan,expected,ij,pj):precise?(expected,ij,pj)=>verifySingleServiceV2Journals(plan,expected,ij,pj):ports.verifyJournals)({accountMappingVerified:true,branchId:"1",currency:"SAR",executionDate:i.executionDate,net:i.net,vat:i.vat,gross:i.gross,accounts,invoiceId:String(inv.id),paymentId:String(pay.id)},ij,pj);
   if(j.financialPostingVerified!==true)return {reason:"JOURNAL_ACCOUNT_HOLD"};
   let inventory={stockNotRequired:true,...(fixed?{fixedDiscountVerified:true}:{})};
-  if(expanded){
+  if(inventoryDeferred){
+   const raw=inv.requisition_delivery_status;
+   const remoteDeliveryStatus=["string","number"].includes(typeof raw)&&["1","2","3","4","5"].includes(String(raw))?String(raw):null;
+   // No claim that stock posted. Store the observed delivery status for independent review.
+   inventory={stockNotRequired:false,inventoryDispatchPending:true,inventoryPostingVerified:false,inventoryStoreId:i.storeId,remoteDeliveryStatus};
+  }else if(expanded){
    const policy=await ports.stockPolicy();if(policy?.adminVerified!==true||!/^[a-f0-9]{64}$/.test(policy.evidenceSha256??""))return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
    const scan=await ports.stockScans(i,inv),proof=await verifyExpandedCoverage(policy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now,invoice:inv,chain:scan.chain});
    if(!proof?.independentCoverageVerified)return {reason:"STOCK_READBACK_COVERAGE_HOLD"};

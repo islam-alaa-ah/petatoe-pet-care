@@ -69,17 +69,20 @@ const ports={...inputs,now:()=>clock,usernameDigest:()=>digest,
  stockPolicy:()=>stockPolicy,stockScans:()=>{calls.push('scan');return {stores};},
  stockBalances:async()=>{calls.push('balance');return balance(liveBalance);}
 };
-const snap={plan,fingerprint:'test'};
-calls=[];check((await makeOperationEvidence(snap,ports,{absence:true})).reason,'PRE_SEND_MATCH','integrated preflight');
-check(calls[0],'scan','coverage before final inputs');check(calls.at(-1),'balance','balance last');
-liveBalance=1;check((await makeOperationEvidence(snap,ports,{absence:true})).reason,'EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD','stock changed');
-liveBalance=2;const expiring={...ports,stockBalances:async()=>{clock=t0+600000;return balance(2);}};
-check((await makeOperationEvidence(snap,expiring,{absence:true})).reason,'STOCK_PREFLIGHT_EVIDENCE_EXPIRED','expiry during last read');clock=t0;
-let sends=0,claims=0,readCount=0;
-const issue='test',ledger={...snap,plan:{...plan,issueRequestId:issue},scopeKey:'scope',operationId:'op',ledgerRevision:0,ledgerState:'reserved',reason:'STORED_PLAN_INTEGRITY_PASS'};
-const state={mode:'manual',controlledLive:true,revision:6,queueState:'awaiting_issue',ledger};
-const dispatch={status:()=>clone(state),build:()=>({}),reserve:()=>({state:'reserved',operationId:'op',fingerprint:'test'}),evidence:(s,o)=>{readCount++;liveBalance=readCount===1?2:1;return makeOperationEvidence(s,ports,o);},claim:()=>{claims++;},send:()=>{sends++;}};
-const stopped=await executeGeneral({actor:'test',issueId:issue,revision:6,action:'issue'},dispatch);
-check(stopped.reason,'EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD','second stock read');
-check(claims,0,'no claim');check(sends,0,'no send');check(readCount,2,'two preflight reads');
-console.log('P0927B '+passes+' PASS');
+// Invoice evidence does not call the stock balance, stock scans, or stock policy.
+const invoicePlan={...plan,intent:{...plan.intent,reference:'PETATOE-test'},paymentEvents:[{...plan.paymentEvents[0],reference:'PAY-test'}]};
+const snap={plan:invoicePlan,fingerprint:'test',operationId:'op',ledgerRevision:1};
+const forbidden=()=>{throw Error('invoice must not access stock');};
+const independent={...ports,stockBalances:forbidden,stockPolicy:forbidden,stockScans:forbidden};
+for(const n of [0,1,2,null]){liveBalance=n;calls=[];check((await makeOperationEvidence(snap,independent,{absence:true})).reason,'PRE_SEND_MATCH','invoice independent of stock '+n);check(calls.includes('balance'),false,'invoice never reads balance');}
+check((await makeOperationEvidence(snap,{...independent,productUnit:async()=>null},{absence:true})).reason,'EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD','invalid identity still blocks');
+check((await makeOperationEvidence(snap,{...independent,references:()=>({invoices:[{id:401}],payments:[]})},{absence:true})).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD','duplicate still blocks');
+const inv={...invoice,no:'900001',po_number:'PETATOE-test',summary_refund:0,summary_credit_note:0,InvoiceTax:[{value:15,invoice_value:37.5}]};
+const payment={id:'402',invoice_id:'401',transaction_id:'PAY-test'};
+const verified={...independent,references:()=>({invoices:[{id:'401'}],payments:[{id:'402'}]}),
+ documents:()=>({invoices:[inv],payments:[payment]}),verifyDocuments:()=>({invoiceContentMatch:true,paymentContentMatch:true,taxDetailMatch:true,electronicStatusValid:true}),
+ journals:(kind)=>[{id:kind==='invoice'?'501':'502',JournalTransaction:[]}],verifyJournals:()=>({financialPostingVerified:true})};
+for(const [raw,expected] of [[3,'3'],['1','1'],['4','4'],[null,null],['bad',null]]){inv.requisition_delivery_status=raw;const result=await makeOperationEvidence(snap,verified,{remoteId:'401'});check(result.reason,'REMOTE_PROOF_MATCH','invoice readback independent of dispatch');check(result.proof.inventoryDispatchPending,true,'deferred');check(result.proof.stockNotRequired,false,'not a service-only invoice');check(result.proof.inventoryPostingVerified,false,'never fake stock posting');check(result.proof.inventoryStoreId,'2','exact store');check(result.proof.remoteDeliveryStatus,expected,'delivery status');check(Object.hasOwn(result.proof,'inventoryEvidence'),false,'no fake evidence');}
+check((await makeOperationEvidence(snap,{...verified,verifyJournals:()=>({financialPostingVerified:false})},{remoteId:'401'})).reason,'JOURNAL_ACCOUNT_HOLD','financial posting still mandatory');
+check((await makeOperationEvidence(snap,{...verified,verifyDocuments:()=>({invoiceContentMatch:true,paymentContentMatch:true,taxDetailMatch:true,electronicStatusValid:false})},{remoteId:'401'})).reason,'ELECTRONIC_STATUS_HOLD','electronic status mandatory');
+console.log('P0927C '+passes+' PASS');

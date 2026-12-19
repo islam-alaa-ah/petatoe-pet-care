@@ -1,15 +1,15 @@
 {
-  "version": "18.56.172",
-  "build": 185772,
+  "version": "18.56.173",
+  "build": 185773,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "جاهزية فاتورة دفترة عند التأكيد",
-  "titleEn": "Daftra invoice readiness at confirmation",
+  "title": "فصل الفاتورة عن الصرف المخزني",
+  "titleEn": "Independent invoice and warehouse dispatch",
   "notes": [
-    "تتحقق الشاشة من الجاهزية تلقائيًا عند الفتح وبعد الحفظ، وتحافظ على مبلغ التحصيل بالهللات. إصدار الفاتورة يتطلب تأكيدك."
+    "تم فصل شرط توفر الرصيد وإثبات الصرف عن التحقق من الفاتورة المخزنية وإضافة قائمة الصرف للقراءة. تفعيل الفواتير المخزنية والصرف والتحويل ما زال قيد الاختبار."
   ],
   "notesEn": [
-    "Automatic checks on open and after saving. Collection amounts retain two decimals. Issuing still requires confirmation."
+    "Stock availability and dispatch evidence are separated from stock invoice verification. A read-only warehouse queue is available. Stock invoice release and warehouse write actions remain under test."
   ],
-  "cacheToken": "petatoe-pwa-18-56-172-invoice-review"
+  "cacheToken": "petatoe-pwa-18-56-173-inventory-split"
 }
