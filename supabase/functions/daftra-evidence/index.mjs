@@ -23,24 +23,36 @@ export function handler(env,fetcher=fetch,now=Date.now){
     body:JSON.stringify({p_nonce:nonce,p_action:action,p_payload:payload}),signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('RPC');return r.json();
   };
-  let claimed=false;
+  let claimed=false,stage='AUTH';
   try{
    if(await rpc('claim')!=='claimed')return reply('DENIED',403);
    claimed=true;
-   const credentials=Object.fromEntries(['client_id','client_secret','username','password'].map(k=>[k,env('DAFTRA_AUDIT_'+k.toUpperCase())]));
+   const credentials=Object.fromEntries(['client_id','client_secret','username','password'].map(k=>[k,env('DAFTRA_OAUTH_'+k.toUpperCase())]));
    const norm=x=>String(x??'').trim().toLowerCase();
-   if(!Object.values(credentials).every(x=>norm(x))||!norm(env('DAFTRA_OAUTH_USERNAME'))||
-    norm(credentials.username)===norm(env('DAFTRA_OAUTH_USERNAME')))return reply(await rpc('CONFIG_HOLD'));
+   if(!Object.values(credentials).every(x=>norm(x)))return reply(await rpc('CONFIG_HOLD'));
    const getToken=createSourceOAuth({getCredentials:()=>credentials,fetcher});
    const auth=await getToken();if(!auth.ok)throw Error('AUTH');
    const get=async path=>{
     const r=await fetcher('https://petatoecare.daftra.com/v2/api/entity/'+path,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+auth.token,Accept:'application/json'},signal:AbortSignal.timeout(8000)});
-    if(!r.ok)throw Error('READ');return limitedJson(r,2097152);
+    if(!r.ok){stage+='_'+r.status;throw Error('READ');}return limitedJson(r,2097152);
    };
-   const staff=(await get('staff/3/1')).data;
-   if(String(staff?.id)!=='3'||String(staff.branch_id)!=='1'||String(staff.active)!=='1'||String(staff.role_id)!=='4'||!norm(staff.email_address)||norm(staff.email_address)===norm(credentials.username))throw Error('STAFF');
-   const identity=createHash('sha256').update(norm(staff.email_address)).digest('hex');
-   const ids=new Set(),permissions=[];let total,pages;
+   const failures=[];
+   let identity;
+   try{
+   stage='STAFF';const body=await get('staff/3/1');
+   const data=body?.data??body;
+   const staff=Array.isArray(data)?(data.length===1?data[0]:null):(data.staff??data.Staff??data);
+   const check=(ok,field)=>{if(!ok){stage='STAFF_'+field;throw Error('STAFF');}};
+   check(String(staff?.id)==='3','ID');
+   check(String(staff.branch_id)==='1','BRANCH');
+   check(staff.active===true||String(staff.active)==='1','ACTIVE');
+   check(String(staff.role_id)==='4','ROLE');
+   check(norm(staff.email_address)&&norm(staff.email_address)===norm(credentials.username),'IDENTITY');
+   identity=createHash('sha256').update(norm(staff.email_address)).digest('hex');
+   }catch{failures.push(stage);}
+   const permissions=[];
+   try{
+   stage='ROLE';const ids=new Set();let total,pages;
    for(let page=1;page<=30;page++){
     const b=await get('role_permission/list/1?page='+page+'&per_page=100'),p=b.pagination??b;
     total??=Number(p.total);pages??=Number(p.last_page);
@@ -52,18 +64,22 @@ export function handler(env,fetcher=fetch,now=Date.now){
     if(page===pages)break;
    }
    if(!Number.isSafeInteger(pages)||pages<1||ids.size!==total||permissions.length<6)throw Error('INCOMPLETE');
+   }catch{failures.push(stage);}
    const transport=createPaidServiceTransport({getToken,readJson:limitedJson,fetcher:(url,opts)=>{
     if((opts?.method??'GET')!=='GET')throw Error('READ_ONLY');
     return fetcher(url,opts);
    }});
-   const linked=await transport.readBranchLinkedDocuments();
-   const stores=await Promise.all(['1','2','3'].map(async id=>canonicalStockCoverage(id,await transport.readStockCoverage(id))));
-   const result=await rpc('save',{identity,permissions,refunds:canonicalLinkedRows(linked.refunds,6),credits:canonicalLinkedRows(linked.credits,5),stores});
+   let linked,stores;
+   try{linked=await transport.readBranchLinkedDocuments();}catch{failures.push('LINKED');}
+   try{stores=await Promise.all(['1','2','3'].map(async id=>canonicalStockCoverage(id,await transport.readStockCoverage(id))));
+   }catch{failures.push('STOCK');}
+   if(failures.length){stage=failures.join('_');throw Error('INCOMPLETE');}
+   stage='SAVE';const result=await rpc('save',{source:'integration_readback',identity,permissions,refunds:canonicalLinkedRows(linked.refunds,6),credits:canonicalLinkedRows(linked.credits,5),stores});
    if(result!=='VERIFIED')return reply(await rpc('BASELINE_HOLD'));
    return reply(result);
   }catch{
    if(claimed)await rpc('READ_HOLD').catch(()=>{});
-   return reply('READ_HOLD',503);
+   return reply('READ_HOLD_'+stage,503);
   }
  };
 }
