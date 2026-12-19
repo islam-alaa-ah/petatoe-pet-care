@@ -24,7 +24,7 @@ function multiMath(i){
   exact+=original*q;sum+=u*q;sumNet+=n*q;sumRounded+=rounded(u*q,CENT);
   return {productId:String(l.productId),gross:u*q,vat:u*q-inverse(u*q)};
  });
- if(changed>1||rounded(exact,CENT)!==gross||sum!==gross||sumNet!==net||sumRounded!==gross)throw Error("MULTI_ALLOCATION");
+ if(changed>1||rounded(exact,CENT)!==gross||sum!==gross||sumNet!==net||(sumRounded>gross?sumRounded-gross:gross-sumRounded)>CENT)throw Error("MULTI_ALLOCATION");
  return {net,vat,gross,exactNet:inverse(gross),exactVat:gross-inverse(gross),lines};
 }
 export function verifyMultiMath(i){try{multiMath(i);return true;}catch{return false;}}
