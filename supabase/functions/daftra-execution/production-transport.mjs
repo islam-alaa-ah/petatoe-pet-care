@@ -224,11 +224,22 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(rows.length!==first.total||new Set(rows.map(r=>r.id)).size!==rows.length||new Set(rows.map(r=>r.productId)).size!==rows.length)throw Error("BALANCE_COUNT_HOLD");
   return {rows:rows.filter(r=>ids.has(r.productId)),storeId:store,readComplete:true,dispatchAllowed:false};
  }
+ async function readProductUnitIdentity(productId){
+  const n=id(productId),fields=["id","branch_id","type","status","deactivate","track_stock","tax1","tax2","tracking_type","unit_template_id","default_retail_factor_id","default_buy_factor_id"];
+  const u=makeURL("/v2/api/entity/products/list/1",origin);if(u.origin!==origin)throw Error("PRODUCT_UNIT_ROUTE_HOLD");
+  for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"1","filter[id][equal]":n}))u.searchParams.set(k,v);
+  for(const k of fields)u.searchParams.append("fields[]","products."+k);
+  const response=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+  if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("PRODUCT_UNIT_HTTP_HOLD");}
+  const x=await readJson(response,262144),p=x?.pagination??x,r=x?.data?.[0];
+  if(!x||x.success===false||x.result==="failed"||Number(x.code)>=400||!Array.isArray(x.data)||x.data.length!==1||count(p.current_page)!==1||count(p.last_page)!==1||count(p.per_page)!==1||count(p.total)!==1||count(p.from)!==1||count(p.to)!==1||!r||!same(r.id,n)||!same(r.branch_id,1)||!fields.every(k=>Object.hasOwn(r,k)))throw Error("PRODUCT_UNIT_SCHEMA_HOLD");
+  return Object.fromEntries(fields.map(k=>[k,r[k]]));
+ }
  async function reviewStockChain(expected,invoice){
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

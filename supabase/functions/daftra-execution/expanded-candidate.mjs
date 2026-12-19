@@ -1,0 +1,33 @@
+// P09.19C: server-derived item payload rehearsal. No write or posting authority.
+export function reviewExpandedCandidate(preview,products,balance){
+ const stop=(reason,extra={})=>({status:"HOLD",reason,dispatchAllowed:false,financialApproved:false,inventoryPostingVerified:false,writeAttempts:0,...extra});
+ try{
+  const id=x=>typeof x==="string"&&/^[1-9]\d{0,14}$/.test(x),eq=(a,b)=>String(a)===String(b);
+  const money=n=>{if(typeof n!=="number"||!Number.isFinite(n)||n<=0||n>10000000000||Math.abs(n*100-Math.round(n*100))>0.0001)throw Error("AMOUNT");return BigInt(Math.round(n*100));};
+  const p=preview;
+  if(p?.status!=="PREVIEW_ONLY"||p.branchId!=="1"||!id(p.storeId)||!id(p.sourceId)||p.dispatchAllowed!==false||p.financialApproved!==false||p.writeAttempts!==0||!Array.isArray(p.invoiceLines)||!Array.isArray(p.itemBasis)||p.invoiceLines.length<1||p.invoiceLines.length>100||p.invoiceLines.length!==p.itemBasis.length)return stop("EXPANDED_SCOPE_HOLD");
+  const gross=money(p.gross),net=money(p.net),vat=money(p.vat);let sum=0n,base=0n;
+  const demand=new Map(),items=[];
+  let unitHolds=0,mappingHolds=0;
+  for(let n=0;n<p.invoiceLines.length;n++){
+   const l=p.invoiceLines[n],b=p.itemBasis[n];
+   if(!id(l.productId)||!Number.isSafeInteger(l.quantity)||l.quantity<1||l.quantity>999999||typeof l.stock!=="boolean"||l.taxId!==1||!eq(l.storeId,p.storeId)||l.productId!==b.productId||l.quantity!==b.quantity||l.stock!==b.stock||!["1","2"].includes(b.expectedType))return stop("EXPANDED_LINE_HOLD");
+   const u=money(l.grossUnit),v=money(b.netUnit),q=BigInt(l.quantity);
+   if((v*115n+50n)/100n!==u||(u*q*100n+57n)/115n!==v*q)return stop("EXPANDED_ROUNDING_HOLD");
+   sum+=u*q;base+=v*q;
+   const matches=products.filter(x=>eq(x.id,l.productId));
+   const r=matches[0],has=k=>r&&Object.hasOwn(r,k);
+   if(matches.length!==1||!["id","branch_id","type","status","deactivate","track_stock","tax1","tax2","tracking_type"].every(has)||!eq(r.branch_id,1)||!eq(r.type,b.expectedType)||!eq(r.status,0)||!(eq(r.deactivate,0)||(["253","254"].includes(l.productId)&&r.deactivate===null&&!l.stock&&b.expectedType==="2"))||!eq(r.tax1,1)||!(r.tax2===null||eq(r.tax2,0))||r.tracking_type!=="quantity_only"||(l.stock?(!eq(r.track_stock,1)||b.expectedType!=="1"):!(r.track_stock===null||eq(r.track_stock,0))))mappingHolds++;
+   else if(!["unit_template_id","default_retail_factor_id","default_buy_factor_id"].every(has)||r.unit_template_id!==null||r.default_retail_factor_id!==null||r.default_buy_factor_id!==null)unitHolds++;
+   if(l.stock)demand.set(l.productId,(demand.get(l.productId)||0)+l.quantity);
+   items.push({product_id:Number(l.productId),quantity:l.quantity,unit_price:l.grossUnit,tax1:1,tax2:null,store_id:Number(p.storeId)});
+  }
+  if(sum!==gross||base!==net||net+vat!==gross||vat!==(net*15n+50n)/100n)return stop("EXPANDED_TOTAL_HOLD");
+  let missing=0,short=0;
+  if(demand.size){
+   if(balance?.readComplete!==true||balance.storeId!==p.storeId||!Array.isArray(balance.rows))return stop("EXPANDED_BALANCE_READ_HOLD",{mappingHolds,unitHolds});
+   for(const [key,q] of demand){const rows=balance.rows.filter(x=>x.productId===key&&x.storeId===p.storeId);const value=rows[0]?.balance;if(rows.length!==1||!["string","number"].includes(typeof value)||!/^[-]?\d{1,12}(?:\.\d{1,12})?$/.test(String(value))||!Number.isFinite(Number(value))||Number(value)<0)missing++;else if(Number(value)<q)short++;}
+  }
+  return {...stop(mappingHolds?"EXPANDED_MAPPING_HOLD":unitHolds?"EXPANDED_UNIT_HOLD":missing||short?"EXPANDED_STOCK_HOLD":"EXPANDED_CANDIDATE_MATCH",{mappingHolds,unitHolds,missingStock:missing,insufficientStock:short,stockProductCount:demand.size,lineCount:items.length,stockLines:p.invoiceLines.filter(x=>x.stock).length,serviceLines:p.invoiceLines.filter(x=>!x.stock).length,net:p.net,vat:p.vat,gross:p.gross,payloadShapeVerified:true,liveBalanceRead:demand.size>0}),status:mappingHolds||unitHolds||missing||short?"HOLD":"PREVIEW_ONLY"};
+ }catch{return stop("EXPANDED_CANDIDATE_HOLD");}
+}

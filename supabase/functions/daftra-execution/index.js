@@ -1,3 +1,4 @@
+import {reviewExpandedCandidate} from './expanded-candidate.mjs';
 import {verifyHistoricalLinkedCoverage,canonicalLinkedRows} from './historical-linked-coverage.mjs';
 import {generalHandler,makeOperationEvidence} from './general-execution.mjs';
 import {collectResource} from './catalog-snapshot.mjs';
@@ -127,12 +128,34 @@ function generalPorts(args){
  const evidencePorts={catalog,accounts:plan=>Promise.all([["sales","0"],["income_tax","1"],["treasury",plan.paymentEvents[0].treasuryId],["client",plan.intent.clientId]].map(([k,id])=>transport.readAccountsByEntity(k,id))),coverage:()=>rpc("daftra_p0915_dispatch_coverage",{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),branch:()=>transport.readBranchLinkedDocuments(),linked:i=>transport.readLinkedDocuments(i),references:p=>transport.readReferenceDocuments(p),documents:i=>transport.readDocuments(i),customer:id=>transport.readClientIdentity(id),journals:(k,id)=>transport.readJournalHeaders(k,id),usernameDigest,canonical:canonicalLinkedRows,verifyDocuments:verifyDocumentEvidence,verifyJournals:verifyPaidServiceJournals};
  return {status:a=>port("status",a),preview:a=>port("preview",a),reserve:a=>port("reserve",a),claim:a=>port("claim",a),consume:a=>port("consume",a),build:buildDynamicPayload,evidence:(s,o)=>makeOperationEvidence(s,evidencePorts,o),send:(...a)=>transport.sendOnce(...a),commit:(a,l,proof)=>rpc("daftra_p0915_commit_verified",{p_actor:a.actor,p_issue:a.issueId,p_settings_revision:a.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:proof})};
 }
-const handler=(body,token)=>["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+async function expandedPreviewHandler(body,token){
+ const stop=(reason,http=200)=>({http,data:{buildTag:"P0919C_EXPANDED_PREVIEW",status:"HOLD",reason,writeAttempts:0,dispatchAllowed:false,financialApproved:false,inventoryPostingVerified:false}});
+ const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
+ if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return stop("AUTH_REQUIRED",401);
+ if(!body||Object.keys(body).sort().join(",")!=="action,groupVisitIds,lines,requestId,scopeSha256,visitId"||!uuid(body.requestId)||!uuid(body.visitId)||!/^[a-f0-9]{64}$/.test(body.scopeSha256??"")||!Array.isArray(body.groupVisitIds)||body.groupVisitIds.length<1||body.groupVisitIds.length>100||!body.groupVisitIds.every(uuid)||new Set(body.groupVisitIds).size!==body.groupVisitIds.length||!body.groupVisitIds.includes(body.visitId)||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>100||body.lines.some(x=>!x||Object.keys(x).sort().join(",")!=="executedQuantity,requestServiceId,scheduledQuantity"||!uuid(x.requestServiceId)||![x.executedQuantity,x.scheduledQuantity].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=999999))||new Set(body.lines.map(x=>x.requestServiceId)).size!==body.lines.length)return stop("INPUT_HOLD",400);
+ try{
+  const {anon}=config(),actor=await authenticateGeneral(token);
+  if(!uuid(actor))return stop("DENIED",403);
+  const review=()=>call("/rest/v1/rpc/daftra_p0915_review_handoff",{token,key:anon,body:{p_request:body.requestId,p_visit:body.visitId,p_expected_visit_ids:body.groupVisitIds,p_lines:body.lines}});
+  const valid=r=>r?.code==="P090607B_HANDOFF_REVIEW"&&r.requestId===body.requestId&&r.visitId===body.visitId&&r.scopeReady===true&&r.scopeSha256===body.scopeSha256&&r.dispatchAllowed===false&&r.writeAttempts===0;
+  const a=await review(),p=a?.expandedPreview;if(!valid(a)||p?.status!=="PREVIEW_ONLY"||!Array.isArray(p.invoiceLines)||p.invoiceLines.length<1||p.invoiceLines.length>100)return stop("EXPANDED_SCOPE_HOLD");
+  const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
+  const ids=[...new Set(p.invoiceLines.map(x=>x.productId))],stock=[...new Set(p.invoiceLines.filter(x=>x.stock===true).map(x=>x.productId))],products=[];
+  // Avoid a long or unbounded remote request. No financial operation is started.
+  if(ids.length>20)return stop("EXPANDED_READ_LIMIT_HOLD");
+  const balancePromise=stock.length?transport.readCurrentStockBalances(p.storeId,stock).catch(()=>null):Promise.resolve(null);
+  for(let i=0;i<ids.length;i+=4){const rows=await Promise.all(ids.slice(i,i+4).map(id=>transport.readProductUnitIdentity(id).catch(()=>null)));products.push(...rows.filter(Boolean));}
+  const balance=await balancePromise,b=await review();
+  if(!valid(b)||a.revision!==b.revision||JSON.stringify(p)!==JSON.stringify(b.expandedPreview))return stop("EXPANDED_SCOPE_CHANGED");
+  return {http:200,data:{buildTag:"P0919C_EXPANDED_PREVIEW",scopeSha256:body.scopeSha256,...reviewExpandedCandidate(p,products,balance)}};
+ }catch{return stop("EXPANDED_READ_HOLD");}
+}
+const handler=(body,token)=>body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});
  const failure={status:"HOLD",reason:"INPUT_HOLD",writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false};
  if(req.method!=="POST")return reply(failure,405);
- if(!req.headers.get("content-type")?.toLowerCase().includes("application/json")||Number(req.headers.get("content-length")||0)>1024)return reply(failure,400);
- try{const body=await limitedJson(req,1024);const r=await handler(body,req.headers.get("authorization"));return reply(r.data,r.http);}catch{return reply(failure,400);}
+ if(!req.headers.get("content-type")?.toLowerCase().includes("application/json")||Number(req.headers.get("content-length")||0)>32768)return reply(failure,400);
+ try{const body=await limitedJson(req,32768);if(body?.action!=="expanded_preview"&&JSON.stringify(body).length>1024)return reply(failure,400);const r=await handler(body,req.headers.get("authorization"));return reply(r.data,r.http);}catch{return reply(failure,400);}
 });
