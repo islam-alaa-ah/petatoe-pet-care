@@ -51,7 +51,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   return {invoices,payments};
  }
  async function readJournalHeaders(type,remoteId){
-  if(!["invoice","invoice_payment"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
+  if(!["invoice","invoice_payment","requisition"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
   const n=id(remoteId);
   return list("/api2/journals.json","Journal",{entity_type:type,entity_id:n},true,r=>r.entity_type===type&&same(r.entity_id,n));
  }
@@ -125,7 +125,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   throw Error("ACCOUNT_DETAIL_HOLD");
  }
  async function readAccountsByEntity(entity,entityId){
-  if(!["sales","income_tax","treasury","client"].includes(entity)||!/^\d{1,15}$/.test(String(entityId))||(String(entityId)==="0")!==(entity==="sales"))throw Error("ACCOUNT_ENTITY_SCOPE_HOLD");
+  if(!["sales","income_tax","treasury","client","sales_cost","store"].includes(entity)||!/^\d{1,15}$/.test(String(entityId))||(String(entityId)==="0")!==["sales","sales_cost"].includes(entity))throw Error("ACCOUNT_ENTITY_SCOPE_HOLD");
   const fields=["id","entity_type","entity_id","type","branch_id","is_hidden","journal_cat_id"];
   // Native entity list contract: direct rows and Laravel pagination. Entity keys
   // are server-owned candidates, never supplied by the browser.
@@ -164,7 +164,66 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{const x=await request("/api2/clients/"+n+".json",{},{}),r=x.data?.Client;if(r&&same(r.id,n)&&same(r.branch_id,1))return {id:String(r.id),branch_id:"1"};}catch{}
   return null;
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,sendOnce});
+ // Read-only stock ports. No create-requisition route, even on absence.
+ async function readStockPages(path,field,params,limit,valid){
+  const maxPages=30;
+  async function get(page){
+   const x=await request(path,{...params,page,limit},{oauth:true}),p=x.pagination;
+   if(!p||!Object.hasOwn(p,"prev")||!Object.hasOwn(p,"next"))throw Error("STOCK_PAGES_HOLD");
+   const total=count(p.total_results),pages=count(p.page_count),n=count(p.page);
+   if(total===0&&page===1&&[0,1].includes(n)&&[0,1].includes(pages)&&p.next===null&&p.prev===null&&(!x.data||Array.isArray(x.data)&&x.data.length===0))return {total,pages:1,rows:[]};
+   // Requisition list may ignore requested limit. Require complete declared pages,
+   // exact total and unique IDs across the scan, not an assumed page size.
+   if(n!==page||pages<1||pages>maxPages||page>pages||!Array.isArray(x.data)||!x.data.length||x.data.length>100||(page===1?p.prev!==null:typeof p.prev!=="string")||(page===pages?p.next!==null:typeof p.next!=="string"))throw Error("STOCK_PAGES_HOLD");
+   return {total,pages,rows:x.data.map(z=>{const r=z?.[field];if(!r||!same(r.branch_id,1)||!id(r.id)||!valid(r))throw Error("STOCK_ROW_HOLD");return r;})};
+  }
+  const first=await get(1),rows=[...first.rows];
+  for(let page=2;page<=first.pages;page++){
+   const x=await get(page);if(x.total!==first.total||x.pages!==first.pages)throw Error("STOCK_PAGE_CHANGED");rows.push(...x.rows);
+  }
+  if(rows.length!==first.total||new Set(rows.map(x=>id(x.id))).size!==rows.length)throw Error("STOCK_COUNT_HOLD");
+  return rows;
+ }
+ async function readStockChain(invoiceId,storeId){
+  const inv=id(invoiceId),store=id(storeId);
+  const [headers,moves]=await Promise.all([
+   readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>same(r.store_id,store)||(String(r.type)==="3"&&String(r.to_store_id)===store)),
+   readStockPages("/api2/stock_transactions","StockTransaction",{store_id:store},20,r=>same(r.store_id,store))
+  ]);
+  const candidates=headers.filter(r=>String(r.order_id)===inv&&String(r.order_type)==="3");
+  let journals=null,accounts=null;
+  if(candidates.length===1){
+   const n=id(candidates[0].id);
+   const [detail,j,ac,st]=await Promise.all([request("/api2/requisitions/"+n+".json",{},{oauth:true}),readJournalHeaders("requisition",n),readAccountsByEntity("sales_cost","0"),readAccountsByEntity("store",store)]);
+   const r=detail.data?.Requisition;
+   if(!r||!same(r.id,n)||!same(r.order_id,inv)||!same(r.store_id,store)||!same(r.branch_id,1)||String(r.order_type)!=="3"||String(r.status)!==String(candidates[0].status)||String(r.type)!==String(candidates[0].type)||r.date!==candidates[0].date)throw Error("STOCK_REQUISITION_CHANGED");
+   if(Object.hasOwn(detail.data,"RequisitionItem")){if(Object.hasOwn(r,"RequisitionItem"))throw Error("STOCK_ASSOCIATION_HOLD");r.RequisitionItem=detail.data.RequisitionItem;}
+   headers[headers.findIndex(x=>same(x.id,n))]=r;
+   journals={complete:true,rows:j};accounts={cost:ac.rows?.length===1?ac.rows[0]:null,store:st.rows?.length===1?st.rows[0]:null};
+  }
+  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves},journals,accounts};
+ }
+ async function readCurrentStockBalances(storeId,productIds){
+  const store=id(storeId);if(!Array.isArray(productIds)||productIds.length<1||productIds.length>100)throw Error("BALANCE_SCOPE_HOLD");
+  const ids=new Set(productIds.map(id)),fields=["id","product_id","store_id","balance"];
+  const readPage=async page=>{
+   const u=makeURL("/v2/api/entity/store_stock_balance/list/1",origin);if(u.origin!==origin)throw Error("BALANCE_ROUTE_HOLD");
+   for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:String(page),per_page:"200","filter[store_id][equal]":store}))u.searchParams.set(k,v);
+   for(const k of fields)u.searchParams.append("fields[]","store_stock_balance."+k);
+   const r=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+   if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("BALANCE_HTTP_HOLD");}
+   const x=await readJson(r,2097152),p=x?.pagination??x;
+   if(!x||x.success===false||x.result==="failed"||Number(x.code)>=400||!Array.isArray(x.data)||count(p.current_page)!==page||count(p.per_page)!==200)throw Error("BALANCE_SCHEMA_HOLD");
+   const total=count(p.total),pages=count(p.last_page);
+   if(pages!==Math.max(1,Math.ceil(total/200))||pages>30||page>pages||x.data.length!==Math.min(200,total-(page-1)*200)||(total===0?(p.from!==null||p.to!==null):(count(p.from)!==(page-1)*200+1||count(p.to)!==(page-1)*200+x.data.length)))throw Error("BALANCE_PAGE_HOLD");
+   return {total,pages,rows:x.data.map(z=>{if(!z||!same(z.store_id,store)||!id(z.id)||!id(z.product_id)||!["string","number"].includes(typeof z.balance)||!/^[-]?\d{1,12}(?:\.\d{1,12})?$/.test(String(z.balance)))throw Error("BALANCE_ROW_HOLD");return {id:id(z.id),productId:id(z.product_id),storeId:store,balance:String(z.balance)};})};
+  };
+  const first=await readPage(1),rows=[...first.rows];
+  for(let page=2;page<=first.pages;page++){const x=await readPage(page);if(x.total!==first.total||x.pages!==first.pages)throw Error("BALANCE_PAGE_CHANGED");rows.push(...x.rows);}
+  if(rows.length!==first.total||new Set(rows.map(r=>r.id)).size!==rows.length||new Set(rows.map(r=>r.productId)).size!==rows.length)throw Error("BALANCE_COUNT_HOLD");
+  return {rows:rows.filter(r=>ids.has(r.productId)),storeId:store,readComplete:true,dispatchAllowed:false};
+ }
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
