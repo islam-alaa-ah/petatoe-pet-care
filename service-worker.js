@@ -328,7 +328,9 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
-      return (await (await caches.open(RUNTIME_CACHE)).match(request)) || new Response("",{status:503,statusText:"Current financial UI unavailable"});
+      return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
+        (url.searchParams.get("v")==="P0922-R2" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        new Response("",{status:503,statusText:"Current financial UI unavailable"});
     })());
     return;
   }
