@@ -1,3 +1,4 @@
+import {reviewFixedDiscountCandidate} from './fixed-discount-v3.mjs';
 import {reviewPrecisionContract} from './financial-v3-preview.mjs';
 // P09.20A: read-only gross discount and customer identity contract. No write authority.
 export function reviewGrossDiscount(request,lines,visitLines,collection){
@@ -110,6 +111,7 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
    if(a?.requestNumber!==body.requestNumber||a?.scopeReady!==true)return out("APPOINTMENT_SCOPE_HOLD");
    const discount=reviewGrossDiscount(a.request,a.lines,a.visitLines,a.collection);
    const precision=reviewPrecisionContract(discount,a.lines);
+   const fixedDiscount=reviewFixedDiscountCandidate(precision,a.lines);
    let customer;try{
     const observedFrom=new Date().toISOString(),coverage=await readCustomers(),canonical=canonicalCustomerCoverage(coverage);
     const sha256=await digest(JSON.stringify(canonical));
@@ -118,7 +120,7 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
    }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    const b=await readScope(body.requestNumber);if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
-   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,customer});
+   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,fixedDiscount,customer});
   }catch{return out("APPOINTMENT_READ_HOLD");}
  };
 }

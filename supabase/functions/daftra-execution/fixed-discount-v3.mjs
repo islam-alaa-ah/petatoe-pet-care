@@ -39,3 +39,16 @@ export function verifyFixedDiscountArithmetic(expected,header,rows,taxes){
   return {reason:"FIXED_GROSS_DISCOUNT_ARITHMETIC_MATCH",mathVerified:true,taxDetailMatch:true,dispatchAllowed:false,financialApproved:false};
  }catch{return hold("DISCOUNT_SCHEMA_HOLD");}
 }
+
+export function reviewFixedDiscountCandidate(precision,lines){
+ const hold=reason=>({contract:"P0920_FIXED_GROSS_DISCOUNT_V3",status:"HOLD",reason,dispatchAllowed:false,financialApproved:false,writeAttempts:0});
+ try{
+  if(precision?.mathVerified!==true||precision.pricePrecision!=="UNIT_2DP"||precision.headerDiscountKind!=="fixed_gross_amount"||!Array.isArray(lines)||lines.length!==1)return hold("FIXED_DISCOUNT_SCOPE_HOLD");
+  const t=precision.totals,l=lines[0];
+  if(!/^[1-9]\d{0,5}$/.test(String(l.quantity)))return hold("QUANTITY_HOLD");
+  const n=exactDiscountCents(l.unit_price),q=BigInt(l.quantity),u=(n*115n+50n)/100n,d=exactDiscountCents(t.grossDiscount),gross=exactDiscountCents(t.gross),net=exactDiscountCents(t.net),vat=exactDiscountCents(t.vat);
+  if(n<=0n||d<=0n||gross<=0n||u*q!==exactDiscountCents(t.grossBeforeDiscount)||u*q-d!==gross||net+vat!==gross||net!==(gross*100n+57n)/115n||vat!==(net*15n+50n)/100n)return hold("TOTAL_HOLD");
+  const fmt=v=>`${v/100n}.${String(v%100n).padStart(2,"0")}`;
+  return {...hold("FIXED_DISCOUNT_CANDIDATE_MATH_MATCH"),status:"PREVIEW_ONLY",mathVerified:true,quantityRecorded:precision.quantitiesRecorded===true,requiresFrozenPlan:true,requiresNonStockMapping:true,remoteWriteSchemaVerified:false,invoiceFields:{discount_amount:fmt(d)},unitPrice:fmt(u),quantity:String(q),paymentAmount:fmt(gross),net:fmt(net),vat:fmt(vat)};
+ }catch{return hold("FIXED_DISCOUNT_CANDIDATE_HOLD");}
+}
