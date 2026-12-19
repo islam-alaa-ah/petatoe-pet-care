@@ -1,3 +1,4 @@
+import {expandedCatalogMatches,verifyExpandedInputs,verifyExpandedCoverage,unitMatchesPlan} from './expanded-execution.mjs';
 // Scoped production execution. No client-supplied payload, proof, mapping, or remote IDs.
 function scopedCatalog(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],l=i?.lines?.[0],eq=(a,b)=>String(a)===String(b);
@@ -28,11 +29,19 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
  try{
   const plan=snapshot.plan,i=plan.intent,e=plan.paymentEvents[0],same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
   const [resources,groups,policy,branch,client,references,documents,customer]=await Promise.all([ports.catalog(),ports.accounts(plan),ports.coverage(),ports.branch(),ports.linked(i),ports.references(plan),ports.documents(i),ports.customer(i.clientId)]);
-  if(!scopedCatalog(plan,resources)||!customer||!same(customer.id,i.clientId)||String(customer.branch_id)!=="1")return {reason:"CURRENT_MAPPING_HOLD"};
+  const expanded=plan.schemaVersion===2;
+  if(!(expanded?expandedCatalogMatches(plan,resources):scopedCatalog(plan,resources))||!customer||!same(customer.id,i.clientId)||String(customer.branch_id)!=="1")return {reason:"CURRENT_MAPPING_HOLD"};
   const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
+  if(expanded&&!(await verifyExpandedInputs(plan,ports,{absence})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
+   if(expanded){
+    const policy=await ports.stockPolicy();if(policy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
+    const scan=await ports.stockScans(i);
+    const proof=await verifyExpandedCoverage(policy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now});
+    if(!proof?.independentCoverageVerified)return {reason:"STOCK_ADMIN_COVERAGE_HOLD"};
+   }
    // Same-day existing invoice/payment is a manual-review blocker in the initial scope.
    if(references.invoices.length||references.payments.length||documents.invoices.length||documents.payments.length)return {reason:"REMOTE_DUPLICATE_OR_SAME_DAY_HOLD"};
    return {reason:"PRE_SEND_MATCH",fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};
@@ -44,7 +53,7 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if(!same(references.invoices[0].id,inv.id)||!same(references.payments[0].id,pay.id)||!same(pay.invoice_id,inv.id)||(remoteId!==null&&!same(remoteId,inv.id))||(snapshot.remoteId!=null&&!same(snapshot.remoteId,inv.id))||documents.payments.filter(x=>same(x.invoice_id,inv.id)).length!==1)return {reason:"REMOTE_DOCUMENT_ID_HOLD"};
   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id)))return {reason:"LINKED_DOCUMENT_PRESENT"};
   const zero=x=>["number","string"].includes(typeof x)&&/^0+(?:\.0+)?$/.test(String(x));
-  if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>x.unit_factor!=null||x.unit_factor_id!=null)||!Array.isArray(inv.InvoiceTax)||inv.InvoiceTax.length!==1||Number(inv.InvoiceTax[0].value)!==15||Number(inv.InvoiceTax[0].invoice_value)!==Number(i.vat))return {reason:"TAX_OR_LINK_SUMMARY_HOLD"};
+  if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>expanded?!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id))):x.unit_factor!=null||x.unit_factor_id!=null)||!Array.isArray(inv.InvoiceTax)||inv.InvoiceTax.length!==1||Number(inv.InvoiceTax[0].value)!==15||Number(inv.InvoiceTax[0].invoice_value)!==Number(i.vat))return {reason:"TAX_OR_LINK_SUMMARY_HOLD"};
   const scope={reason:"DISPATCH_READBACK_CANDIDATE",dispatchAllowed:false,snapshot:{...snapshot,remoteId:String(inv.id)}};
   const env=(k,x)=>({result:"successful",code:200,data:{[k]:x}});
   const d=ports.verifyDocuments(scope,env("Invoice",inv),env("InvoicePayment",pay));
@@ -55,7 +64,16 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   const ij=normalize(ijs[0]),pj=normalize(pjs[0]);
   const j=ports.verifyJournals({accountMappingVerified:true,branchId:"1",currency:"SAR",executionDate:i.executionDate,net:i.net,vat:i.vat,gross:i.gross,accounts,invoiceId:String(inv.id),paymentId:String(pay.id)},ij,pj);
   if(j.financialPostingVerified!==true)return {reason:"JOURNAL_ACCOUNT_HOLD"};
-  return {reason:"REMOTE_PROOF_MATCH",proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),remotePayment:Number(pay.id),invoiceJournal:Number(ij.id),paymentJournal:Number(pj.id),remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,stockNotRequired:true,electronicStatus:"Valid",linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
+  let inventory={stockNotRequired:true};
+  if(expanded){
+   const policy=await ports.stockPolicy();if(policy?.adminVerified!==true||!/^[a-f0-9]{64}$/.test(policy.evidenceSha256??""))return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
+   const scan=await ports.stockScans(i,inv),proof=await verifyExpandedCoverage(policy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now,invoice:inv,chain:scan.chain});
+   if(!proof?.independentCoverageVerified)return {reason:"STOCK_READBACK_COVERAGE_HOLD"};
+   const needed=i.lines.some(l=>l.stock===true);
+   if(needed&&!proof.inventoryEvidence)return {reason:"STOCK_READBACK_HOLD"};
+   inventory={stockNotRequired:!needed,expandedCoverageVerified:true,expandedCoverageSha256:policy.evidenceSha256,...(needed?{inventoryPostingVerified:true,inventoryEvidence:proof.inventoryEvidence}:{})};
+  }
+  return {reason:"REMOTE_PROOF_MATCH",proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),remotePayment:Number(pay.id),invoiceJournal:Number(ij.id),paymentJournal:Number(pj.id),remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:"Valid",linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
  }catch{return {reason:"OPERATION_EVIDENCE_HOLD"};}
 }
 export async function executeGeneral({actor,issueId,revision,action},ports){

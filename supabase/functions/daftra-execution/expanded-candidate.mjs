@@ -1,5 +1,5 @@
 // P09.19C: server-derived item payload rehearsal. No write or posting authority.
-export function reviewExpandedCandidate(preview,products,balance){
+export function reviewExpandedCandidate(preview,products,balance,{checkBalance=true}={}){
  const stop=(reason,extra={})=>({status:"HOLD",reason,dispatchAllowed:false,financialApproved:false,inventoryPostingVerified:false,writeAttempts:0,...extra});
  try{
   const id=x=>typeof x==="string"&&/^[1-9]\d{0,14}$/.test(x),eq=(a,b)=>String(a)===String(b);
@@ -34,10 +34,10 @@ export function reviewExpandedCandidate(preview,products,balance){
   }
   if(sum!==gross||base!==net||net+vat!==gross||vat!==(net*15n+50n)/100n)return stop("EXPANDED_TOTAL_HOLD");
   let missing=0,short=0;
-  if(demand.size){
+  if(demand.size&&checkBalance){
    if(balance?.readComplete!==true||balance.storeId!==p.storeId||!Array.isArray(balance.rows))return stop("EXPANDED_BALANCE_READ_HOLD",{mappingHolds,unitHolds});
    for(const [key,q] of demand){const rows=balance.rows.filter(x=>x.productId===key&&x.storeId===p.storeId);const value=rows[0]?.balance;if(rows.length!==1||!["string","number"].includes(typeof value)||!/^[-]?\d{1,12}(?:\.\d{1,12})?$/.test(String(value))||!Number.isFinite(Number(value))||Number(value)<0)missing++;else if(Number(value)<q)short++;}
   }
-  return {...stop(mappingHolds?"EXPANDED_MAPPING_HOLD":unitHolds?"EXPANDED_UNIT_HOLD":missing||short?"EXPANDED_STOCK_HOLD":"EXPANDED_CANDIDATE_MATCH",{mappingHolds,unitHolds,missingStock:missing,insufficientStock:short,stockProductCount:demand.size,lineCount:items.length,stockLines:p.invoiceLines.filter(x=>x.stock).length,serviceLines:p.invoiceLines.filter(x=>!x.stock).length,net:p.net,vat:p.vat,gross:p.gross,payloadShapeVerified:true,liveBalanceRead:demand.size>0}),status:mappingHolds||unitHolds||missing||short?"HOLD":"PREVIEW_ONLY"};
+  return {...stop(mappingHolds?"EXPANDED_MAPPING_HOLD":unitHolds?"EXPANDED_UNIT_HOLD":missing||short?"EXPANDED_STOCK_HOLD":"EXPANDED_CANDIDATE_MATCH",{mappingHolds,unitHolds,missingStock:missing,insufficientStock:short,stockProductCount:demand.size,lineCount:items.length,stockLines:p.invoiceLines.filter(x=>x.stock).length,serviceLines:p.invoiceLines.filter(x=>!x.stock).length,net:p.net,vat:p.vat,gross:p.gross,payloadShapeVerified:true,liveBalanceRead:demand.size>0&&checkBalance}),status:mappingHolds||unitHolds||missing||short?"HOLD":"PREVIEW_ONLY"};
  }catch{return stop("EXPANDED_CANDIDATE_HOLD");}
 }

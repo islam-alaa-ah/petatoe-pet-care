@@ -185,12 +185,17 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(rows.length!==first.total||new Set(rows.map(x=>id(x.id))).size!==rows.length)throw Error("STOCK_COUNT_HOLD");
   return rows;
  }
- async function readStockChain(invoiceId,storeId){
-  const inv=id(invoiceId),store=id(storeId);
+ async function readStockCoverage(storeId){
+  const store=id(storeId);
   const [headers,moves]=await Promise.all([
    readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>same(r.store_id,store)||(String(r.type)==="3"&&String(r.to_store_id)===store)),
    readStockPages("/api2/stock_transactions","StockTransaction",{store_id:store},20,r=>same(r.store_id,store))
   ]);
+  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves}};
+ }
+ async function readStockChain(invoiceId,storeId){
+  const inv=id(invoiceId),store=id(storeId),coverage=await readStockCoverage(store);
+  const headers=[...coverage.requisitions.rows],moves=coverage.movements.rows;
   const candidates=headers.filter(r=>String(r.order_id)===inv&&String(r.order_type)==="3");
   let journals=null,accounts=null;
   if(candidates.length===1){
@@ -202,7 +207,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    headers[headers.findIndex(x=>same(x.id,n))]=r;
    journals={complete:true,rows:j};accounts={cost:ac.rows?.length===1?ac.rows[0]:null,store:st.rows?.length===1?st.rows[0]:null};
   }
-  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves},journals,accounts};
+  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves},journals,accounts,coverage};
  }
  async function readCurrentStockBalances(storeId,productIds){
   const store=id(storeId);if(!Array.isArray(productIds)||productIds.length<1||productIds.length>100)throw Error("BALANCE_SCOPE_HOLD");
@@ -246,7 +251,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readStockCoverage,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

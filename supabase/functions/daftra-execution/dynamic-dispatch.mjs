@@ -8,14 +8,19 @@ export function buildDynamicPayload(snapshot,issueId){
  const cents=v=>{if(typeof v!=="string"||!/^\d{1,10}(?:\.\d{1,2})?$/.test(v))bad();const [a,b=""]=v.split(".");return BigInt(a)*100n+BigInt(b.padEnd(2,"0"));};
  const num=v=>Number(v)/100;
  const p=snapshot?.plan,i=p?.intent;
- if(!["UNRESERVED_PLAN_PREVIEW","STORED_PLAN_INTEGRITY_PASS"].includes(snapshot?.reason)||!/^[a-f0-9]{64}$/.test(snapshot?.fingerprint??"")||!/^visits:[a-f0-9]{64}$/.test(snapshot?.scopeKey??"")||!uuid(issueId)||p?.issueRequestId!==issueId||p?.schemaVersion!==1||p?.environment!=="production"||!uuid(p?.requestId)||!uuid(p?.anchorVisitId)||! /^[a-f0-9]{64}$/.test(p?.snapshotSha256??"")||!i||i.reference!=="PETATOE-"+snapshot.scopeKey.slice(7)||!date(i.executionDate)||i.branchId!=="1"||i.headerDiscount!=null)bad();
+ if(!["UNRESERVED_PLAN_PREVIEW","STORED_PLAN_INTEGRITY_PASS"].includes(snapshot?.reason)||!/^[a-f0-9]{64}$/.test(snapshot?.fingerprint??"")||!/^visits:[a-f0-9]{64}$/.test(snapshot?.scopeKey??"")||!uuid(issueId)||p?.issueRequestId!==issueId||![1,2].includes(p?.schemaVersion)||p?.environment!=="production"||!uuid(p?.requestId)||!uuid(p?.anchorVisitId)||! /^[a-f0-9]{64}$/.test(p?.snapshotSha256??"")||!i||i.reference!=="PETATOE-"+snapshot.scopeKey.slice(7)||!date(i.executionDate)||i.branchId!=="1"||i.headerDiscount!=null)bad();
  const store=id(i.storeId),client=id(i.clientId),source=id(i.sourceId);
+ if(p.schemaVersion===2&&(!['1:2','2:3'].includes(i.sourceId+':'+i.storeId)||i.routeName!==({'1':'VAN A - AXB 2558','2':'VAN B - SXB 6066'})[i.sourceId]||i.lines?.length>20))bad();
  const net=cents(i.net),vat=cents(i.vat),gross=cents(i.gross);
  if(net<=0n||vat<=0n||net+vat!==gross||vat!==(net*15n+50n)/100n||!Array.isArray(i.lines)||i.lines.length<1||i.lines.length>100)bad();
  let total=0n,base=0n;
  const items=i.lines.map(l=>{
   if(l.taxId!=="1"||typeof l.quantity!=="string"||!/^[1-9]\d{0,5}$/.test(l.quantity)||(l.discount!=null&&cents(l.discount)!==0n))bad();
   const unit=cents(l.grossUnit),g=unit*BigInt(l.quantity);if(g<=0n)bad();
+  if(p.schemaVersion===2){
+   if(typeof l.stock!=="boolean"||!["1","2"].includes(l.expectedType)||l.stock&&l.expectedType!=="1"||!Object.hasOwn(l,"approvedUnitBasis")||cents(l.netUnit)*BigInt(l.quantity)!==(g*100n+57n)/115n||(cents(l.netUnit)*115n+50n)/100n!==unit)bad();
+   const b=l.approvedUnitBasis;if(b!==null&&(!["189","270","275"].includes(l.productId)||!l.stock||b.templateId!==1||b.baseFactor!==1||b.retailFactorId!==0||b.buyFactorId!==0||b.priceBasis!=="crm_quantity_one_base_pack_gross_price_from_appointment"))bad();
+  }
   total+=g;base+=(g*100n+57n)/115n;
   return {product_id:id(l.productId),quantity:Number(l.quantity),unit_price:num(unit),tax1:1,tax2:null,store_id:store};
  });

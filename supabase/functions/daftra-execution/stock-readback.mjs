@@ -1,3 +1,4 @@
+import {unitMatchesPlan} from './expanded-execution.mjs';
 // Read-only historical stock-chain verifier. Never issues, reverses, or approves financial operations.
 export function verifyStockReadback({expected,invoice,requisitions,movements,journals,accounts}){
  const hold=(reason,extra={})=>({reason,stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0,...extra});
@@ -6,7 +7,7 @@ export function verifyStockReadback({expected,invoice,requisitions,movements,jou
   const day=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
   const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}:\d{2})?$/.test(x)?x.slice(0,10):typeof x==="string"&&/^\d{2}\/\d{2}\/\d{4}$/.test(x)?x.split("/").reverse().join("-"):"";
   const unique=(a)=>Array.isArray(a)&&a.every(r=>id(r.id))&&new Set(a.map(r=>String(r.id))).size===a.length;
-  const unit=r=>Object.hasOwn(r,"unit_factor")&&Object.hasOwn(r,"unit_factor_id")&&r.unit_factor===null&&r.unit_factor_id===null;
+  const unit=r=>{const lines=expected?.lines?.filter(l=>String(l.productId)===String(r.product_id));return Array.isArray(lines)&&lines.length>0&&lines.every(l=>unitMatchesPlan(r,l));};
   const moneyEqual=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=0.0000001;
   const agg=(rows,project)=>{const m=new Map();for(const r of rows){const [k,v]=project(r);m.set(k,(m.get(k)||0)+v);}return m;};
   const sameMap=(a,b)=>a.size===b.size&&[...a].every(([k,v])=>b.get(k)===v);
@@ -35,6 +36,6 @@ export function verifyStockReadback({expected,invoice,requisitions,movements,jou
   const j=journals.rows[0];
   if(j.entity_type!=="requisition"||!eq(j.entity_id,r.id)||!eq(j.branch_id,1)||!eq(j.is_automatic,1)||!eq(j.draft,0)||date(j.date)!==scope.executionDate||j.currency_code!=="SAR"||num(j.currency_rate)!==1||!moneyEqual(num(j.total_debit),total)||!moneyEqual(num(j.total_credit),total)||!moneyEqual(num(j.currency_debit),total)||!moneyEqual(num(j.currency_credit),total)||!unique(j.JournalTransaction)||j.JournalTransaction.length!==2)return hold("STOCK_JOURNAL_HEADER_HOLD");
   for(const [sub,account,debit,credit] of [["account",a.id,total,0],["store",b.id,0,total]]){const lines=j.JournalTransaction.filter(x=>x.subkey===sub);if(lines.length!==1)return hold("STOCK_JOURNAL_LINE_HOLD");const x=lines[0];if(!eq(x.journal_id,j.id)||!eq(x.journal_account_id,account)||x.currency_code!=="SAR"||num(x.currency_rate)!==1||!moneyEqual(num(x.debit),debit)||!moneyEqual(num(x.credit),credit)||!moneyEqual(num(x.currency_debit),debit)||!moneyEqual(num(x.currency_credit),credit))return hold("STOCK_JOURNAL_LINE_HOLD");}
-  return {...hold("HISTORICAL_STOCK_CHAIN_MATCH"),stockEvidenceMatched:true,requisitionId:String(r.id),journalId:String(j.id),movementCount:related.length,stockProductCount:stock.size,cost:total.toFixed(2)};
+  return {...hold("HISTORICAL_STOCK_CHAIN_MATCH"),stockEvidenceMatched:true,requisitionId:String(r.id),journalId:String(j.id),movementCount:related.length,stockProductCount:stock.size,cost:total.toFixed(2),movementIds:related.map(x=>String(x.id)).sort((a,b)=>Number(a)-Number(b)),stockLines:[...stock.entries()].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(([productId,quantity])=>({productId,quantity}))};
  }catch{return hold("STOCK_EVIDENCE_HOLD");}
 }
