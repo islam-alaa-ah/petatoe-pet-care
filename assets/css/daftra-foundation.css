@@ -73,3 +73,14 @@ html[data-theme="dark"] #daftraSettingsView{--df-on:#8de3b4;--df-off:#c0cada;--d
 #daftraSettingsView #daftraModeConfirmValue{display:block;padding:12px;margin:12px 0;border:1px solid var(--df-border);border-radius:10px;color:var(--df-text)}
 #daftraSettingsView #daftraModeConfirmDialog .daftra-settings-actions{justify-content:flex-end;margin-top:20px}
 #daftraSettingsView #daftraModeConfirmDialog button:focus-visible{outline:2px solid #2677d8;outline-offset:2px}
+
+/* P09.17C — interactive Controlled switch; other rows are status labels. */
+#daftraSettingsView .df-control-toggle{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;min-width:112px;padding:8px 12px;max-width:60%;border:1px solid var(--df-border);border-radius:12px;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;background:var(--df-off-bg);color:var(--df-off);-webkit-text-fill-color:currentColor;box-shadow:none}
+#daftraSettingsView .df-control-toggle.df-control-on{background:var(--df-on-bg);color:var(--df-on);border-color:var(--df-on)}
+#daftraSettingsView .df-control-toggle .df-switch{width:40px;height:23px;border:0;background:var(--df-off);color:#fff}
+#daftraSettingsView .df-control-toggle.df-control-on .df-switch{background:#08764d}
+#daftraSettingsView .df-control-toggle .df-switch:after{width:17px;height:17px;inset-block-start:3px;background:#fff}
+#daftraSettingsView .df-control-toggle:disabled{opacity:.55;cursor:not-allowed}
+#daftraSettingsView .df-control-toggle:focus-visible{outline:2px solid #2677d8;outline-offset:3px}
+#daftraSettingsView .df-control-toggle:not(:disabled):hover{filter:brightness(.95)}
+@media(max-width:360px){#daftraSettingsView .df-control-toggle{max-width:100%}}

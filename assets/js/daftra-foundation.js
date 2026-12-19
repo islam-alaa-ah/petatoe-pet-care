@@ -18,9 +18,8 @@
   const tr=(a,b)=>ar()?a:b;
   const modeLabel=mode=>mode==='controlled'?tr('التكامل الفعلي — بتحكم يدوي','Live – Controlled'):t(mode);
   function node(tag,content,cls){const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;}
-  function stateRow(label,value,kind,indicator=false){
+  function stateRow(label,value,kind){
     const r=node('div',undefined,'df-status-row'),text=node('span',label,'df-status-label'),v=node('span',value,'df-state df-state-'+kind);
-    if(indicator){const mark=node('span',undefined,'df-switch df-switch-'+kind);mark.setAttribute('aria-hidden','true');v.append(mark);}
     r.append(text,v);return r;
   }
   function renderOverview(){
@@ -33,8 +32,20 @@
     h.append(a,node('span',!known?tr('غير متاح','Unavailable'):enabled?tr('مفعّل','Enabled'):tr('غير مفعل','Disabled'),'df-state df-state-'+(!known?'unknown':enabled?'on':'off')));parent.append(h);
     const rows=node('div',undefined,'df-status-list');
     const on=tr('مفعّل','Enabled'),off=tr('غير مفعل','Disabled'),unknown=tr('غير متاح','Unavailable');
-    for(const [label,value] of [[tr('التكامل الفعلي المتحكم فيه','Controlled live integration'),enabled],[tr('الفوترة اليدوية للمواعيد الأخرى','Manual billing for other appointments'),true],[tr('التأكيد بدون فاتورة','Confirm without invoice'),true],[tr('الفوترة التلقائية العامة','General automatic invoicing'),settings?.automatic_enabled===true]])rows.append(stateRow(label,!known?unknown:value?on:off,!known?'unknown':value?'on':'off',true));
-    parent.append(rows,node('p',tr('مؤشرات للحالة الحالية، وليست مفاتيح تغيير مستقلة. استخدم اختيار وضع التشغيل أدناه.','Status indicators, not independent switches. Use the operating mode selector below.'),'df-status-note'));
+    const label=tr('التكامل الفعلي المتحكم فيه','Controlled live integration');
+    const controlRow=node('div',undefined,'df-status-row');
+    const controlLabel=node('span',label,'df-status-label');
+    controlLabel.id='daftraControlledSwitchLabel';
+    const toggle=node('button',undefined,'df-control-toggle '+(!known?'df-control-unknown':enabled?'df-control-on':'df-control-off'));
+    toggle.id='daftraControlledSwitch';toggle.type='button';toggle.setAttribute('role','switch');
+    toggle.setAttribute('aria-labelledby',controlLabel.id);toggle.setAttribute('aria-checked',String(enabled));
+    toggle.disabled=!known||busy||!!confirmation||!can('edit')||window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin'||!!window.CustomerAuth?.getState?.()?.offline;
+    const mark=node('span',undefined,'df-switch df-switch-'+(!known?'unknown':enabled?'on':'off'));mark.setAttribute('aria-hidden','true');
+    toggle.append(mark,node('span',!known?unknown:enabled?on:off));
+    toggle.addEventListener('click',()=>{if(!toggle.disabled&&settings&&parent.contains(toggle))return saveMode(settings.controlled_enabled?'manual':'controlled');});
+    controlRow.append(controlLabel,toggle);rows.append(controlRow);
+    for(const [name,value] of [[tr('الفوترة اليدوية للمواعيد الأخرى','Manual billing for other appointments'),true],[tr('التأكيد بدون فاتورة','Confirm without invoice'),true],[tr('الفوترة التلقائية العامة','General automatic invoicing'),settings?.automatic_enabled===true]])rows.append(stateRow(name,!known?unknown:value?on:off,!known?'unknown':value?'on':'off'));
+    parent.append(rows,node('p',tr('مفتاح التكامل يغيّر وضع التشغيل بعد تأكيد الحفظ. إيقافه يعيد التشغيل اليدوي، ويمكن اختيار المحاكاة أدناه. بقية البنود تعرض الحالة فقط.','The integration switch changes the operating mode after confirmation. Turning it off returns to Manual; select Simulation below. Other rows display status only.'),'df-status-note'));
   }
   function renderReadiness(){
     const parent=$('daftraReadinessSummary');if(!parent)return;
@@ -136,8 +147,10 @@
   }
   async function save(event) {
     event?.preventDefault();
+    return saveMode($('daftraModeSelect')?.value);
+  }
+  async function saveMode(mode) {
     if (!active || !can('view') || !can('edit') || window.CustomerAuth?.getState?.().offline || !settings || busy || confirmation || account !== identity()) return;
-    const mode = $('daftraModeSelect')?.value;
     if (!MODES.has(mode) || mode === settings.selected_mode || mode==='controlled'&&window.CustomerAuth?.getState?.()?.profile?.role!=='super_admin') return;
     const before=settings,requestSeq=sequence,user=identity();
     if(!await confirmMode(mode)){if(current(requestSeq,user))render();return;}
