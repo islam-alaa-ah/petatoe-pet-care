@@ -1,3 +1,4 @@
+import {buildFixedDiscountPayload,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {createAppointmentPreflight} from './appointment-preflight.mjs';
 import {createProbeTrace} from './acceptance-trace.mjs';
 import {createAcceptanceProbe} from './acceptance-probe.mjs';
@@ -16,6 +17,7 @@ import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime
 import {createSourceOAuth} from './oauth.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
+const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
  const revision=v=>Number.isSafeInteger(v)&&v>=0;
@@ -82,7 +84,7 @@ const baseHandler=createExecutionHandler({
  authenticate:async token=>{const {anon}=config();const user=await call("/auth/v1/user",{token,key:anon});return user?.id;},
  readStatus:async (actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"status",p_revision:revision}});},
  readPreview:async (actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"preview",p_revision:revision}});},
- buildPayload:buildDynamicPayload,
+ buildPayload:buildExecutionPayload,
  recover:async (token,requestId,visitId)=>{const {anon}=config();return call("/functions/v1/daftra-connection",{token,key:anon,body:{action:"financial_recovery_preflight",requestId,visitId},timeout:45000});}
 });
 const getAuditToken=createSourceOAuth({getCredentials:()=>({client_id:env("DAFTRA_OAUTH_CLIENT_ID"),client_secret:env("DAFTRA_OAUTH_CLIENT_SECRET"),username:env("DAFTRA_OAUTH_USERNAME"),password:env("DAFTRA_OAUTH_PASSWORD")})});
@@ -96,7 +98,7 @@ const auditHandler=createAuditHandler({
   const shared=scope.snapshot?.ledgerState==="complete"?await auditCompletedLists(scope,transport,verifyDocumentEvidence,verifyJournalStructure):null;
   const audit=shared?.result??await auditRemoteScope(scope,auditReader);
   const transportReview=shared?{...audit,reason:audit.invoiceListMatch&&audit.paymentListMatch&&audit.journalHeaderMatch?"TRANSPORT_READBACK_MATCH":"TRANSPORT_READ_HOLD"}:await reviewTransportEvidence(scope,transport);
-  const extended=await runExtendedAudit(scope,transport,auditReader,verifyPaidServiceJournals,shared);
+  const extended=await runExtendedAudit(scope,transport,auditReader,scope.snapshot?.plan?.schemaVersion===3?verifyFixedDiscountJournals:verifyPaidServiceJournals,shared);
   let historical={linkedHistoricalCoverageMatch:false,linkedCoverageReason:"LINK_BASELINE_HOLD"};
   if(scope.snapshot?.ledgerState==="complete"){
    try{
@@ -139,7 +141,7 @@ function generalPorts(args){
   return {stores:reads.map(r=>r.coverage??r),chain};
  };
  const evidencePorts={catalog,stockScans,stockPolicy:()=>rpc('daftra_p0919f_stock_coverage',{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),stockBalances:(store,ids)=>transport.readCurrentStockBalances(store,ids),productUnit:id=>transport.readProductUnitIdentity(id),reviewCandidate:reviewExpandedCandidate,accounts:plan=>Promise.all([["sales","0"],["income_tax","1"],["treasury",plan.paymentEvents[0].treasuryId],["client",plan.intent.clientId]].map(([k,id])=>transport.readAccountsByEntity(k,id))),coverage:()=>rpc("daftra_p0915_dispatch_coverage",{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),branch:()=>transport.readBranchLinkedDocuments(),linked:i=>transport.readLinkedDocuments(i),references:p=>transport.readReferenceDocuments(p),documents:i=>transport.readDocuments(i),customer:id=>transport.readClientIdentity(id),journals:(k,id)=>transport.readJournalHeaders(k,id),usernameDigest,canonical:canonicalLinkedRows,verifyDocuments:verifyDocumentEvidence,verifyJournals:verifyPaidServiceJournals};
- return {status:a=>port("status",a),preview:a=>port("preview",a),reserve:a=>port("reserve",a),claim:a=>port("claim",a),consume:a=>port("consume",a),build:buildDynamicPayload,evidence:(s,o)=>makeOperationEvidence(s,evidencePorts,o),send:(...a)=>transport.sendOnce(...a),commit:(a,l,proof)=>rpc("daftra_p0915_commit_verified",{p_actor:a.actor,p_issue:a.issueId,p_settings_revision:a.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:proof})};
+ return {status:a=>port("status",a),preview:a=>port("preview",a),reserve:a=>port("reserve",a),claim:a=>port("claim",a),consume:a=>port("consume",a),build:buildExecutionPayload,evidence:(s,o)=>makeOperationEvidence(s,evidencePorts,o),send:(...a)=>transport.sendOnce(...a),commit:(a,l,proof)=>rpc("daftra_p0915_commit_verified",{p_actor:a.actor,p_issue:a.issueId,p_settings_revision:a.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:proof})};
 }
 async function expandedPreviewHandler(body,token){
  const stop=(reason,http=200)=>({http,data:{buildTag:"P0919C_EXPANDED_PREVIEW",status:"HOLD",reason,writeAttempts:0,dispatchAllowed:false,financialApproved:false,inventoryPostingVerified:false}});

@@ -14,7 +14,7 @@ export function buildFixedDiscountPayload(snapshot,issueId){
  const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
  const p=snapshot?.plan,i=p?.intent;
  if(!["UNRESERVED_PLAN_PREVIEW","STORED_PLAN_INTEGRITY_PASS"].includes(snapshot?.reason)||!/^[a-f0-9]{64}$/.test(snapshot?.fingerprint??"")||!/^visits:[a-f0-9]{64}$/.test(snapshot?.scopeKey??"")||!uuid(issueId)||p?.issueRequestId!==issueId||p.schemaVersion!==3||p.environment!=="production"||!uuid(p.requestId)||!uuid(p.anchorVisitId)||!/^[a-f0-9]{64}$/.test(p.snapshotSha256??"")||!i||i.reference!=="PETATOE-"+snapshot.scopeKey.slice(7)||!date(i.executionDate)||i.branchId!=="1"||!["1:2","2:3"].includes(i.sourceId+":"+i.storeId)||i.routeName!==({"1":"VAN A - AXB 2558","2":"VAN B - SXB 6066"})[i.sourceId]||i.pricePrecision!=="UNIT_2DP"||i.discountKind!=="fixed_gross_amount"||!Array.isArray(i.lines)||i.lines.length!==1)fail();
- const l=i.lines[0];if(l.stock!==false||!["1","2"].includes(l.expectedType)||l.taxId!=="1"||l.approvedUnitBasis!==null||l.discount!=null||typeof l.quantity!=="string"||!/^[1-9]\d{0,5}$/.test(l.quantity))fail();
+ const l=i.lines[0];if(l.stock!==false||l.expectedType!=="2"||l.taxId!=="1"||l.approvedUnitBasis!==null||l.discount!=null||typeof l.quantity!=="string"||!/^[1-9]\d{0,5}$/.test(l.quantity))fail();
  const unit=exactDiscountCents(l.grossUnit),netUnit=exactDiscountCents(l.netUnit),quantity=BigInt(l.quantity),before=unit*quantity,d=exactDiscountCents(i.headerDiscount),gross=exactDiscountCents(i.gross),net=exactDiscountCents(i.net),vat=exactDiscountCents(i.vat);
  const rounded=(a,b)=>(2n*a+b)/(2n*b);
  if(netUnit<=0n||unit!==rounded(netUnit*115n,100n)||rounded(before*100n,115n)!==netUnit*quantity||before!==exactDiscountCents(i.grossBeforeDiscount)||d<=0n||gross<=0n||before-d!==gross||net<=0n||vat<=0n||net+vat!==gross||net!==rounded(gross*100n,115n)||vat!==rounded(net*15n,100n)||!Array.isArray(p.paymentEvents)||p.paymentEvents.length!==1)fail();
@@ -51,4 +51,38 @@ export function reviewFixedDiscountCandidate(precision,lines){
   const fmt=v=>`${v/100n}.${String(v%100n).padStart(2,"0")}`;
   return {...hold("FIXED_DISCOUNT_CANDIDATE_MATH_MATCH"),status:"PREVIEW_ONLY",mathVerified:true,quantityRecorded:precision.quantitiesRecorded===true,requiresFrozenPlan:true,requiresNonStockMapping:true,remoteWriteSchemaVerified:false,invoiceFields:{discount_amount:fmt(d)},unitPrice:fmt(u),quantity:String(q),paymentAmount:fmt(gross),net:fmt(net),vat:fmt(vat)};
  }catch{return hold("FIXED_DISCOUNT_CANDIDATE_HOLD");}
+}
+
+export function verifyFixedDiscountJournals(expected,invoiceJournal,paymentJournal){
+ const fail=reason=>({financialPostingVerified:false,reason});
+ const id=x=>{if(!["string","number"].includes(typeof x)||!/^[1-9]\d{0,14}$/.test(String(x)))throw Error("ID");return String(x);};
+ const eq=(a,b)=>id(a)===id(b);
+ const scale=100000000000000n,tol=100000000n;
+ const money=x=>{if(!["number","string"].includes(typeof x)||!/^\d{1,12}(?:\.\d{1,14})?$/.test(String(x)))throw Error("MONEY");const [a,b=""]=String(x).split(".");return BigInt(a)*scale+BigInt(b.padEnd(14,"0"));};
+ const cents=v=>(v+scale/200n)/(scale/100n);
+ const close=(a,b)=>a>=b?a-b<=tol:b-a<=tol;
+ const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+ try{
+  if(expected?.accountMappingVerified!==true||expected.branchId!=="1"||expected.currency!=="SAR"||!date(expected.executionDate))return fail("ACCOUNT_MAPPING_HOLD");
+  const a=expected.accounts,gross=money(expected.gross),net=money(expected.net),vat=money(expected.vat);
+  if(gross<=0n||net<=0n||vat<=0n||gross!==net+vat||[gross,net,vat].some(v=>v%(scale/100n)!==0n)||new Set([a.client,a.sales,a.vat,a.treasury].map(id)).size!==4||eq(invoiceJournal.id,paymentJournal.id))return fail("FIXED_DISCOUNT_JOURNAL_TOTAL_HOLD");
+  const exactNet=(gross*100n+57n)/115n,exactVat=gross-exactNet;
+  if(cents(exactNet)!==cents(net)||cents(exactVat)!==cents(vat))return fail("FIXED_DISCOUNT_JOURNAL_VAT_HOLD");
+  const seen=new Set();
+  function check(j,type,entity,rules){
+   if(j.entity_type!==type||!eq(j.entity_id,entity)||!eq(j.branch_id,expected.branchId)||j.date!==expected.executionDate||j.currency_code!=="SAR"||String(j.draft)!=="0"||String(j.is_automatic)!=="1"||String(j.currency_rate)!=="1"||!Array.isArray(j.journal_transaction)||j.journal_transaction.length!==rules.length||[j.total_debit,j.total_credit,j.currency_debit,j.currency_credit].some(v=>!close(money(v),gross)))return false;
+   const matched=new Set();let debit=0n,credit=0n;
+   for(const t of j.journal_transaction){
+    const key=t.subkey,r=rules.find(x=>x.key===key),tid=id(t.id);
+    if(!r||matched.has(key)||seen.has(tid)||!eq(t.journal_id,j.id)||!eq(t.journal_account_id,r.account)||t.currency_code!=="SAR"||String(t.currency_rate)!=="1")return false;
+    const d=money(t.debit),c=money(t.credit),cd=money(t.currency_debit),cc=money(t.currency_credit);
+    if((r.debit===0n?d!==0n:!close(d,r.debit))||(r.credit===0n?c!==0n:!close(c,r.credit))||d!==cd||c!==cc)return false;
+    debit+=d;credit+=c;matched.add(key);seen.add(tid);
+   }
+   return matched.size===rules.length&&close(debit,gross)&&close(credit,gross)&&close(debit,credit);
+  }
+  if(!check(invoiceJournal,"invoice",expected.invoiceId,[{key:"client",account:a.client,debit:gross,credit:0n},{key:"sales",account:a.sales,debit:0n,credit:exactNet},{key:"1-VAT",account:a.vat,debit:0n,credit:exactVat}]))return fail("FIXED_DISCOUNT_INVOICE_JOURNAL_HOLD");
+  if(!check(paymentJournal,"invoice_payment",expected.paymentId,[{key:"treasury",account:a.treasury,debit:gross,credit:0n},{key:"client",account:a.client,debit:0n,credit:gross}]))return fail("FIXED_DISCOUNT_PAYMENT_JOURNAL_HOLD");
+  return {financialPostingVerified:true,invoiceJournal:id(invoiceJournal.id),paymentJournal:id(paymentJournal.id),reason:"FIXED_DISCOUNT_JOURNALS_MATCH",dispatchAllowed:false};
+ }catch{return fail("FIXED_DISCOUNT_JOURNAL_SCHEMA_HOLD");}
 }
