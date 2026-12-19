@@ -1,3 +1,4 @@
+import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax} from './service-precision-v2.mjs';
 import {verifyFixedDiscountArithmetic} from './fixed-discount-v3.mjs';
 // P09.15 independent reference, tax, account and linked-document evidence. Not a financial authorization.
@@ -16,7 +17,7 @@ function verifyExtendedEvidence({scope,documents,references,linked,accountCatego
   const inv=matches[0],ref=references?.invoices,refPay=references?.payments;
   const referenceSearchMatch=Array.isArray(ref)&&ref.length===1&&same(ref[0].id,inv.id)&&ref[0].po_number===i.reference&&Array.isArray(refPay)&&refPay.length===1&&same(refPay[0].id,f.remotePayment)&&same(refPay[0].invoice_id,inv.id)&&refPay[0].transaction_id===p.reference;
   const tx=inv.InvoiceTax;
-  const taxDetailMatch=s.plan.schemaVersion===3?verifyFixedDiscountArithmetic({...i,...i.lines[0]},inv,inv.InvoiceItem,tx).taxDetailMatch===true:isSingleServiceV2Precision(s.plan)?verifySingleServiceV2Tax(s.plan,inv,tx):Array.isArray(tx)&&tx.length===1&&same(tx[0].invoice_id,inv.id)&&same(tx[0].tax_id,1)&&String(tx[0].included)==="1"&&m(tx[0].value)===15000000n&&m(tx[0].invoice_value)===m(i.vat);
+  const taxDetailMatch=s.plan.schemaVersion===3?verifyFixedDiscountArithmetic({...i,...i.lines[0]},inv,inv.InvoiceItem,tx).taxDetailMatch===true:isMultiServiceV2(s.plan)?verifyMultiTax(s.plan,inv,tx):isSingleServiceV2Precision(s.plan)?verifySingleServiceV2Tax(s.plan,inv,tx):Array.isArray(tx)&&tx.length===1&&same(tx[0].invoice_id,inv.id)&&same(tx[0].tax_id,1)&&String(tx[0].included)==="1"&&m(tx[0].value)===15000000n&&m(tx[0].invoice_value)===m(i.vat);
   let linkedVisibleComplete=false,linkedCandidateCount=null;
   if(Array.isArray(linked?.refunds)&&Array.isArray(linked?.credits)){
    const all=[...linked.refunds,...linked.credits];

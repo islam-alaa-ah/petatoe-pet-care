@@ -1,3 +1,4 @@
+import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 import {createIndividualCustomerHandler,createCustomerPost,createIndividualTypeReader} from './customer-create-individual.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
@@ -101,7 +102,7 @@ const auditHandler=createAuditHandler({
   const shared=scope.snapshot?.ledgerState==="complete"?await auditCompletedLists(scope,transport,verifyDocumentEvidence,verifyJournalStructure):null;
   const audit=shared?.result??await auditRemoteScope(scope,auditReader);
   const transportReview=shared?{...audit,reason:audit.invoiceListMatch&&audit.paymentListMatch&&audit.journalHeaderMatch?"TRANSPORT_READBACK_MATCH":"TRANSPORT_READ_HOLD"}:await reviewTransportEvidence(scope,transport);
-  const extended=await runExtendedAudit(scope,transport,auditReader,scope.snapshot?.plan?.schemaVersion===3?verifyFixedDiscountJournals:isSingleServiceV2Precision(scope.snapshot?.plan)?(expected,ij,pj)=>verifySingleServiceV2Journals(scope.snapshot.plan,expected,ij,pj):verifyPaidServiceJournals,shared);
+  const extended=await runExtendedAudit(scope,transport,auditReader,scope.snapshot?.plan?.schemaVersion===3?verifyFixedDiscountJournals:isMultiServiceV2(scope.snapshot?.plan)?(expected,ij,pj)=>verifyMultiJournals(scope.snapshot.plan,expected,ij,pj):isSingleServiceV2Precision(scope.snapshot?.plan)?(expected,ij,pj)=>verifySingleServiceV2Journals(scope.snapshot.plan,expected,ij,pj):verifyPaidServiceJournals,shared);
   let historical={linkedHistoricalCoverageMatch:false,linkedCoverageReason:"LINK_BASELINE_HOLD"};
   if(scope.snapshot?.ledgerState==="complete"){
    try{

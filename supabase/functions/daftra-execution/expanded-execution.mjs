@@ -1,3 +1,4 @@
+import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 // Expanded execution evidence. Only independent, fresh and complete store coverage can authorize stock proof.
 export function canonicalStockCoverage(storeId,coverage){
  const eq=(a,b)=>String(a)===String(b),id=x=>["string","number"].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
@@ -25,7 +26,7 @@ export async function verifyExpandedInputs(plan,ports,{absence}){
   if(ids.length>20)return false;
   const balancePromise=absence&&stock.length?ports.stockBalances(i.storeId,stock).catch(()=>null):Promise.resolve(null);
   for(let n=0;n<ids.length;n+=4){const group=await Promise.all(ids.slice(n,n+4).map(id=>ports.productUnit(id).catch(()=>null)));products.push(...group.filter(Boolean));}
-  const preview={status:"PREVIEW_ONLY",branchId:i.branchId,storeId:i.storeId,sourceId:i.sourceId,dispatchAllowed:false,financialApproved:false,writeAttempts:0,net:Number(i.net),vat:Number(i.vat),gross:Number(i.gross),invoiceLines:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),grossUnit:Number(l.grossUnit),taxId:Number(l.taxId),storeId:Number(i.storeId),stock:l.stock})),itemBasis:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),netUnit:Number(l.netUnit),stock:l.stock,expectedType:l.expectedType,approvedUnitBasis:l.approvedUnitBasis}))};
+  const preview={status:"PREVIEW_ONLY",...(multiMarker(i)?{roundingContract:i.roundingContract}:{}),branchId:i.branchId,storeId:i.storeId,sourceId:i.sourceId,dispatchAllowed:false,financialApproved:false,writeAttempts:0,net:Number(i.net),vat:Number(i.vat),gross:Number(i.gross),invoiceLines:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),grossUnit:Number(l.grossUnit),taxId:Number(l.taxId),storeId:Number(i.storeId),stock:l.stock})),itemBasis:i.lines.map(l=>({productId:l.productId,quantity:Number(l.quantity),netUnit:Number(l.netUnit),stock:l.stock,expectedType:l.expectedType,approvedUnitBasis:l.approvedUnitBasis}))};
   const r=ports.reviewCandidate(preview,products,await balancePromise,{checkBalance:absence});
   return r?.status==="PREVIEW_ONLY"&&r.reason==="EXPANDED_CANDIDATE_MATCH"&&(!absence||stock.length===0||r.liveBalanceRead===true);
  }catch{return false;}
