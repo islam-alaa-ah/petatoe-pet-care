@@ -1,8 +1,8 @@
 // P09.19G: super-admin-only read probe. No reservation, dispatch, activation or financial writes.
-const probeError=e=>["HTTP_OR_FORMAT_HOLD","RESPONSE_HOLD","STOCK_PAGES_HOLD","STOCK_ROW_HOLD","STOCK_PAGE_CHANGED","STOCK_COUNT_HOLD","ID_HOLD","PAGINATION_HOLD","COVERAGE_SCOPE","COVERAGE_ROWS","COVERAGE_ROW","COVERAGE_VALUE","PRODUCT_UNIT_HTTP_HOLD","PRODUCT_UNIT_SCHEMA_HOLD","PRODUCT_UNIT_DETAIL_HOLD","BALANCE_HTTP_HOLD","BALANCE_SCHEMA_HOLD","BALANCE_PAGE_HOLD","BALANCE_ROW_HOLD","BALANCE_COUNT_HOLD","OAUTH_HOLD","BODY","SIZE","PROBE_ROUTE_DENIED","PROBE_LIMIT_HOLD"].includes(e?.message)?e.message:"READ_ERROR_HOLD";
+const probeError=e=>["HTTP_OR_FORMAT_HOLD","RESPONSE_HOLD","STOCK_PAGES_HOLD","STOCK_ROW_HOLD","STOCK_PAGE_CHANGED","STOCK_COUNT_HOLD","STOCK_BRANCH_ROWS_HOLD","STOCK_BRANCH_SCOPE_HOLD","STOCK_BRANCH_COUNT_HOLD","ID_HOLD","PAGINATION_HOLD","COVERAGE_SCOPE","COVERAGE_ROWS","COVERAGE_ROW","COVERAGE_VALUE","PRODUCT_UNIT_HTTP_HOLD","PRODUCT_UNIT_SCHEMA_HOLD","PRODUCT_UNIT_DETAIL_HOLD","BALANCE_HTTP_HOLD","BALANCE_SCHEMA_HOLD","BALANCE_PAGE_HOLD","BALANCE_ROW_HOLD","BALANCE_COUNT_HOLD","OAUTH_HOLD","BODY","SIZE","PROBE_ROUTE_DENIED","PROBE_LIMIT_HOLD"].includes(e?.message)?e.message:"READ_ERROR_HOLD";
 export function createAcceptanceProbe({authenticate,isAdmin,transport:defaultTransport,transportFor,canonicalCoverage,reviewCandidate,digest,now=()=>new Date().toISOString()}){
  const fixed={dispatchAllowed:false,financialApproved:false,inventoryPostingVerified:false,localConfirmationAllowed:false,writeAttempts:0};
- const result=(reason,http=200,extra={})=>({http,data:{buildTag:"P0919G_ACCEPTANCE_PROBE_R2",status:"HOLD",reason,...fixed,...extra}});
+ const result=(reason,http=200,extra={})=>({http,data:{buildTag:"P0919G_ACCEPTANCE_PROBE_R3",status:"HOLD",reason,...fixed,...extra}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  const ids=["189","270","275","253","254"],stockIds=ids.slice(0,3);
  const factors=[{id:0,factor:1,name:"عبوه"},{id:1,factor:12,name:"شده"},{id:2,factor:144,name:"كرتونة"}];
@@ -15,11 +15,11 @@ export function createAcceptanceProbe({authenticate,isAdmin,transport:defaultTra
   try{
    const {transport,trace}=transportFor?transportFor():{transport:defaultTransport,trace:()=>[]};
    const coverage=async()=>{
-    const x=canonicalCoverage(storeId,await transport.readStockCoverage(storeId));
+    const raw=await transport.readStockCoverage(storeId),x=canonicalCoverage(storeId,raw);
     if(x?.storeId!==storeId||!Array.isArray(x.requisitions)||!Array.isArray(x.movements))throw Error("COVERAGE");
     const sha256=await digest(JSON.stringify(x));
     if(typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw Error("DIGEST");
-    return {readComplete:true,requisitionCount:x.requisitions.length,movementCount:x.movements.length,requisitionOtherStaff:x.requisitions.some(r=>r[1]!==null&&r[1]!=="3"),movementOtherStaff:x.movements.some(r=>r[1]!==null&&r[1]!=="3"),sha256};
+    return {readComplete:true,requisitionCount:x.requisitions.length,movementCount:x.movements.length,branchMovementCount:Number.isSafeInteger(raw.branchMovementCount)?raw.branchMovementCount:null,requisitionOtherStaff:x.requisitions.some(r=>r[1]!==null&&r[1]!=="3"),movementOtherStaff:x.movements.some(r=>r[1]!==null&&r[1]!=="3"),sha256};
    };
    const balances=async()=>{
     const b=await transport.readCurrentStockBalances(storeId,stockIds);

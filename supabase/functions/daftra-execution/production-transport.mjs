@@ -13,6 +13,19 @@ export function parseAccountIdentityPage(body,entity,entityId){
  }
  return body.data;
 }
+// The stock_transactions.json endpoint can ignore store_id. Scan the explicit branch and partition only after complete validated pagination.
+export function partitionBranchStockMovements(rows){
+ const validId=x=>["string","number"].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
+ const fields=["id","added_by","branch_id","store_id","product_id","order_id","ref_id","source_type","transaction_type","status","ignored","quantity","quantity2","unit_factor","unit_factor_id","cost","currency_code","currency_rate","received_date"];
+ if(!Array.isArray(rows)||rows.length>3000)throw Error("STOCK_BRANCH_ROWS_HOLD");
+ const stores={"1":[],"2":[],"3":[]},seen=new Set();
+ for(const r of rows){
+  if(!r||typeof r!=="object"||Array.isArray(r)||!fields.every(k=>Object.hasOwn(r,k))||!validId(r.id)||!validId(r.product_id)||String(r.branch_id)!=="1"||!Object.hasOwn(stores,String(r.store_id))||seen.has(String(r.id)))throw Error("STOCK_BRANCH_SCOPE_HOLD");
+  seen.add(String(r.id));stores[String(r.store_id)].push(r);
+ }
+ if(Object.values(stores).reduce((n,a)=>n+a.length,0)!==rows.length)throw Error("STOCK_BRANCH_COUNT_HOLD");
+ return {stores,total:rows.length};
+}
 export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fetch,timeoutMs=12000,makeURL=(path,base)=>new URL(path,base),timeoutSignal=ms=>AbortSignal.timeout(ms)}){
  const origin="https://petatoecare.daftra.com";
  const id=x=>{if(!["number","string"].includes(typeof x)||!/^[1-9]\d{0,14}$/.test(String(x)))throw Error("ID_HOLD");return String(x);};
@@ -185,13 +198,22 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(rows.length!==first.total||new Set(rows.map(x=>id(x.id))).size!==rows.length)throw Error("STOCK_COUNT_HOLD");
   return rows;
  }
+ // Share only the in-flight branch scan across concurrent store reads. Never reuse a completed pre-dispatch scan for finalization.
+ let stockBranchInFlight=null;
+ function readBranchStockMovements(){
+  if(stockBranchInFlight)return stockBranchInFlight;
+  stockBranchInFlight=readStockPages("/api2/stock_transactions.json","StockTransaction",{},20,r=>["1","2","3"].includes(String(r.store_id)))
+   .then(partitionBranchStockMovements).finally(()=>{stockBranchInFlight=null;});
+  return stockBranchInFlight;
+ }
  async function readStockCoverage(storeId){
   const store=id(storeId);
-  const [headers,moves]=await Promise.all([
-   readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>same(r.store_id,store)||(String(r.type)==="3"&&String(r.to_store_id)===store)),
-   readStockPages("/api2/stock_transactions.json","StockTransaction",{store_id:store},20,r=>same(r.store_id,store))
+  if(!["1","2","3"].includes(store))throw Error("STOCK_BRANCH_SCOPE_HOLD");
+  const [headers,branch]=await Promise.all([
+   readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>String(r.store_id)===store||(String(r.type)==="3"&&String(r.to_store_id)===store)),
+   readBranchStockMovements()
   ]);
-  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:moves}};
+  return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:branch.stores[store]},branchMovementCount:branch.total};
  }
  async function readStockChain(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId),coverage=await readStockCoverage(store);
