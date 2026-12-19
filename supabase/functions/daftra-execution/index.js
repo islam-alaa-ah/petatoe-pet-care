@@ -1,3 +1,5 @@
+import {createAcceptanceProbe} from './acceptance-probe.mjs';
+import {canonicalStockCoverage} from './expanded-execution.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
 import {reviewExpandedCandidate} from './expanded-candidate.mjs';
 import {verifyHistoricalLinkedCoverage,canonicalLinkedRows} from './historical-linked-coverage.mjs';
@@ -159,7 +161,22 @@ async function expandedPreviewHandler(body,token){
   return {http:200,data:{buildTag:"P0919C_EXPANDED_PREVIEW",scopeSha256:body.scopeSha256,...reviewExpandedCandidate(p,products,balance)}};
  }catch{return stop("EXPANDED_READ_HOLD");}
 }
-const handler=(body,token)=>body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const acceptanceProbe=createAcceptanceProbe({
+ authenticate:authenticateGeneral,
+ isAdmin:async actor=>{
+  const {service}=config();
+  const rows=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});
+  return Array.isArray(rows)&&rows.length===1&&rows[0].id===actor&&rows[0].role==="super_admin"&&rows[0].is_active===true;
+ },
+ transport:{
+  readStockCoverage:store=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readStockCoverage(store),
+  readCurrentStockBalances:(store,ids)=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCurrentStockBalances(store,ids),
+  readProductUnitIdentity:id=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readProductUnitIdentity(id)
+ },
+ canonicalCoverage:canonicalStockCoverage,reviewCandidate:reviewExpandedCandidate,
+ digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")
+});
+const handler=(body,token)=>body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});
