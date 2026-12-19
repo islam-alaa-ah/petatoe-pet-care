@@ -135,7 +135,7 @@
     if(inFlight.has(flightKey))return inFlight.get(flightKey);
     const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
     const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
-    function entriesValid(entries){return Array.isArray(entries)&&entries.length<=20000&&entries.every(e=>Array.isArray(e)&&e.length===2&&uuid(e[0])&&hex(e[1]))&&new Set(entries.map(e=>e[0])).size===entries.length;}
+    function entriesValid(entries){return Array.isArray(entries)&&entries.length<=20000&&entries.every(e=>Array.isArray(e)&&e.length===2&&(uuid(e[0])||(kind==='salesInvoices'&&typeof e[0]==='string'&&/^historical:[0-9a-f]{32}$/.test(e[0])))&&hex(e[1]))&&new Set(entries.map(e=>e[0])).size===entries.length;}
     function parseManifest(raw,prior){
       if(raw?.version!==1||raw.kind!==kind||!hex(raw.digest)||!Number.isFinite(Date.parse(raw.observedAt))||typeof raw.unchanged!=='boolean')throw Error('MANIFEST_INVALID');
       if(raw.unchanged){if(!prior||raw.digest!==prior.digest||raw.entries!==null)throw Error('MANIFEST_UNCHANGED_INVALID');return {...raw,entries:prior.entries};}
@@ -179,6 +179,54 @@
     try{return await operation;}finally{inFlight.delete(flightKey);}
   }
 
+
+  // Canonical aggregate payloads cannot safely be merged as independent rows.
+  // Retain the exact server document, and transfer it only if its digest changes.
+  async function syncConditional({entity,namespace,scopeKey,kind,cacheOptions={},fetchResponse,assertScope}){
+    if(!entity||!namespace||!scopeKey||!kind||typeof fetchResponse!=='function'||typeof assertScope!=='function'||!window.KYUMSmartCache)throw Error('CONDITIONAL_CONFIGURATION_HOLD');
+    const flightKey='conditional:'+namespace+':'+entity+':'+scopeKey;
+    if(inFlight.has(flightKey))return inFlight.get(flightKey);
+    const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+    const validPayload=x=>x!==null&&typeof x==='object';
+    const operation=(async()=>{
+      const previous=readState(namespace,entity,scopeKey);
+      writeState(namespace,entity,scopeKey,{status:'syncing',lastAttemptAt:Date.now()});
+      try{
+        await assertScope();
+        const hit=await window.KYUMSmartCache.get(scopeKey,{...cacheOptions,namespace,allowStale:true});
+        await assertScope();
+        const old=hit?.hit&&hit.data?.version===1&&hit.data.kind===kind&&hex(hit.data.digest)&&validPayload(hit.data.payload)?hit.data:null;
+        const response=await fetchResponse(old?.digest??null);
+        await assertScope();
+        if(response?.version!==1||response.kind!==kind||!hex(response.digest)||!Number.isFinite(Date.parse(response.observedAt))||typeof response.unchanged!=='boolean')throw Error('CONDITIONAL_RESPONSE_HOLD');
+        if(response.unchanged&&(!old||old.digest!==response.digest||response.payload!==null))throw Error('CONDITIONAL_UNCHANGED_HOLD');
+        const payload=response.unchanged?old.payload:response.payload;
+        if(!validPayload(payload))throw Error('CONDITIONAL_PAYLOAD_HOLD');
+        await window.KYUMSmartCache.set(scopeKey,{version:1,kind,digest:response.digest,observedAt:response.observedAt,payload},{...cacheOptions,namespace,source:'supabase'});
+        await assertScope();
+        writeState(namespace,entity,scopeKey,{status:'idle',mode:response.unchanged?'unchanged':'snapshot',cursor:response.observedAt,lastSuccessAt:Date.now(),changedRows:response.unchanged?0:null,failures:0,error:''});
+        return payload;
+      }catch(error){writeState(namespace,entity,scopeKey,{status:'error',failures:Number(previous.failures||0)+1,lastFailureAt:Date.now(),error:String(error?.message||error)});throw error;}
+    })();
+    inFlight.set(flightKey,operation);
+    try{return await operation;}finally{inFlight.delete(flightKey);}
+  }
+
+
+  // Client-computed reports keep their original aggregation logic. Only reuse a
+  // snapshot after an authorized server source fingerprint matches.
+  async function syncDependentSnapshot({entity,namespace,scopeKey,kind,fetchSignature,fetchPayload,assertScope,cacheOptions={}}){
+    if(typeof fetchSignature!=='function'||typeof fetchPayload!=='function'||typeof assertScope!=='function')throw Error('DEPENDENCY_CONFIGURATION_HOLD');
+    return syncConditional({entity,namespace,scopeKey,kind,assertScope,cacheOptions,fetchResponse:async known=>{
+      const valid=x=>x?.version===1&&x.kind===kind&&/^[0-9a-f]{64}$/.test(x.digest||'')&&Number.isFinite(Date.parse(x.observedAt));
+      const first=await fetchSignature();await assertScope();if(!valid(first))throw Error('DEPENDENCY_SIGNATURE_HOLD');
+      if(known===first.digest)return {...first,unchanged:true,payload:null};
+      const payload=await fetchPayload();await assertScope();
+      const second=await fetchSignature();await assertScope();
+      if(!valid(second)||second.digest!==first.digest)throw Error('DEPENDENCY_CHANGED_DURING_READ');
+      return {...second,unchanged:false,payload};
+    }});
+  }
   function currentUser() {
     return window.CustomerAuth?.getState?.().user?.id || window.KYUMOfflineSessionStore?.currentUserId?.() || null;
   }
@@ -298,12 +346,14 @@
   }
 
   window.KYUMSyncEngine = Object.freeze({
-    version: "M13.13-READSYNC02-P0924",
+    version: "M13.13-READSYNC03-P0924B",
     supportsCommit: true,
     reportFailure, reportSuccess,
     getTaskStatus: () => Object.fromEntries([...taskStatus].map(([key,value])=>[key,{...value,inFlight:taskFlights.has(key)}])),
     sync,
     syncManifest,
+    syncConditional,
+    syncDependentSnapshot,
     register,
     triggerAll,
     getState: readState,

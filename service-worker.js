@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-167-appointment-delta";
+const CACHE_VERSION = "petatoe-pwa-18-56-168-workspace-delta";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -328,18 +328,18 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (url.searchParams.get("v")==="18.56.167-P0924-DELTA" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (url.searchParams.get("v")==="18.56.168-P0924B" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;
   }
   // Financial dispatch UI must not use an older cached script while online.
-  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installation-completion|daftra-invoice-workspace)\.js|css\/daftra-invoice-workspace\.css)$/.test(url.pathname)) {
+  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installation-completion|daftra-invoice-workspace|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/daftra-invoice-workspace\.css)$/.test(url.pathname)) {
     event.respondWith((async()=>{
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["P0922-R2","P0924-DELTA"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["P0922-R2","P0924-DELTA","P0924B"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current financial UI unavailable"});
     })());
     return;

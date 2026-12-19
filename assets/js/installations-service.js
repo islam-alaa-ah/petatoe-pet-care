@@ -127,7 +127,7 @@
   }
 
   // Separate cache key: old app versions continue to see the original array contract.
-  const APPOINTMENT_DELTA_KINDS=new Set(['requests','completion']);
+  const APPOINTMENT_DELTA_KINDS=new Set(['requests','completion','schedule','execution','exceptions']);
   function usesAppointmentManifest(context){return APPOINTMENT_DELTA_KINDS.has(context.kind)&&context.scope?.role==='super_admin'&&currentAppointmentProfile()?.role==='super_admin'&&typeof window.KYUMSyncEngine?.syncManifest==='function';}
   const appointmentDeltaKey=context=>context.key+':manifest-v1';
   async function readAppointmentDelta(context){
@@ -137,19 +137,33 @@
   function validateAppointmentManifestRows(kind,rows,ids){
     if(!Array.isArray(rows)||!Array.isArray(ids))return false;
     const wanted=new Set(ids),seen=new Set(),covered=new Set();
-    for(const row of rows){const id=String(row?.id||''),key=kind==='completion'?row?.rowKey:id;if(!wanted.has(id)||typeof key!=='string'||!key||seen.has(key))return false;seen.add(key);covered.add(id);}
+    for(const row of rows){const id=String(row?.id||''),key=kind==='completion'?row?.rowKey:kind==='schedule'||kind==='execution'?(row?.scheduleEntryId||row?.visitId||id):id;if(!wanted.has(id)||typeof key!=='string'||!key||seen.has(key))return false;seen.add(key);covered.add(id);}
     return covered.size===wanted.size;
   }
   async function fetchAppointmentManifest(kind,digest){
-    const {data,error}=await db().rpc('appointment_delta_manifest_p0924',{p_kind:kind,p_known_digest:digest});
+    const {data,error}=await db().rpc(['requests','completion'].includes(kind)?'appointment_delta_manifest_p0924':'workspace_delta_manifest_p0924b',{p_kind:kind,p_known_digest:digest});
     if(error)throw error;
     return data;
   }
   function sortAppointmentManifestRows(kind,rows){
+    if(kind==='schedule'||kind==='execution')return rows.sort((a,b)=>String(a.scheduledDate||'9999').localeCompare(String(b.scheduledDate||'9999'))||String(a.scheduledTime||'99:99').localeCompare(String(b.scheduledTime||'99:99'))||String(a.requestNumber||'').localeCompare(String(b.requestNumber||''))||Number(a.visitNo||0)-Number(b.visitNo||0)||String(a.scheduleEntryId||a.id).localeCompare(String(b.scheduleEntryId||b.id)));
+    if(kind==='exceptions')return rows.sort((a,b)=>String(b.lastStatusChangedAt||'').localeCompare(String(a.lastStatusChangedAt||''))||String(a.id).localeCompare(String(b.id)));
     return rows.sort((a,b)=>String(kind==='completion'?b.completedAt:b.createdAt).localeCompare(String(kind==='completion'?a.completedAt:a.createdAt))||String(a.rowKey||a.id).localeCompare(String(b.rowKey||b.id)));
   }
   async function persistAppointmentDelta(context,bundle){
     return window.KYUMSmartCache?.set(appointmentDeltaKey(context),bundle,{namespace:context.namespace,ttlMs:APPOINTMENTS_CACHE_TTL_MS,staleMaxMs:APPOINTMENTS_CACHE_STALE_MAX_MS,source:'supabase',schemaVersion:1});
+  }
+  async function scopedAppointmentBatch(ids,column,factory){
+    return ids===null?window.PetatoeReadBatch.all(factory):window.PetatoeReadBatch.byIds(ids,batch=>factory().in(column,batch));
+  }
+  async function scopedScheduleBase(ids){
+    if(ids===null)return window.PetatoeReadBatch.jsonArray(()=>db().rpc('get_installation_schedule_global'),{requiredKeys:['id']});
+    const data=[];
+    for(let i=0;i<ids.length;i+=75){
+      const x=await window.PetatoeReadBatch.jsonArray(()=>db().rpc('workspace_delta_rows_p0924b',{p_kind:'schedule',p_ids:ids.slice(i,i+75)}),{requiredKeys:['id']});
+      if(x.error)return x;data.push(...x.data);
+    }
+    return {data,error:null};
   }
   async function fetchScopedAppointmentPages(factory,ids,column,pageSize=500){
     if(ids===null)return fetchPaged(factory,pageSize);
@@ -168,6 +182,17 @@
     const hit=await window.KYUMSmartCache.get(context.key,{namespace:context.namespace,allowStale:true,staleMaxMs:APPOINTMENTS_CACHE_STALE_MAX_MS});
     return hit?.hit?hit:null;
   }
+
+  const APPOINTMENT_DEPENDENT_REPORTS=new Set(['operationalReport','summaryReport']);
+  function useDependentReport(context){return APPOINTMENT_DEPENDENT_REPORTS.has(context.kind)&&context.scope?.role==='super_admin'&&currentAppointmentProfile()?.role==='super_admin'&&typeof window.KYUMSyncEngine?.syncDependentSnapshot==='function'&&!!window.KYUMSmartCache;}
+  async function fetchDependentReport(context,fetcher,assertContext){
+    // Keep localized report text and browser timezone separate across retained snapshots.
+    const locale=window.PetatoeLocalization?.getLanguage?.()||document.documentElement?.lang||'ar',zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+    const scopeKey=context.key+':dependent:v1:'+encodeURIComponent(locale)+':'+encodeURIComponent(zone);
+    const assertScope=()=>{assertContext();if(currentAppointmentProfile()?.role!=='super_admin'||!appointmentCan('installationReports','view'))throw Object.assign(Error('READ_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
+    return window.KYUMSyncEngine.syncDependentSnapshot({entity:'appointment_live_reports',namespace:context.namespace,scopeKey,kind:context.kind,assertScope,cacheOptions:{ttlMs:APPOINTMENTS_CACHE_TTL_MS,staleMaxMs:APPOINTMENTS_CACHE_STALE_MAX_MS,schemaVersion:1},
+      fetchSignature:async()=>{const r=await db().rpc('workspace_report_signature_p0924b',{p_kind:context.kind});if(r.error)throw r.error;return r.data;},fetchPayload:()=>fetcher()});
+  }
   async function fetchAndPersistAppointment(kind,context,fetcher,{emit=false}={}){
     ensureAppointmentOnline();const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${context.namespace}:${context.key}`;window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(appointmentRefreshes.has(flightKey))return appointmentRefreshes.get(flightKey);
     const operation=(async()=>{
@@ -178,7 +203,7 @@
           const cached=await readAppointmentDelta(context);assertContext();
           const result=await window.KYUMSyncEngine.syncManifest({entity:'appointments_'+kind,namespace:context.namespace,scopeKey:context.key,kind,cached:cached?.bundle,
             fetchManifest:async digest=>{assertContext();const manifest=await fetchAppointmentManifest(kind,digest);assertContext();return manifest;},
-            fetchRows:async (ids,full)=>{assertContext();const rows=await fetcher(kind==='requests'&&full?null:ids);assertContext();return rows;},
+            fetchRows:async (ids,full)=>{assertContext();const rows=await fetcher(full&&kind!=='completion'?null:ids);assertContext();return rows;},
             validateRows:(rows,ids)=>validateAppointmentManifestRows(kind,rows,ids),sortRows:rows=>sortAppointmentManifestRows(kind,rows),
             commit:async bundle=>{assertContext();meta=await persistAppointmentDelta(context,bundle);assertContext();}
           });
@@ -191,6 +216,10 @@
           meta=await persistAppointmentDelta(context,{version:1,rows:data,manifest:null,fullObservedAt:null});
           mode='full-fallback';
         }
+      }else if(useDependentReport(context)){
+        try{data=await fetchDependentReport(context,fetcher,assertContext);mode='conditional-report';}
+        catch(error){assertContext();if(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED')throw error;data=await fetcher();mode='full-fallback';}
+        assertContext();meta=await persistAppointmentWorkspace(context,data,'supabase');
       }else{data=await fetcher();assertContext();meta=await persistAppointmentWorkspace(context,data,'supabase');}
       assertContext();window.KYUMSyncEngine?.reportSuccess?.('appointments_read');setAppointmentReadStatus(kind,'network',{updatedAt:meta?.updatedAt||Date.now(),recordCount:Array.isArray(data)?data.length:meta?.recordCount??null,syncMode:mode,changedRows},false);
       if(emit)emitAppointmentUpdate(kind,context,data,'network-background');return data;
@@ -205,7 +234,7 @@
     const context=await appointmentContext(kind,actions,parts),cached=await readAppointmentWorkspace(context);for(const [key,entry]of appointmentActiveContexts){if(entry.kind===kind&&key!==context.key)appointmentActiveContexts.delete(key);}appointmentActiveContexts.set(context.key,{kind,actions,parts,context,fetcher});window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     if(cached&&(!force||navigator.onLine===false)){setAppointmentReadStatus(kind,'cache',cached.metadata||null,Boolean(cached.stale));if(navigator.onLine!==false)fetchAndPersistAppointment(kind,context,fetcher,{emit:true}).catch(error=>{console.warn(`[Appointments] ${kind} background refresh skipped:`,error);window.KYUMSyncEngine?.reportFailure?.('appointments_read',error);});return cached.data;}
     if(navigator.onLine===false)throw new Error('لا توجد بيانات محفوظة لهذه الشاشة. افتحها مرة واحدة أثناء الاتصال بالإنترنت.');
-    try{const result=await fetchAndPersistAppointment(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){window.PetatoeReadBatch.assertOwner(owner,context.namespace);window.KYUMSyncEngine?.reportFailure?.('appointments_read',error);if(APPOINTMENT_DELTA_KINDS.has(kind)&&context.scope?.role==='super_admin'&&(error?.code==='42501'||error?.status===401||error?.status===403||context.permissionHash!==appointmentPermissionFingerprint()||currentAppointmentProfile()?.role!=='super_admin'))throw error;if(force&&cached){setAppointmentReadStatus(kind,'cache',cached.metadata||null,true);return cached.data}throw error}
+    try{const result=await fetchAndPersistAppointment(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){window.PetatoeReadBatch.assertOwner(owner,context.namespace);window.KYUMSyncEngine?.reportFailure?.('appointments_read',error);if((APPOINTMENT_DELTA_KINDS.has(kind)||APPOINTMENT_DEPENDENT_REPORTS.has(kind)||['historicalMonthlySummary','historicalInvoiceReport','historicalServiceSalesAnalysis'].includes(kind))&&context.scope?.role==='super_admin'&&(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED'||context.permissionHash!==appointmentPermissionFingerprint()||currentAppointmentProfile()?.role!=='super_admin'))throw error;if(force&&cached){setAppointmentReadStatus(kind,'cache',cached.metadata||null,true);return cached.data}throw error}
   }
   async function invalidateAppointmentCache(){
     const namespace=await appointmentNamespace().catch(()=>null);if(namespace&&window.KYUMSmartCache)await window.KYUMSmartCache.removePrefix(APPOINTMENTS_CACHE_PREFIX,{namespace});
@@ -466,15 +495,17 @@
     }]));
   }
 
-  async function scheduleList(){
+  async function scheduleList(ids=null){
     requireAction('view','installationSchedule');
-    const [{data,error,status:scheduleStatus},{data:visits,error:visitError},{data:visitLines,error:lineError}]=await Promise.all([
-      window.PetatoeReadBatch.jsonArray(()=>db().rpc('get_installation_schedule_global'),{requiredKeys:['id']}),
-      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,team:installation_teams(id,name)').in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no').order('id')),
-      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'))
+    const [{data,error,status:scheduleStatus},{data:visits,error:visitError},lineResult]=await Promise.all([
+      scopedScheduleBase(ids),
+      scopedAppointmentBatch(ids,'installation_request_id',()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,team:installation_teams(id,name)').in('status',['بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد','مؤكدة']).order('visit_no').order('id')),
+      ids===null?window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id')):Promise.resolve(null)
     ]);
     if(error)throw Object.assign(new Error('تعذر تحميل الرؤية العامة لجدول المواعيد: '+error.message),{code:error.code,status:error.status??scheduleStatus});
     if(visitError&&visitError.code!=='42P01')throw new Error('تعذر تحميل زيارات المواعيد: '+visitError.message);
+    const {data:visitLines,error:lineError}=lineResult||await scopedAppointmentBatch((visits||[]).map(v=>v.id),'visit_id',()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'));
+    if(ids!==null&&(visitError||lineError))throw visitError||lineError;
     if(lineError&&lineError.code!=='42P01')throw new Error('تعذر تحميل كميات زيارات المواعيد: '+lineError.message);
     const rawRows=Array.isArray(data)?data:[];
     const scheduleTeamIds=[...new Set([...rawRows.map(r=>r.team_id),...(visits||[]).map(v=>v.installation_team_id)].filter(Boolean))];
@@ -594,17 +625,19 @@
   async function saveTechnician(payload){requireAction(payload.id?'edit':'add','installationSchedule');const record={full_name:payload.name,phone:payload.phone||null,specialty:payload.specialty||null,city:payload.city||null,status:payload.status||'متاح'};let q=payload.id?db().from('installation_technicians').update(record).eq('id',payload.id):db().from('installation_technicians').insert(record);const {error}=await q;if(error)throw new Error('تعذر حفظ بيانات الفني: '+error.message)}
   async function removeTechnician(id){requireAction('delete','installationSchedule');const {error}=await db().from('installation_technicians').delete().eq('id',id);if(error)throw new Error('تعذر حذف الفني: '+error.message)}
 
-  async function executionWorkspace(){
+  async function executionWorkspace(ids=null){
     requireAction('view','installationExecution');
-    const [requestResult,visitResult,anyVisitResult,lineResult]=await Promise.all([
-      window.PetatoeReadBatch.all(()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone,location_notes),team:installation_teams(id,name,status,groomer_name,driver_name),representative:sales_representatives(id,full_name),services:installation_request_services(id,service_type_id,quantity,unit_price,line_total,service_type:installation_service_types(id,name,service_code)),collection:installation_request_collection(amount_collected,collection_status,payment_method,collection_reference,collection_notes,collected_at)').or('installation_team_id.not.is.null,assigned_technician_name.not.is.null').order('scheduled_date',{ascending:true,nullsFirst:false}).order('scheduled_time',{ascending:true,nullsFirst:false}).order('id')),
-      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,selected_for_execution_at,selected_for_execution_by,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,execution_notes,updated_at,team:installation_teams(id,name,groomer_name,driver_name)').in('status',['مجدولة','قيد التنفيذ','بانتظار التأكيد']).order('scheduled_date',{ascending:true}).order('scheduled_time',{ascending:true}).order('id')),
-      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visits').select('id,installation_request_id,scheduled_date,installation_team_id,status').order('id')),
-      window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'))
+    const [requestResult,visitResult,anyVisitResult,fullLineResult]=await Promise.all([
+      scopedAppointmentBatch(ids,'id',()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone,location_notes),team:installation_teams(id,name,status,groomer_name,driver_name),representative:sales_representatives(id,full_name),services:installation_request_services(id,service_type_id,quantity,unit_price,line_total,service_type:installation_service_types(id,name,service_code)),collection:installation_request_collection(amount_collected,collection_status,payment_method,collection_reference,collection_notes,collected_at)').or('installation_team_id.not.is.null,assigned_technician_name.not.is.null').order('scheduled_date',{ascending:true,nullsFirst:false}).order('scheduled_time',{ascending:true,nullsFirst:false}).order('id')),
+      scopedAppointmentBatch(ids,'installation_request_id',()=>db().from('installation_execution_visits').select('id,installation_request_id,visit_no,scheduled_date,scheduled_time,installation_team_id,technician_name,status,selected_for_execution_at,selected_for_execution_by,on_route_at,map_opened_at,arrived_at,started_at,collection_at,completed_at,execution_notes,updated_at,team:installation_teams(id,name,groomer_name,driver_name)').in('status',['مجدولة','قيد التنفيذ','بانتظار التأكيد']).order('scheduled_date',{ascending:true}).order('scheduled_time',{ascending:true}).order('id')),
+      scopedAppointmentBatch(ids,'installation_request_id',()=>db().from('installation_execution_visits').select('id,installation_request_id,scheduled_date,installation_team_id,status').order('id')),
+      ids===null?window.PetatoeReadBatch.all(()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id')):Promise.resolve(null)
     ]);
     if(requestResult.error)throw new Error('تعذر تحميل مهام التنفيذ: '+requestResult.error.message);
     if(visitResult.error&&visitResult.error.code!=='42P01')throw new Error('تعذر تحميل زيارات التنفيذ: '+visitResult.error.message);
     if(anyVisitResult.error&&anyVisitResult.error.code!=='42P01')throw new Error('تعذر التحقق من سجل زيارات التنفيذ: '+anyVisitResult.error.message);
+    const lineResult=fullLineResult||await scopedAppointmentBatch((anyVisitResult.data||[]).map(v=>v.id),'visit_id',()=>db().from('installation_execution_visit_services').select('visit_id,request_service_id,scheduled_quantity').order('visit_id').order('request_service_id'));
+    if(ids!==null&&(visitResult.error||anyVisitResult.error||lineResult.error))throw visitResult.error||anyVisitResult.error||lineResult.error;
     if(lineResult.error&&lineResult.error.code!=='42P01')throw new Error('تعذر تحميل خدمات زيارات التنفيذ: '+lineResult.error.message);
     const requests=requestResult.data||[],visits=visitResult.data||[],allVisitRefs=anyVisitResult.data||[],visitLines=lineResult.data||[];
     const executionTeamIds=[...new Set([...requests.map(r=>r.installation_team_id),...visits.map(v=>v.installation_team_id)].filter(Boolean))];
@@ -1273,7 +1306,7 @@
     }catch(error){throw retainedAttachmentError(error,uploaded)}
   }
   async function signedFileUrl(path,expiresIn=900){const {data,error}=await db().storage.from('installation-evidence').createSignedUrl(path,expiresIn);if(error)throw new Error('تعذر فتح المرفق: '+error.message);return data?.signedUrl||''}
-  async function exceptionList(){requireAction('view','installationExceptions');const [{data:requests,error:re},{data:revisits,error:ve}]=await Promise.all([window.PetatoeReadBatch.all(()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone),technician:installation_technicians(id,full_name)').in('status',['مؤجل','متعذر']).order('last_status_changed_at',{ascending:false,nullsFirst:false}).order('id')),window.PetatoeReadBatch.all(()=>db().from('installation_revisits').select('*').order('created_at',{ascending:false}).order('id'))]);if(re)throw new Error('تعذر تحميل استثناءات المواعيد: '+re.message);if(ve)throw new Error('تعذر تحميل إعادة الزيارات: '+ve.message);const map=new Map();(revisits||[]).forEach(v=>{if(!map.has(v.installation_request_id)||v.status==='مجدولة')map.set(v.installation_request_id,v)});return (requests||[]).map(r=>({id:r.id,requestNumber:r.request_number,customerName:r.customer?.customer_name||'',customerPhone:r.customer?.phone||'',technicianId:r.technician_id||'',technicianName:r.assigned_technician_name||r.technician?.full_name||'',scheduledDate:r.scheduled_date||'',status:r.status||'',failureReason:r.execution_failure_reason||'',executionNotes:r.execution_notes||'',activeRevisit:(()=>{const v=map.get(r.id);return v?{id:v.id,scheduledDate:v.scheduled_date||'',timeSlot:v.time_slot||'',technicianId:v.technician_id||'',actionType:v.action_type||'إعادة زيارة',notes:v.notes||'',status:v.status||'مجدولة'}:null})()}))}
+  async function exceptionList(ids=null){requireAction('view','installationExceptions');const [{data:requests,error:re},{data:revisits,error:ve}]=await Promise.all([scopedAppointmentBatch(ids,'id',()=>db().from('installation_requests').select('*,customer:customers(id,customer_name,phone),technician:installation_technicians(id,full_name)').in('status',['مؤجل','متعذر']).order('last_status_changed_at',{ascending:false,nullsFirst:false}).order('id')),scopedAppointmentBatch(ids,'installation_request_id',()=>db().from('installation_revisits').select('*').order('created_at',{ascending:false}).order('id'))]);if(re)throw new Error('تعذر تحميل استثناءات المواعيد: '+re.message);if(ve)throw new Error('تعذر تحميل إعادة الزيارات: '+ve.message);const map=new Map();(revisits||[]).forEach(v=>{if(!map.has(v.installation_request_id)||v.status==='مجدولة')map.set(v.installation_request_id,v)});return (requests||[]).map(r=>({id:r.id,requestNumber:r.request_number,customerName:r.customer?.customer_name||'',customerPhone:r.customer?.phone||'',technicianId:r.technician_id||'',technicianName:r.assigned_technician_name||r.technician?.full_name||'',scheduledDate:r.scheduled_date||'',status:r.status||'',lastStatusChangedAt:r.last_status_changed_at||'',failureReason:r.execution_failure_reason||'',executionNotes:r.execution_notes||'',activeRevisit:(()=>{const v=map.get(r.id);return v?{id:v.id,scheduledDate:v.scheduled_date||'',timeSlot:v.time_slot||'',technicianId:v.technician_id||'',actionType:v.action_type||'إعادة زيارة',notes:v.notes||'',status:v.status||'مجدولة'}:null})()}))}
   async function saveRevisit(payload){requireAction('edit','installationExceptions');if(!payload?.requestId)throw new Error('معرّف الموعد مطلوب.');if(!payload.scheduledDate||!payload.technicianId)throw new Error('تاريخ إعادة الزيارة والفني مطلوبان.');const {data,error}=await db().rpc('save_installation_revisit_schedule_v2',{p_request_id:payload.requestId,p_scheduled_date:payload.scheduledDate,p_time_slot:payload.timeSlot||'صباحي',p_technician_id:payload.technicianId,p_action_type:payload.actionType||'إعادة زيارة',p_notes:payload.notes||null});if(error)throw new Error('تعذر حفظ إعادة الزيارة: '+error.message);void notifyEvent('installation.revisit_scheduled',payload.requestId,null,{scheduledDate:payload.scheduledDate,actionType:payload.actionType||'إعادة زيارة',revisitId:data||null},'revisit:'+payload.scheduledDate);return data}
   async function teamAssignmentHistory(teamIds=[]){
     const ids=[...new Set((teamIds||[]).filter(Boolean).map(String))];
@@ -1593,20 +1626,36 @@
   const readTechnicians=()=>appointmentCachedRead({kind:'technicians',actions:[['installationSchedule','view']],parts:['all'],fetcher:()=>technicians()});
   const readScheduleTeams=()=>appointmentCachedRead({kind:'scheduleTeams',actions:[['installationSchedule','view']],parts:['active'],fetcher:()=>scheduleTeams()});
   const readTechnicianNameSuggestions=()=>appointmentCachedRead({kind:'technicianSuggestions',actions:[['installationSchedule','view']],parts:['active'],fetcher:()=>technicianNameSuggestions()});
-  const readScheduleList=()=>appointmentCachedRead({kind:'schedule',actions:[['installationSchedule','view']],parts:['global'],fetcher:()=>scheduleList()});
+  const readScheduleList=()=>appointmentCachedRead({kind:'schedule',actions:[['installationSchedule','view']],parts:['global'],fetcher:ids=>scheduleList(ids??null)});
   const readSchedulePlan=requestId=>appointmentCachedRead({kind:'schedulePlan',actions:[['installationSchedule','view']],parts:['request',requestId],fetcher:()=>schedulePlan(requestId)});
   const readScheduleDayLocks=(dateFrom,dateTo)=>appointmentCachedRead({kind:'scheduleDayLocks',actions:[['installationSchedule','view']],parts:['range',dateFrom||'',dateTo||''],fetcher:()=>scheduleDayLocks(dateFrom,dateTo)});
-  const readExecutionWorkspace=async(options={})=>{const data=await appointmentCachedRead({kind:'execution',actions:[['installationExecution','view']],parts:['workspace'],fetcher:()=>executionWorkspace(),force:Boolean(options?.force)});const namespace=await appointmentNamespace();return applyPendingExecutionOperations(data,await executionQueueOperations(namespace,{includeBlocking:false}));};
+  const readExecutionWorkspace=async(options={})=>{const data=await appointmentCachedRead({kind:'execution',actions:[['installationExecution','view']],parts:['workspace'],fetcher:ids=>executionWorkspace(ids??null),force:options?.force!==false});const namespace=await appointmentNamespace();return applyPendingExecutionOperations(data,await executionQueueOperations(namespace,{includeBlocking:false}));};
   const readExecutionIdentity=async(options={})=>{const data=await appointmentCachedRead({kind:'executionIdentity',actions:[['installationExecution','view']],parts:['identity'],fetcher:()=>executionIdentity(),force:Boolean(options?.force)});return navigator.onLine===false?{...(data||{}),canEdit:false,canReturnToSchedule:false,canQueueSafeTransitions:Boolean(data?.canEdit&&window.KYUMOfflineQueue?.enqueue)}:{...(data||{}),canQueueSafeTransitions:false};};
   const readCompletionList=(options={})=>appointmentCachedRead({kind:'completion',actions:[['installationCompletion','view']],parts:['workspace'],fetcher:ids=>completionList(ids??null),force:options?.force!==false});
-  const readExceptionList=()=>appointmentCachedRead({kind:'exceptions',actions:[['installationExceptions','view']],parts:['workspace'],fetcher:()=>exceptionList()});
+  const readExceptionList=()=>appointmentCachedRead({kind:'exceptions',actions:[['installationExceptions','view']],parts:['workspace'],fetcher:ids=>exceptionList(ids??null)});
   const readOperationalReport=(filters={})=>appointmentCachedRead({kind:'operationalReport',actions:[['installationReports','view']],parts:['filters',JSON.stringify(filters||{})],fetcher:()=>operationalReport(filters)});
+
+  const APPOINTMENT_CONDITIONAL_RPC={appointment_historical_monthly_payment_summary_r44r38r20:'historicalMonthly',appointment_historical_invoice_report_r44r38r20:'historicalInvoicesReport',appointment_historical_service_sales_analysis_r44r38r20:'historicalServices'};
+  async function appointmentConditionalRpc(name,args){
+    const kind=APPOINTMENT_CONDITIONAL_RPC[name];
+    if(!kind||currentAppointmentProfile()?.role!=='super_admin'||!window.KYUMSyncEngine?.syncConditional||!window.KYUMSmartCache)return db().rpc(name,args);
+    const owner=window.PetatoeReadBatch.captureOwner(),namespace=await appointmentNamespace(),permissionHash=appointmentPermissionFingerprint(),scopeKey=APPOINTMENTS_CACHE_PREFIX+permissionHash+':conditional:'+kind+':'+encodeURIComponent(JSON.stringify(args));
+    const assertScope=()=>{window.PetatoeReadBatch.assertOwner(owner,namespace);if(currentAppointmentProfile()?.role!=='super_admin'||permissionHash!==appointmentPermissionFingerprint()||!appointmentCan('installationReports','view'))throw Object.assign(Error('READ_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
+    try{
+      const data=await window.KYUMSyncEngine.syncConditional({entity:'appointment_historical_reports',namespace,scopeKey,kind,cacheOptions:{ttlMs:APPOINTMENTS_CACHE_TTL_MS,staleMaxMs:APPOINTMENTS_CACHE_STALE_MAX_MS,schemaVersion:1},assertScope,fetchResponse:async digest=>{const r=await db().rpc('workspace_conditional_read_p0924b',{p_kind:kind,p_args:args,p_known_digest:digest});if(r.error)throw r.error;return r.data;}});
+      return {data,error:null};
+    }catch(error){
+      assertScope();
+      if(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED')return {data:null,error};
+      return db().rpc(name,args);
+    }
+  }
   async function historicalMonthlyPaymentSummary(filters={}){
     requireAction('view','installationReports');
     const dateFrom=String(filters.dateFrom||'').slice(0,10),dateTo=String(filters.dateTo||'').slice(0,10);
     if(!dateFrom||!dateTo)throw new Error(appointmentT('appointments.reports.monthly.historicalDateRequired','Historical monthly report requires a valid date range.'));
-    const {data,error}=await db().rpc('appointment_historical_monthly_payment_summary_r44r38r20',{p_date_from:dateFrom,p_date_to:dateTo});
-    if(error)throw new Error(appointmentT('appointments.reports.monthly.historicalLoadError','Unable to load historical sales for the monthly summary.')+' '+String(error.message||''));
+    const {data,error}=await appointmentConditionalRpc('appointment_historical_monthly_payment_summary_r44r38r20',{p_date_from:dateFrom,p_date_to:dateTo});
+    if(error)throw Object.assign(new Error(appointmentT('appointments.reports.monthly.historicalLoadError','Unable to load historical sales for the monthly summary.')+' '+String(error.message||'')),{code:error.code,status:error.status});
     return data||{dateFrom,dateTo,summary:{sourceRows:0,salesInclusive:0,unmappedPaymentRows:0,unmappedPaymentAmount:0},rows:[]};
   }
 
@@ -1623,7 +1672,7 @@
       rows:[]
     });
     if(!dateFrom||!dateTo)return emptyResult();
-    const {data,error}=await db().rpc('appointment_historical_invoice_report_r44r38r20',{
+    const {data,error}=await appointmentConditionalRpc('appointment_historical_invoice_report_r44r38r20',{
       p_date_from:dateFrom,
       p_date_to:dateTo,
       p_team_id:filters.teamId||null,
@@ -1631,7 +1680,7 @@
       p_technician_id:filters.technicianId||null,
       p_status:filters.status||null
     });
-    if(error)throw new Error(appointmentT('appointments.reports.invoices.historicalLoadError','Unable to load historical appointment invoices.')+' '+String(error.message||''));
+    if(error)throw Object.assign(new Error(appointmentT('appointments.reports.invoices.historicalLoadError','Unable to load historical appointment invoices.')+' '+String(error.message||'')),{code:error.code,status:error.status});
     return data||emptyResult();
   }
 
@@ -1675,18 +1724,18 @@
       rows:[],
       byTeam:[]
     });
-    const {data,error}=await db().rpc('appointment_historical_service_sales_analysis_r44r38r20',{
+    const {data,error}=await appointmentConditionalRpc('appointment_historical_service_sales_analysis_r44r38r20',{
       p_date_from:dateFrom,
       p_date_to:dateTo,
       p_team_ids:teamIds,
       p_representative_id:representativeId
     });
-    if(error)throw new Error(
+    if(error)throw Object.assign(new Error(
       appointmentT(
         'appointments.reports.services.loadError',
         'Unable to prepare service analysis.'
       )+' '+String(error.message||'')
-    );
+    ),{code:error.code,status:error.status});
     return data||emptyResult();
   }
 
@@ -1729,6 +1778,6 @@
   });
 
   if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register('appointments_read',()=>refreshActiveAppointmentContexts(),{isActive:()=>document.visibilityState!=='hidden'&&APPOINTMENT_SCREENS.includes(window.KYUMNavigation?.current?.())});
-  window.InstallationsService={readVersion:'18.56.167-APPOINTMENT-DELTA',list:readInstallationList,options:readInstallationOptions,customerAppointmentDefaults:readCustomerAppointmentDefaults,saveCustomerLocationDefaults:writeSaveCustomerLocationDefaults,requestEditDetail:readRequestEditDetail,requestEditOptions:readRequestEditOptions,createRequest:writeCreateRequest,updateRequest:writeUpdateRequest,updateRequestServices:writeUpdateRequestServices,updateRequestContextServices:writeUpdateRequestContextServices,save:writeSave,remove:writeRemove,technicians:readTechnicians,scheduleTeams:readScheduleTeams,technicianNameSuggestions:readTechnicianNameSuggestions,scheduleList:readScheduleList,schedulePlan:readSchedulePlan,assignMultiDay:writeAssignMultiDay,cancelSchedule:writeCancelSchedule,scheduleDayLocks:readScheduleDayLocks,setScheduleDayLock:writeSetScheduleDayLock,technicianBookedTimes:onlineTechnicianBookedTimes,teamAssignmentForDate:onlineTeamAssignmentForDate,assign:writeAssign,saveTechnician:writeSaveTechnician,removeTechnician:writeRemoveTechnician,executionWorkspace:readExecutionWorkspace,executionIdentity:readExecutionIdentity,selectExecutionRequest:writeSelectExecutionRequest,recordMapOpened:writeRecordMapOpened,returnExecutionToSchedule:writeReturnExecutionToSchedule,completeCollectionStage:writeCompleteCollectionStage,advanceExecution:writeAdvanceExecution,subscribeExecutionWorkspace,completionList:readCompletionList,completionQuantitySummary,completionInvoiceFinancials,reviewDaftraIssueHandoff,prepareDaftraIssuePilot,saveCompletionWorkspace,completionCollectionRecoveryState:onlineCompletionCollectionRecoveryState,recoverCompletionCollectionStage:writeRecoverCompletionCollectionStage,confirmActualQuantities:writeConfirmActualQuantities,confirmActualQuantitiesAndInvoice:writeConfirmActualQuantitiesAndInvoice,cancelConfirmedQuantity:writeCancelConfirmedQuantity,saveCompletion:writeSaveCompletion,signedFileUrl:onlineSignedFileUrl,exceptionList:readExceptionList,saveRevisit:writeSaveRevisit,operationalReport:readOperationalReport,installationSummaryReport:readInstallationSummaryReport,historicalMonthlyPaymentSummary:readHistoricalMonthlyPaymentSummary,historicalInvoiceReport:readHistoricalInvoiceReport,historicalServiceSalesAnalysis:readHistoricalServiceSalesAnalysis,getSettings:onlineGetSettings,saveSettings:writeSaveSettings,settingsCatalog:onlineSettingsCatalog,saveSettingItem:writeSaveSettingItem,toggleSettingItem:writeToggleSettingItem,removeSettingItem:writeRemoveSettingItem,invalidateCache:invalidateAppointmentCache,getReadStatus:kind=>kind?appointmentReadStatus[kind]||null:{...appointmentReadStatus},getReadStatusMessage:appointmentCacheStatusMessage,isCurrentReadUpdate:isCurrentAppointmentUpdate,refreshActiveContexts:refreshActiveAppointmentContexts,getScopeSnapshot:()=>appointmentScopeSnapshot(),assertFinancialBoundaryReady:ensureFinancialBoundaryReady,buildFinancialOperationKey:financialOperationKey};
+  window.InstallationsService={readVersion:'18.56.168-WORKSPACE-DELTA',list:readInstallationList,options:readInstallationOptions,customerAppointmentDefaults:readCustomerAppointmentDefaults,saveCustomerLocationDefaults:writeSaveCustomerLocationDefaults,requestEditDetail:readRequestEditDetail,requestEditOptions:readRequestEditOptions,createRequest:writeCreateRequest,updateRequest:writeUpdateRequest,updateRequestServices:writeUpdateRequestServices,updateRequestContextServices:writeUpdateRequestContextServices,save:writeSave,remove:writeRemove,technicians:readTechnicians,scheduleTeams:readScheduleTeams,technicianNameSuggestions:readTechnicianNameSuggestions,scheduleList:readScheduleList,schedulePlan:readSchedulePlan,assignMultiDay:writeAssignMultiDay,cancelSchedule:writeCancelSchedule,scheduleDayLocks:readScheduleDayLocks,setScheduleDayLock:writeSetScheduleDayLock,technicianBookedTimes:onlineTechnicianBookedTimes,teamAssignmentForDate:onlineTeamAssignmentForDate,assign:writeAssign,saveTechnician:writeSaveTechnician,removeTechnician:writeRemoveTechnician,executionWorkspace:readExecutionWorkspace,executionIdentity:readExecutionIdentity,selectExecutionRequest:writeSelectExecutionRequest,recordMapOpened:writeRecordMapOpened,returnExecutionToSchedule:writeReturnExecutionToSchedule,completeCollectionStage:writeCompleteCollectionStage,advanceExecution:writeAdvanceExecution,subscribeExecutionWorkspace,completionList:readCompletionList,completionQuantitySummary,completionInvoiceFinancials,reviewDaftraIssueHandoff,prepareDaftraIssuePilot,saveCompletionWorkspace,completionCollectionRecoveryState:onlineCompletionCollectionRecoveryState,recoverCompletionCollectionStage:writeRecoverCompletionCollectionStage,confirmActualQuantities:writeConfirmActualQuantities,confirmActualQuantitiesAndInvoice:writeConfirmActualQuantitiesAndInvoice,cancelConfirmedQuantity:writeCancelConfirmedQuantity,saveCompletion:writeSaveCompletion,signedFileUrl:onlineSignedFileUrl,exceptionList:readExceptionList,saveRevisit:writeSaveRevisit,operationalReport:readOperationalReport,installationSummaryReport:readInstallationSummaryReport,historicalMonthlyPaymentSummary:readHistoricalMonthlyPaymentSummary,historicalInvoiceReport:readHistoricalInvoiceReport,historicalServiceSalesAnalysis:readHistoricalServiceSalesAnalysis,getSettings:onlineGetSettings,saveSettings:writeSaveSettings,settingsCatalog:onlineSettingsCatalog,saveSettingItem:writeSaveSettingItem,toggleSettingItem:writeToggleSettingItem,removeSettingItem:writeRemoveSettingItem,invalidateCache:invalidateAppointmentCache,getReadStatus:kind=>kind?appointmentReadStatus[kind]||null:{...appointmentReadStatus},getReadStatusMessage:appointmentCacheStatusMessage,isCurrentReadUpdate:isCurrentAppointmentUpdate,refreshActiveContexts:refreshActiveAppointmentContexts,getScopeSnapshot:()=>appointmentScopeSnapshot(),assertFinancialBoundaryReady:ensureFinancialBoundaryReady,buildFinancialOperationKey:financialOperationKey};
   window.dispatchEvent(new CustomEvent('kyum-installations-service-ready'));
 })();

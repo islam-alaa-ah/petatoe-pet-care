@@ -108,8 +108,28 @@
     return window.KYUMSmartCache.set(context.key,data,{namespace:context.namespace,ttlMs:CACHE_TTL_MS,staleMaxMs:CACHE_STALE_MAX_MS,source,schemaVersion:CACHE_SCHEMA_VERSION});
   }
 
+
+  const usesInvoiceManifest=context=>context.kind==="list"&&context.scope?.mode==="all"&&window.CustomerAuth?.getState?.().profile?.role==="super_admin"&&typeof window.KYUMSyncEngine?.syncManifest==="function";
+  const invoiceDeltaKey=context=>context.key+":manifest-v1";
+  async function readInvoiceDelta(context){
+    const hit=await window.KYUMSmartCache?.get(invoiceDeltaKey(context),{namespace:context.namespace,allowStale:true,staleMaxMs:CACHE_STALE_MAX_MS});
+    return hit?.hit&&hit.data?.version===1&&Array.isArray(hit.data.rows)?{...hit,data:hit.data.rows,bundle:hit.data}:null;
+  }
+  async function persistInvoiceDelta(context,bundle){
+    return window.KYUMSmartCache?.set(invoiceDeltaKey(context),bundle,{namespace:context.namespace,ttlMs:CACHE_TTL_MS,staleMaxMs:CACHE_STALE_MAX_MS,source:"supabase",schemaVersion:CACHE_SCHEMA_VERSION});
+  }
+  function validInvoiceRows(rows,ids){if(!Array.isArray(rows)||rows.length!==ids.length)return false;const wanted=new Set(ids);return rows.every(row=>wanted.delete(String(row?.id||"")))&&wanted.size===0;}
+  function sortInvoiceRows(rows){return rows.sort((a,b)=>String(b.invoiceDate||"").localeCompare(String(a.invoiceDate||""))||String(a.storedInvoiceNumber||a.invoiceNumber||"").localeCompare(String(b.storedInvoiceNumber||b.invoiceNumber||""))||String(a.customerName||"").localeCompare(String(b.customerName||""))||String(a.id).localeCompare(String(b.id)));}
+  async function fetchInvoiceManifest(digest){const {data,error}=await db().rpc("workspace_delta_manifest_p0924b",{p_kind:"salesInvoices",p_known_digest:digest});if(error)throw error;return data;}
+  async function fetchHistoricalInvoiceSubset(ids){
+    if(ids===null)return db().rpc("sales_invoices_historical_registry_r44r38r20");
+    const rows=[];
+    for(let i=0;i<ids.length;i+=75){const result=await window.PetatoeReadBatch.jsonArray(()=>db().rpc("workspace_delta_rows_p0924b",{p_kind:"historicalInvoices",p_ids:ids.slice(i,i+75)}),{requiredKeys:["id"]});if(result.error)return result;rows.push(...result.data);}
+    return {data:{rows},error:null};
+  }
   async function readCached(context){
     if(!window.KYUMSmartCache)return null;
+    if(usesInvoiceManifest(context)){const delta=await readInvoiceDelta(context);if(delta)return delta;}
     const hit=await window.KYUMSmartCache.get(context.key,{namespace:context.namespace,allowStale:true,staleMaxMs:CACHE_STALE_MAX_MS});
     return hit?.hit?hit:null;
   }
@@ -127,14 +147,28 @@
     window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     if(refreshes.has(flightKey))return refreshes.get(flightKey);
     const operation=(async()=>{
-      const data=await fetcher();
-      if(await namespace()!==context.namespace)throw new Error(t("users.error.sessionExpired","Your sign-in session changed; reopen the screen."));
-      window.PetatoeReadBatch.assertOwner(owner,context.namespace);
-      const meta=await persist(context,data,"supabase");
-      window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+      const assertContext=async()=>{window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(await namespace()!==context.namespace||context.permissionHash!==permissionFingerprint(context.action))throw Object.assign(new Error(t("users.error.sessionExpired","Your sign-in session changed; reopen the screen.")),{code:"READ_SESSION_CHANGED"});};
+      let data,meta,mode="full",changedRows=null;
+      if(usesInvoiceManifest(context)){
+        try{
+          const cached=await readInvoiceDelta(context);await assertContext();
+          const result=await window.KYUMSyncEngine.syncManifest({entity:"sales_invoices_registry",namespace:context.namespace,scopeKey:context.key,kind:"salesInvoices",cached:cached?.bundle,
+            fetchManifest:async digest=>{await assertContext();const m=await fetchInvoiceManifest(digest);await assertContext();return m;},
+            fetchRows:async (ids,full)=>{await assertContext();const rows=await fetcher(full?null:ids);await assertContext();return rows;},
+            validateRows:validInvoiceRows,sortRows:sortInvoiceRows,
+            commit:async bundle=>{await assertContext();meta=await persistInvoiceDelta(context,bundle);await assertContext();}
+          });
+          data=result.rows;mode=result.mode;changedRows=result.changedRows;
+        }catch(error){
+          await assertContext();
+          if(error?.code==="42501"||error?.status===401||error?.status===403||error?.code==="READ_SESSION_CHANGED")throw error;
+          data=await fetcher(null);await assertContext();meta=await persistInvoiceDelta(context,{version:1,rows:data,manifest:null,fullObservedAt:null});mode="full-fallback";
+        }
+      }else{data=await fetcher();await assertContext();meta=await persist(context,data,"supabase");}
+      await assertContext();
       window.KYUMSyncEngine?.reportSuccess?.("sales_invoices_read");
       const active=activeContexts.get(kind);
-      if(active?.context?.key===context.key)setReadStatus(kind,"network",{updatedAt:meta?.updatedAt||Date.now(),recordCount:meta?.recordCount??null},false);
+      if(active?.context?.key===context.key)setReadStatus(kind,"network",{updatedAt:meta?.updatedAt||Date.now(),recordCount:Array.isArray(data)?data.length:meta?.recordCount??null,syncMode:mode,changedRows},false);
       if(emit)emitUpdate(kind,context,data,"network-background");
       return data;
     })();
@@ -156,6 +190,7 @@
     try{const result=await fetchAndPersist(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){
       window.PetatoeReadBatch.assertOwner(owner,context.namespace);
       window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);
+      if(error?.code==="42501"||error?.status===401||error?.status===403||error?.code==="READ_SESSION_CHANGED"||context.permissionHash!==permissionFingerprint(action))throw error;
       if(cached){setReadStatus(kind,"cache",cached.metadata||null,true);return cached.data}
       throw error;
     }
@@ -168,11 +203,13 @@
     activeContexts.clear();
   }
 
-  async function fetchListFromNetwork(){
+  async function fetchListFromNetwork(ids=null){
     ensureOnline();
+    const currentIds=ids===null?null:ids.filter(id=>!id.startsWith('historical:')),historicalIds=ids===null?null:ids.filter(id=>id.startsWith('historical:'));
+    const scopedCurrent=factory=>currentIds===null?window.PetatoeReadBatch.all(factory):window.PetatoeReadBatch.byIds(currentIds,batch=>factory().in('id',batch));
     const [{data,error},{data:historicalPayload,error:historicalError}]=await Promise.all([
-      window.PetatoeReadBatch.all(()=>db().from("sales_invoices").select("id,request_number,customer_id,invoice_number,is_without_invoice,invoice_amount,final_amount,installation_expenses,invoice_date,source_type,status,quotation_id,installation_request_id,installation_execution_visit_id,payment_method,reference_sales_invoice_id,representative_id,customer:customers(id,customer_name),representative:sales_representatives(id,full_name)").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false})),
-      db().rpc("sales_invoices_historical_registry_r44r38r20")
+      scopedCurrent(()=>db().from("sales_invoices").select("id,request_number,customer_id,invoice_number,is_without_invoice,invoice_amount,final_amount,installation_expenses,invoice_date,source_type,status,quotation_id,installation_request_id,installation_execution_visit_id,payment_method,reference_sales_invoice_id,representative_id,customer:customers(id,customer_name),representative:sales_representatives(id,full_name)").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}).order("id",{ascending:false})),
+      fetchHistoricalInvoiceSubset(historicalIds)
     ]);
     if(error)throw new Error("تعذر تحميل فواتير المبيعات: "+error.message);
     if(historicalError)throw new Error(t("invoices.historical.loadError","تعذر تحميل الفواتير التاريخية:")+" "+historicalError.message);
@@ -208,7 +245,7 @@
   }
 
   async function list(options={}){
-    const force=options===true||Boolean(options?.force);
+    const force=options===true||options?.force!==false;
     return loadWorkspace({kind:"list",action:"view",parts:["registry"],force,fetcher:fetchListFromNetwork});
   }
 

@@ -1,17 +1,19 @@
 {
-  "version": "18.56.167",
-  "build": 185767,
+  "version": "18.56.168",
+  "build": 185768,
   "forceUpdate": false,
   "releaseDate": "2026-12-19",
-  "title": "المزامنة التفاضلية للمواعيد — P09.24",
-  "titleEn": "Appointment delta synchronization — P09.24",
+  "title": "توسيع المزامنة التفاضلية — P09.24B",
+  "titleEn": "Workspace delta coverage — P09.24B",
   "notes": [
-    "توصيل قائمتي الطلبات وتأكيد المواعيد بمحرك المزامنة الحالي عبر بصمات الاعتماديات.",
-    "جلب تفاصيل الطلبات المتغيرة فقط في النطاق الأولي للمدير العام، مع استمرار المسار السابق لباقي الشاشات والأدوار."
+    "استكمال المزامنة التفاضلية للجدولة والتنفيذ والاستثناءات وفواتير المبيعات الحالية والتاريخية.",
+    "تحديث مشروط للتقارير والرواتب والعمولات وأقسام SEA VIBE دون تغيير الحسابات.",
+    "النطاق الأولي للمدير العام؛ المسارات الأصلية باقية لبقية الأدوار والشاشات غير المغطاة."
   ],
   "notesEn": [
-    "Connect appointment requests and completion to the existing sync engine using dependency signatures.",
-    "Fetch changed requests only for initial super-admin rollout; retain existing read paths elsewhere."
+    "Extend delta synchronization to scheduling, execution, exceptions and current/historical invoice registry.",
+    "Conditional report, payroll, commission and SEA VIBE section refresh without altering calculations.",
+    "Initial super-admin rollout; existing read paths retained for other roles and uncovered workspaces."
   ],
-  "cacheToken": "petatoe-pwa-18-56-167-appointment-delta"
+  "cacheToken": "petatoe-pwa-18-56-168-workspace-delta"
 }

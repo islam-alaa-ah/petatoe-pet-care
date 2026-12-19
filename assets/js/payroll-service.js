@@ -141,12 +141,36 @@
     return hit?.hit?hit:null;
   }
 
+
+  const PAYROLL_CONDITIONAL_RPC={
+    get_payroll_management_workspace:['payrollManagement','payrollManagement'],
+    get_payroll_adjustment_catalog:['payrollAdjustmentCatalog','payrollManagement'],
+    get_salary_statement_workspace:['salaryStatement','salaryStatement'],
+    get_commission_management_workspace:['commissionManagement','commissionManagement'],
+    get_commission_management_workspace_range:['commissionRange','commissionManagement'],
+    get_commission_statement_workspace:['commissionStatement','commissionStatement'],
+    get_payroll_reference_workspace:['payrollReference','payrollReference']
+  };
+  async function payrollConditionalRpc(name,args){
+    const spec=PAYROLL_CONDITIONAL_RPC[name];
+    if(!spec||window.CustomerAuth?.getState?.().profile?.role!=='super_admin'||!window.KYUMSyncEngine?.syncConditional||!window.KYUMSmartCache)return db().rpc(name,args);
+    const [kind,screen]=spec,owner=window.PetatoeReadBatch.captureOwner(),ns=await namespace(),permissionHash=permissionFingerprint(),scopeKey=CACHE_PREFIX+permissionHash+':conditional:'+kind+':'+encodeURIComponent(JSON.stringify(args));
+    const assertScope=()=>{window.PetatoeReadBatch.assertOwner(owner,ns);if(window.CustomerAuth?.getState?.().profile?.role!=='super_admin'||permissionHash!==permissionFingerprint())throw Object.assign(Error('READ_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});requireView(screen);};
+    try{
+      const data=await window.KYUMSyncEngine.syncConditional({entity:'payroll_aggregate',namespace:ns,scopeKey,kind,cacheOptions:{ttlMs:CACHE_TTL_MS,staleMaxMs:CACHE_STALE_MAX_MS,schemaVersion:1},assertScope,fetchResponse:async digest=>{const r=await db().rpc('workspace_conditional_read_p0924b',{p_kind:kind,p_args:args,p_known_digest:digest});if(r.error)throw r.error;return r.data;}});
+      return {data,error:null};
+    }catch(error){
+      assertScope();
+      if(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED')return {data:null,error};
+      return db().rpc(name,args);
+    }
+  }
   async function rpcOnline(name,args={},messageKey='payroll.error.operation',fallback='تعذر تنفيذ العملية'){
     if(navigator.onLine===false)throw new Error(t('payroll.error.onlineRequired','هذه العملية تحتاج اتصالًا بالإنترنت.'));
-    const {data,error}=await db().rpc(name,args);
+    const {data,error}=await payrollConditionalRpc(name,args);
     if(error){
       const detail=translateMessage(error.message||'');
-      throw new Error(`${t(messageKey,fallback)}${detail?`: ${detail}`:''}`);
+      throw Object.assign(new Error(`${t(messageKey,fallback)}${detail?`: ${detail}`:''}`),{code:error.code,status:error.status});
     }
     return data;
   }
@@ -154,9 +178,11 @@
   async function fetchAndPersist(kind,context,fetcher,{emit=false}={}){
     if(navigator.onLine===false)throw new Error(t('payroll.error.onlineRequired','هذه العملية تحتاج اتصالًا بالإنترنت.'));
     if(refreshes.has(context.key))return refreshes.get(context.key);
+    const owner=window.PetatoeReadBatch.captureOwner();
+    const assertContext=()=>{window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(context.permissionHash!==permissionFingerprint())throw Object.assign(Error('READ_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});requireView(context.screen);};
     const operation=(async()=>{
-      const data=await fetcher();
-      const meta=await persist(context,data,'supabase');
+      assertContext();const data=await fetcher();assertContext();
+      const meta=await persist(context,data,'supabase');assertContext();
       if(activeContexts.get(kind)?.key===context.key){
         setMemory(kind,data,context);
         setReadStatus(kind,'network',{updatedAt:meta?.updatedAt||Date.now(),recordCount:meta?.recordCount??null},false);
@@ -168,7 +194,7 @@
     try{return await operation;}finally{refreshes.delete(context.key);}
   }
 
-  async function loadWorkspace({kind,screen,parts=[],fetcher,force=false}){
+  async function loadWorkspace({kind,screen,parts=[],fetcher,force=window.CustomerAuth?.getState?.().profile?.role==='super_admin'}){
     // Retire the previous period before async namespace resolution can yield.
     activeContexts.delete(kind);
     const context=await makeContext(kind,screen,parts);
@@ -187,6 +213,7 @@
     try{
       return await fetchAndPersist(kind,context,fetcher,{emit:false});
     }catch(error){
+      if(error?.code==='42501'||error?.status===401||error?.status===403||error?.code==='READ_SESSION_CHANGED'||context.permissionHash!==permissionFingerprint()||await namespace()!==context.namespace)throw error;
       if(cached){
         setMemory(kind,cached.data,context);
         setReadStatus(kind,'cache',cached.metadata||null,Boolean(cached.stale));
