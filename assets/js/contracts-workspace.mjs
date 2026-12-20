@@ -11,7 +11,7 @@ function init(core){
  function button(label,fn,primary=false){const b=el("button",label,primary?"primary-btn":"secondary-btn");b.type="button";b.addEventListener("click",()=>Promise.resolve().then(fn).catch(e=>{notice=String(e.message??e);render()}));return b}
  function row(...items){const a=el("div",undefined,"p10-row");a.append(...items);return a}
  function card(title,...items){const a=el("section",undefined,"p10-card");a.append(el("h3",title),...items);return a}
- function field(label,value,fn,type="text"){const l=el("label",undefined,"p10-field"),i=el("input");i.type=type;i.value=value??"";i.addEventListener("change",()=>{fn(i.value);render()});l.append(el("span",label),i);return l}
+ function field(label,value,fn,type="text"){const l=el("label",undefined,"p10-field"),i=el("input");i.type=type;i.value=value??"";i.addEventListener("input",()=>{fn(i.value)});l.append(el("span",label),i);return l}
  function sel(label,value,opts,fn){const l=el("label",undefined,"p10-field"),s=el("select"),empty=el("option",t("none"));empty.value="";s.append(empty);for(const o of opts){const a=el("option",o.label);a.value=o.value;s.append(a)}s.value=value??"";s.addEventListener("change",()=>{try{fn(s.value)}catch(e){notice=e.message}render()});l.append(el("span",label),s);return l}
  function reset(){data=cat=draft=null;step=0;selected.clear();notice="";busy=false}
  function fresh(){const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());draft={id:crypto.randomUUID(),revision:0,dirty:true,payload:{name:"",customer_id:"",neighborhood_id:"",start_date:d,end_date:core.addDays(d,90),map_url:"",notes:"",sessions:[],expected_total:"0.00"}};step=0;selected.clear();notice=""}
@@ -23,7 +23,7 @@ function init(core){
  function calc(){try{let sum=0;for(const s of draft.payload.sessions)sum+=core.sessionValue(s).total;draft.payload.expected_total=core.decimal(sum);return draft.payload.expected_total}catch{return "—"}}
  async function rpc(name,args={}){if(!allowed()||navigator.onLine===false)throw Error("P10_ACCESS_OR_NETWORK");const id=owner;const {data:d,error}=await window.customerSupabase.rpc(name,args);if(id!==uid()||!allowed())throw Error("P10_SESSION_CHANGED");if(error)throw Error(error.message);return d}
  const go=k=>window.KYUMNavigation?.open?.(k);
- async function save(){if(busy)return;busy=true;render();const d=draft;try{calc();const r=await rpc("p10_contract_save_draft",{p_id:d.id,p_revision:d.revision,p_payload:d.payload});if(draft!==d||r?.id!==d.id||r.state!=="draft")throw Error("P10_SAVE_READBACK");d.revision=Number(r.revision);d.dirty=false;notice=t("saved")}catch(e){notice=String(e.message)+" — "+(en()?"Read back before retrying.":"تحقق من القائمة قبل إعادة الحفظ.")}finally{busy=false;render()}}
+ async function save(){if(busy)return;busy=true;render();const d=draft;try{calc();try{d.payload=core.validate(d.payload)}catch{/* incomplete draft is intentionally allowed */}const r=await rpc("p10_contract_save_draft",{p_id:d.id,p_revision:d.revision,p_payload:JSON.parse(JSON.stringify(d.payload))});if(draft!==d||r?.id!==d.id||r.state!=="draft")throw Error("P10_SAVE_READBACK");d.revision=Number(r.revision);d.dirty=false;notice=t("saved")}catch(e){notice=String(e.message)+" — "+(en()?"Read back before retrying.":"تحقق من القائمة قبل إعادة الحفظ.")}finally{busy=false;render()}}
  function wizard(h){
   if(!draft)fresh();const p=draft.payload;
   const progress=el("div",undefined,"p10-row");for(let i=0;i<6;i++)progress.append(el("span",(i+1)+". "+t("step"+(i+1)),i===step?"p10-current":""));h.append(progress);
@@ -61,7 +61,7 @@ function init(core){
    }
    h.append(c);
   }
-  if(step===4){let msg=t("notVerified");try{calc();core.validate(p)}catch(e){msg=e.message}const a=card(t("review"),el("p",p.name),el("p",p.start_date+" — "+p.end_date),el("p",t("sessions")+": "+p.sessions.length),el("strong",t("total")+": "+calc()),el("p",msg));const b=button(t("approve"),()=>{},true);b.disabled=true;a.append(b);h.append(a)}
+  if(step===4){let msg=t("notVerified");try{calc();core.validate(p)}catch(e){msg=e.message}const a=card(t("review"),el("p",p.name),el("p",p.start_date+" — "+p.end_date),el("p",t("sessions")+": "+p.sessions.length),el("strong",t("total")+": "+calc()),el("p",msg));const b=button(t("approve"),()=>{throw Error("P10_BOOKING_RELEASE_HOLD")},true);b.disabled=true;a.append(b);h.append(a)}
   if(step===5)h.append(card(t("step6"),el("p",draft.revision&&!draft.dirty?t("saved"):t("savedFirst")),el("p",draft.id),button(t("contractsList"),()=>go("contractsList"))));
   const back=button(t("back"),()=>{step--;render()}),next=button(t("next"),()=>{if(step===4){if(!draft.revision||draft.dirty)throw Error(t("savedFirst"));core.validate(p)}step++;render()},true),saveBtn=button(t("save"),save,true);back.disabled=step===0||busy;next.disabled=step===5||busy;saveBtn.disabled=busy;h.append(row(back,saveBtn,next));
  }
@@ -72,7 +72,7 @@ function init(core){
   if(!data||!cat){h.append(el("p",t("loading")));return}
   if(view==="contractsDashboard"){h.append(row(card(t("drafts"),el("strong",data.drafts.filter(d=>!d.approved_contract_id).length)),card(t("contracts"),el("strong",data.contracts.length)),card(t("sessions"),el("strong",data.contracts.reduce((n,c)=>n+Number(c.session_count),0)))));h.append(row(button(t("contractsNew"),()=>{fresh();go("contractsNew")},true),button(t("contractsList"),()=>go("contractsList")),button(t("reload"),()=>activate(view))))}
   if(view==="contractsList"){h.append(row(button(t("new"),()=>{fresh();go("contractsNew")},true),button(t("reload"),()=>activate(view))));const ds=card(t("drafts"));for(const d of data.drafts.filter(x=>!x.approved_contract_id)){ds.append(row(el("span",d.payload.name||"—"),el("span",d.payload.sessions?.length??0),button(t("edit"),()=>{draft={id:d.id,revision:Number(d.revision),dirty:false,payload:JSON.parse(JSON.stringify(d.payload))};step=0;selected.clear();go("contractsNew")})))}const cs=card(t("contracts"));for(const c of data.contracts)cs.append(row(el("span",c.contract_number),el("span",c.contract_type),el("span",c.status),el("span",c.contract_value)));h.append(ds,cs)}
-  if(view==="contractsNew")wizard(h);
+  if(view==="contractsNew"){wizard(h);if(busy)h.querySelectorAll("input,select,button").forEach(x=>x.disabled=true)}
  }
  function translate(){document.querySelectorAll("[data-p10-nav]").forEach(e=>e.textContent=t(e.dataset.p10Nav));if(keys.has(view)){const title=document.getElementById("pageTitle");if(title)title.textContent=t(view)}}
  async function activate(k){const n=++serial;view=k;if(owner!==uid()){reset();owner=uid()}translate();if(!keys.has(k))return;if(!allowed()){render();return}data=cat=null;render();try{const [a,b]=await Promise.all([rpc("p10_contract_workspace"),rpc("p10_contract_catalog")]);if(n!==serial||owner!==uid())return;if(!Array.isArray(a?.drafts)||!Array.isArray(a?.contracts)||!Array.isArray(b?.services))throw Error("P10_READBACK");data=a;cat=b;render()}catch(e){if(n===serial){const h=root();h.replaceChildren(el("p",e.message),button(t("reload"),()=>activate(k)))}}}
