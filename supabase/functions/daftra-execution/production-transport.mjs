@@ -40,7 +40,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  async function request(path,params,{oauth=false,postBody,expected=200}={}){
   const u=makeURL(path,origin);if(u.origin!==origin)throw Error("ROUTE_HOLD");u.searchParams.set("request_branch_id","1");
   for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
-  const response=await fetcher(u.href,{method:postBody===undefined?"GET":"POST",headers:await headers(oauth),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs),...(postBody===undefined?{}:{body:JSON.stringify(postBody)})});
+  const response=await fetcher(u.href,{method:postBody===undefined?"GET":"POST",headers:{...await headers(oauth),...(postBody===undefined?{}:{"Content-Type":"application/json"})},redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs),...(postBody===undefined?{}:{body:JSON.stringify(postBody)})});
   if(response.status!==expected||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("HTTP_OR_FORMAT_HOLD");}
   const x=await readJson(response,4194304);
   if(!x||typeof x!=="object"||Array.isArray(x)||x.result!=="successful"||Number(x.code)!==expected)throw Error("RESPONSE_HOLD");
@@ -73,6 +73,18 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    list("/api2/invoice_payments.json","InvoicePayment",filter,true,r=>Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client))&&(r.date===date||r.date===date+" 00:00:00"))
   ]);
   return {invoices,payments};
+ }
+ async function readPaymentReference(reference){
+  if(!/^PETATOE-PAY-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(reference??''))throw Error("REFERENCE_HOLD");
+  return list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:reference,include_starting_balance:1},true,r=>r.transaction_id===reference&&Boolean(id(r.invoice_id)));
+ }
+ async function sendLaterPaymentOnce(claim,committed,remoteInvoice){
+  if(sent||claim?.claimed!==true||claim.state!=='sent_unknown'||committed?.state!=='sent_unknown'||claim.remoteInvoice!==id(remoteInvoice)||!['id','state','amount','date','method','treasuryId','reference'].every(k=>claim[k]===committed[k])||claim.reference!=='PETATOE-PAY-'+claim.id||!/^PETATOE-PAY-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(claim.reference)||!/^[0-9]{1,8}\.[0-9]{2}$/.test(claim.amount)||Number(claim.amount)<=0||Number(claim.amount)>10000000||!((claim.method==='cash'&&claim.treasuryId==='1')||(['bank','manual_payment_20'].includes(claim.method)&&claim.treasuryId==='2')))throw Error("LATER_CLAIM_HOLD");
+  const when=day(claim.date);
+  if(when!==new Date(Date.now()+10800000).toISOString().slice(0,10))throw Error("LATER_DATE_HOLD");
+  sent=true;
+  const x=await request("/api2/invoice_payments.json",{},{oauth:true,postBody:{InvoicePayment:{invoice_id:Number(remoteInvoice),amount:Number(claim.amount),payment_method:claim.method,date:when,transaction_id:claim.reference}},expected:202});
+  return id(x.id);
  }
  async function readInvoicePaymentDetail(value){
   const n=id(value),x=await request("/api2/invoice_payments/"+n+".json",{},{oauth:true}),r=x.data?.InvoicePayment;
@@ -366,7 +378,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

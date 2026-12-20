@@ -1,15 +1,15 @@
 {
-  "version": "18.56.180",
-  "build": 185780,
+  "version": "18.56.181",
+  "build": 185781,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "مراجعة التحصيل بعد الإصدار",
-  "titleEn": "Post-issue payment review",
+  "title": "مسار التحصيل اللاحق",
+  "titleEn": "Post-issue collection workflow",
   "notes": [
-    "فحص مستقل للدفعات الإضافية في دفترة والقيود والرصيد المتبقي دون إعادة إصدار الفاتورة أو إثبات ربط محلي غير مؤكد."
+    "سجل مستقل للدفعات اللاحقة وربطها بالفاتورة الأصلية مع منع إعادة الإرسال؛ الإرسال الموسع يخضع لاعتماد الخادم."
   ],
   "notesEn": [
-    "Independent review of additional Daftra payments, journals and outstanding balance without reissuing or asserting unverified local binding."
+    "Independent later receipt ledger and original invoice binding with no automatic resend; expanded dispatch remains server-gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-180-later-payment-review"
+  "cacheToken": "petatoe-pwa-18-56-181-later-collection"
 }

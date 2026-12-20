@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createLaterCollectionHandler} from '../supabase/functions/daftra-execution/later-collection.mjs';
 import {buildDynamicPayload} from '../supabase/functions/daftra-execution/dynamic-dispatch.mjs';
 import {collectionContract,verifyCollectionDocuments,verifyCollectionJournals,auditCollectionScope,collectionAccountSpecs} from '../supabase/functions/daftra-execution/collection-v4.mjs';
 import {makeOperationEvidence} from '../supabase/functions/daftra-execution/general-execution.mjs';
@@ -90,5 +91,48 @@ for(const amounts of [[],[50,80]]){
   z=>z.transport.readLinkedDocuments=()=>({refunds:[]}),
   z=>z.transport.readJournalHeaders=()=>[],
  ]){const z=laterFixture();mutate(z);const r=(await auditCollectionScope(z.scope,z.transport)).result;eq(r.laterCollectionRemoteVerified===true,false);eq(r.dispatchAllowed,false);}
+
+
+// P09.28D: independent receipt claim, one POST, reconciliation only on uncertainty.
+function laterFlow({enabled=true,initialRemote=false,route=true,covered=true,failSend=false,delayed=false,invalidProof=false,conflict=false}={}){
+ const z=laterFixture(),state={scope:{...z.scope,revision:6},outstanding:'237.50',count:0,receipts:[],canSend:enabled};
+ const receiptId=z.b.plan.paymentEvents[1].paymentIntentId,reference='PETATOE-PAY-'+receiptId;
+ const claim={claimed:true,id:receiptId,state:'sent_unknown',remoteInvoice:'401',amount:'80.00',date:issueDate,method:'bank',treasuryId:'2',reference};
+ let remote=initialRemote,sends=0,claims=0,finalizes=0;
+ const choose=()=>remote?z.b:z.a;
+ const tr={...z.transport,readDocuments:()=>({invoices:[choose().inv],payments:choose().payments}),readJournalHeaders:(k,id)=>k==='invoice'?[choose().ij]:choose().pjs.filter(x=>String(x.entity_id)===String(id)),readPaymentReference:ref=>conflict?[{id:'999',invoice_id:'999'}]:choose().payments.filter(x=>x.transaction_id===ref),sendLaterPaymentOnce:async(c,committed,id)=>{sends++;eq(c.id,receiptId);eq(committed.state,'sent_unknown');eq(id,'401');if(!delayed)remote=true;if(failSend)throw Error('TIMEOUT');return '403';}};
+ if(invalidProof)z.b.pjs[1].journal_transaction[0].journal_account_id='999';
+ const port=async(actor,i,revision,action,payload)=>{
+  eq(actor,issue);eq(i,issue);eq(revision,6);
+  if(action==='status')return clone(state);
+  if(action==='claim'){claims++;if(state.receipts.length)throw Error('CONCURRENT');eq(payload.expectedOutstanding,'237.50');eq(payload.expectedCount,0);eq(payload.receiptReference,'receipt-001');state.receipts=[{id:receiptId,state:'sent_unknown',amount:claim.amount,date:claim.date,method:claim.method,treasuryId:claim.treasuryId,reference,remotePayment:null,paymentJournal:null}];state.count=1;return clone(claim);}
+  if(action==='finalize'){finalizes++;eq(payload.reference,reference);eq(payload.remotePayment,'403');eq(payload.paymentJournal,'503');eq(payload.remoteInvoice,'401');state.receipts[0]={...state.receipts[0],state:'complete',remotePayment:'403',paymentJournal:'503'};state.outstanding='157.50';return {complete:true,outstanding:state.outstanding};}
+  throw Error('unexpected port');
+ };
+ const handler=createLaterCollectionHandler({authenticate:()=>issue,port,transportFor:()=>tr,coverage:()=>covered,routeActive:()=>route,now:()=>issueDate});
+ const req={action:'later_collect',issueId:issue,revision:6,amount:'80.00',date:issueDate,method:'bank',receiptReference:'receipt-001'};
+ return {run:(body=req)=>handler(body,'Bearer token'),recover:()=>handler({action:'later_recover',issueId:issue,revision:6},'Bearer token'),status:()=>handler({action:'later_status',issueId:issue,revision:6},'Bearer token'),req,counts:()=>[claims,sends,finalizes].join(','),setRemote:()=>{remote=true;},state};
+}
+{
+ const z=laterFlow();eq((await z.status()).data.canSend,true);const a=(await z.run()).data;eq(a.status,'COMPLETE');eq(a.outstanding,'157.50');eq(a.writeAttempts,1);eq(z.counts(),'1,1,1');eq((await z.recover()).data.reason,'LATER_NO_PENDING');eq(z.counts(),'1,1,1');
+}
+for(const opts of [{enabled:false},{initialRemote:true},{route:false},{covered:false}]){
+ const z=laterFlow(opts);eq((await z.run()).data.status,'HOLD');eq(z.counts(),'0,0,0');
+}
+for(const mod of [x=>x.amount='300.00',x=>x.amount='0.00',x=>x.date='2026-12-19',x=>x.method='online',x=>x.receiptReference='',x=>x.extra=true]){
+ const z=laterFlow(),req=clone(z.req);mod(req);eq((await z.run(req)).data.status,'HOLD');eq(z.counts(),'0,0,0');
+}
+{
+ const z=laterFlow({failSend:true});const a=(await z.run()).data;eq(a.reason,'LATER_RECONCILE_ONLY');eq(a.writeAttempts,1);eq(a.pending,true);eq(z.counts(),'1,1,0');eq((await z.run()).data.reason,'LATER_DISPATCH_HOLD');eq(z.counts(),'1,1,0');const b=(await z.recover()).data;eq(b.status,'COMPLETE');eq(b.writeAttempts,0);eq(z.counts(),'1,1,1');
+}
+{
+ const z=laterFlow({delayed:true});eq((await z.run()).data.reason,'LATER_RECONCILE_ONLY');eq((await z.recover()).data.reason,'LATER_RECONCILE_ONLY');eq(z.counts(),'1,1,0');z.setRemote();eq((await z.recover()).data.status,'COMPLETE');eq(z.counts(),'1,1,1');
+}
+{
+ const z=laterFlow({invalidProof:true});eq((await z.run()).data.reason,'LATER_RECONCILE_ONLY');eq((await z.recover()).data.status,'HOLD');eq(z.counts(),'1,1,0');
+}
+{
+ const z=laterFlow({conflict:true});eq((await z.run()).data.reason,'LATER_RECONCILE_ONLY');eq(z.counts(),'1,0,0');
+}
 
 console.log('P0928 collection '+count+' PASS');

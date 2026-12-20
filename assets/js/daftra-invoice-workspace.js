@@ -34,6 +34,7 @@
  });
  Object.assign(words,{flowTitle:['متابعة إصدار الفاتورة','Invoice execution progress'],flowSaved:['حفظ الموعد والكميات المعتمدة','Appointment and approved quantities saved'],flowCheck:['فحص العميل والأصناف والأسعار والضريبة والتحصيل','Check customer, items, prices, tax and receipts'],flowReserve:['حجز العملية والتحقق من عدم التكرار','Reserve operation and prevent duplicates'],flowSend:['إصدار الفاتورة أو البحث عن نتيجة الإرسال','Issue invoice or locate delivery result'],flowRead:['مطابقة الفاتورة والتحصيل والفاتورة الإلكترونية','Verify invoice, payment and electronic invoice'],flowPost:['التحقق من القيود المحاسبية للفاتورة والتحصيل','Verify invoice and payment journals'],flowLink:['الربط المحلي وإغلاق الطلب','Link locally and close request'],flowDone:['تم بنجاح','Completed'],flowRunning:['جاري التنفيذ…','In progress…'],flowWait:['في الانتظار','Waiting'],flowHold:['توقف للمراجعة — لا تعاود الإرسال','Review required — do not resend'],flowIdle:['آخر حالة محفوظة؛ لا يوجد تنفيذ مؤكد الآن','Last saved state; no confirmed active execution'],flowRecover:['استرداد تلقائي دون إعادة إرسال','Automatic reconciliation without resend'],flowUnavailable:['تعذر قراءة تقدم الخادم؛ لم يتم افتراض نجاح أي مرحلة.','Server progress unavailable; no stage was assumed successful.'],flowConfirmTitle:['تأكيد إصدار الفاتورة','Confirm invoice issuance'],flowConfirm:['تأكيد','Confirm'],flowCancel:['إلغاء','Cancel']});
  Object.assign(words,{laterRemote:['تحصيل إضافي مثبت في دفترة فقط — الربط المحلي متبقٍ','Additional payments verified in Daftra only — local binding pending'],laterCount:['عدد الدفعات الإضافية','Additional payments'],laterAmount:['إجمالي التحصيل الإضافي','Additional amount collected'],laterOutstanding:['الرصيد المتبقي في دفترة','Outstanding in Daftra']});
+ Object.assign(words,{laterTitle:['التحصيل اللاحق — فاتورة صادرة','Post-issue collection — issued invoice'],laterCheck:['قراءة رصيد التحصيل اللاحق','Read post-issue collection balance'],laterReceipt:['مرجع القبض الفعلي (حروف إنجليزية وأرقام و - / _)','Actual receipt reference (English letters, digits, - / _)'],laterValue:['المبلغ المستلم فعليًا اليوم','Amount actually received today'],laterMethod:['طريقة القبض','Payment method'],laterCash:['نقدي','Cash'],laterBank:['تحويل بنكي','Bank transfer'],laterCard:['شبكة','Card'],laterSubmit:['تسجيل التحصيل وإرساله إلى دفترة','Record receipt and send to Daftra'],laterRecover:['استكمال ربط الدفعة دون إعادة إرسال','Reconcile payment without resending'],laterBalance:['المتبقي وفق سجل الربط المحلي','Outstanding according to local binding ledger'],laterPending:['دفعة غير مؤكدة — لا تعاود الإرسال','Unconfirmed payment — do not resend'],laterClosed:['مسار إرسال الدفعات مغلق أو لا يوجد متبقٍ','Payment dispatch is locked or there is no outstanding balance'],laterSuccess:['تم التحقق من الدفعة وربطها بالفاتورة الأصلية','Payment verified and bound to original invoice'],laterConfirm:['أؤكد استلام هذا المبلغ فعليًا اليوم وعدم تسجيله مسبقًا في دفترة. هل تريد الإرسال مرة واحدة؟','I confirm this amount was actually received today and has not already been recorded in Daftra. Send once?'],laterInvalid:['راجع المبلغ والمرجع وطريقة القبض.','Review amount, reference and payment method.'],laterUnavailable:['هذا المسار متاح للفواتير المكتملة بعقد V4 فقط، أو يلزم مراجعة الحالة.','Available only for completed V4 invoices, or scope requires review.']});
  const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
  const state=r=>['none','reserved','sent_unknown','hold','remote_verified','complete'].includes(r.executionState)?t(r.executionState):t('missing');
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
@@ -200,6 +201,30 @@
    }catch{if(validView())result.replaceChildren(el('p',t('held')));}
    finally{pending=false;if(validView()&&!financial)controls.forEach(x=>x.disabled=false);}
   }
+  if(uuid(r.issueId)&&r.status==='complete'&&r.executionState==='complete'){
+   const panel=el('section',undefined,'daftra-foundation-card'),heading=el('h4',t('laterTitle')),out=el('p');out.setAttribute('role','status');const check=el('button',t('laterCheck'),'secondary-btn');check.type='button';
+   const amount=el('input'),reference=el('input'),method=el('select'),submit=el('button',t('laterSubmit'),'secondary-btn'),recover=el('button',t('laterRecover'),'secondary-btn');
+   amount.type='number';amount.min='0.01';amount.step='0.01';amount.inputMode='decimal';reference.type='text';reference.maxLength=96;reference.autocomplete='off';method.append(new Option('—',''));for(const [v,k] of [['cash','laterCash'],['bank','laterBank'],['manual_payment_20','laterCard']])method.append(new Option(t(k),v));submit.type=recover.type='button';submit.disabled=true;recover.disabled=true;
+   const label=(k,input)=>{const l=el('label');l.append(el('span',t(k)),input);return l;};const fields=el('div',undefined,'diw-details');fields.hidden=true;fields.append(label('laterValue',amount),label('laterReceipt',reference),label('laterMethod',method),submit);
+   recover.hidden=true;panel.append(heading,check,out,fields,recover);let state=null;
+   const paint=()=>{const ready=state?.canSend===true&&!state.pending;fields.hidden=!ready;submit.disabled=!ready;recover.hidden=state?.pending!==true;recover.disabled=state?.pending!==true;if(state?.outstanding)amount.max=state.outstanding;};
+   async function later(action,event,payload={}){
+    if(!event.isTrusted||pending||!validView())return;
+    pending=true;check.disabled=submit.disabled=recover.disabled=true;controls.forEach(x=>x.disabled=true);out.textContent=t('checking');
+    try{
+     const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,issueId:r.issueId,revision,...payload}});if(!validView())return;
+     if(error||data?.buildTag!=='P0928_LATER_COLLECTION'||data.dispatchAllowed!==false||data.retryAllowed!==false||data.localConfirmationAllowed!==false||!Number.isInteger(data.writeAttempts)||data.writeAttempts<0||data.writeAttempts>1)throw Error('response');
+     if(action==='later_status'&&data.status==='READ_ONLY'&&typeof data.outstanding==='string'&&/^\d{1,12}\.\d{2}$/.test(data.outstanding)&&typeof data.pending==='boolean'&&typeof data.canSend==='boolean'){
+      state=data;out.textContent=t('laterBalance')+': '+data.outstanding+' '+t('currency')+' — '+(data.pending?t('laterPending'):data.canSend?'':t('laterClosed'));
+     }else if(data.status==='COMPLETE'){state={canSend:false,pending:false};out.textContent=t('laterSuccess')+' — '+t('laterBalance')+': '+data.outstanding+' '+t('currency');amount.value=reference.value='';method.value='';}
+     else{state={canSend:false,pending:data.pending===true};out.textContent=(data.pending?t('laterPending'):t('laterUnavailable'))+(typeof data.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.reason)?' — '+data.reason:'');}
+    }catch{if(validView()){state={canSend:false,pending:false};out.textContent=t('laterUnavailable');}}
+    finally{pending=false;if(validView()){check.disabled=false;controls.forEach(x=>x.disabled=false);paint();}}
+   }
+   check.addEventListener('click',e=>later('later_status',e));recover.addEventListener('click',e=>later('later_recover',e));
+   submit.addEventListener('click',async e=>{if(!e.isTrusted||pending||!validView()||state?.canSend!==true)return;const raw=amount.value.trim(),value=Number(raw),ref=reference.value.trim().toLowerCase(),m=method.value;if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(raw)||!Number.isFinite(value)||value<=0||value>Number(state.outstanding)||!['cash','bank','manual_payment_20'].includes(m)||!/^[a-z0-9/_-]{3,96}$/.test(ref)){out.textContent=t('laterInvalid');return;}if(!window.confirm(t('laterConfirm')))return;const date=new Date(Date.now()+10800000).toISOString().slice(0,10);await later('later_collect',e,{amount:value.toFixed(2),date,method:m,receiptReference:ref});});
+   d.append(panel);
+  }
   if(uuid(r.issueId)){
    const choices=[['status','issueStatus'],['preview','planPreview']];
    if(r.status==='awaiting_issue'&&(mode==='live'||r.controlledLive===true)&&['none','reserved'].includes(r.executionState))choices.push(['issue','issueNow']);
@@ -208,7 +233,7 @@
    if(['sent_unknown','hold','remote_verified'].includes(r.executionState))choices.push(['recover','recover']);
    for(const [action,label] of choices){const button=el('button',t(label),'secondary-btn');button.type='button';button.addEventListener('click',event=>invoke(action,event));controls.push(button);actions.append(button);}
   }else result.append(el('p',t('ownOnly')));
-  if(!uuid(r.issueId)||r.status!=='awaiting_issue'||mode!=='live'&&r.controlledLive!==true&&!['sent_unknown','hold','remote_verified'].includes(r.executionState))actions.append(locked);actions.append(close);d.append(title,notice,details,result,actions);
+  if(!uuid(r.issueId)||r.status!=='awaiting_issue'||mode!=='live'&&r.controlledLive!==true&&!['sent_unknown','hold','remote_verified'].includes(r.executionState))actions.append(locked);actions.append(close);d.prepend(title,notice,details);d.append(result,actions);
   d.addEventListener('close',()=>{if(reviewDialog===d)reviewDialog=null;d.remove();if(trigger?.isConnected&&can()&&online())trigger.focus();});
   host.append(d);reviewDialog=d;try{d.showModal();close.focus();}catch{closeReview();}
  }

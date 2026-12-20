@@ -24,6 +24,7 @@ import {warehouseWorkflowHandler} from './warehouse-workflow.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
 import {collectionMarker,collectionAccountSpecs,auditCollectionScope} from './collection-v4.mjs';
+import {createLaterCollectionHandler} from './later-collection.mjs';
 const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
@@ -236,7 +237,24 @@ const individualCustomerHandler=(body,token)=>createIndividualCustomerHandler({
 })(body,token);
 const warehousePorts={authenticate:authenticateGeneral,scope:(token,issueId)=>{const {anon}=config();return call("/rest/v1/rpc/daftra_p0927_inventory_scope",{token,key:anon,body:{p_issue:issueId}});},transport:()=>{const t=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});return {invoice:t.readWarehouseInvoice,requisitions:t.readInvoiceRequisitions,balances:t.readCurrentStockBalances,availability:t.readWarehouseAvailability,chain:t.readStockChain,transfer:t.readWarehouseTransfer,createTransfer:t.createTransferOnce};}};
 const warehouseWorkflowPorts={...warehousePorts,claim:(actor,issueId,actionId,plan)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0927_claim_transfer",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issueId,p_action:actionId,p_plan:plan}});},local:(actor,issueId,action,payload)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0927_warehouse_workflow",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issueId,p_action:action,p_payload:payload}});}};
-const handler=(body,token)=>typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const laterCollectionHandler=createLaterCollectionHandler({
+ authenticate:authenticateGeneral,
+ port:(actor,issue,revision,action,payload)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0928_later_collection_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_revision:revision,p_action:action,p_payload:payload}});},
+ transportFor:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}),
+ coverage:async(actor,issue,revision,scope,a,transport)=>{
+  const {service}=config(),baseline=await call("/rest/v1/rpc/daftra_p0915_linked_audit_baseline",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_revision:revision}});
+  const usernameDigest=async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()))),b=>b.toString(16).padStart(2,"0")).join("");};
+  const proof=await verifyHistoricalLinkedCoverage({scope,baseline,documents:a.documents,visible:a.result,readBranch:()=>transport.readBranchLinkedDocuments(),usernameDigest});
+  return proof.linkedHistoricalCoverageMatch===true;
+ },
+ routeActive:async(method,treasury)=>{
+  const adapter=createReadAdapter({environment:"production",key:env("DAFTRA_API_KEY"),sourceTokenProvider:getAuditToken});
+  const [g,t]=await Promise.all([collectResource(adapter,'gateways',{maxPages:4}),collectResource(adapter,'treasuries',{maxPages:4})]);
+  const hits=g.rows?.filter(x=>x.payment_gateway===method),ts=t.rows?.filter(x=>String(x.id)===treasury);
+  return g.state==='read_complete'&&t.state==='read_complete'&&hits.length===1&&ts.length===1&&String(hits[0].active)==='1'&&String(hits[0].treasury_id)===treasury&&String(hits[0].branch_id)==='1'&&String(ts[0].active)==='1'&&String(ts[0].branch_id)==='1';
+ }
+});
+const handler=(body,token)=>["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});
