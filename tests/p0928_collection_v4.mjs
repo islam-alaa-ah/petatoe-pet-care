@@ -39,6 +39,24 @@ eq(verifyCollectionJournals(f.plan,docs,accounts,f.ij,[f.pjs[0],f.pjs[0]]),null)
 eq(verifyCollectionJournals(f.plan,docs,accounts,{...f.ij,date:executionDate},f.pjs),null);
 const pjs=clone(f.pjs);pjs[1].journal_transaction[0].journal_account_id='999';eq(verifyCollectionJournals(f.plan,docs,accounts,f.ij,pjs),null);
 eq((await makeOperationEvidence(f.snap,{...ports(f),references:()=>({invoices:[{id:'401'}],payments:[]})},{absence:true})).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+// A replacement can share the issue date with its proven, reversed predecessor.
+{
+ const base=ports(f),old={id:'301',summary_total:'276.00',summary_refund:'276.00'};
+ const refund=['302','901','3','1','6','0',null,null,'301'];
+ const observed={refunds:[...linkedRows,refund],credits:linkedRows};
+ const history=[{invoiceId:'301',refundId:'302',gross:'276.00',payments:[['301','311'],['302','312']]}];
+ const payments=[{invoice_id:'301',id:'311',date:issueDate},{invoice_id:'302',id:'312',date:issueDate}];
+ const prove=overrides=>makeOperationEvidence(f.snap,{...base,coverage:()=>({...base.coverage(),...observed}),branch:()=>observed,linked:()=>observed,replacementHistory:()=>history,documents:()=>({invoices:[old],payments}),...overrides},{absence:true});
+ eq((await prove({})).reason,'PRE_SEND_MATCH');
+ for(const overrides of [
+  {replacementHistory:()=>[]},
+  {replacementHistory:()=>[{...history[0],refundId:'399'}]},
+  {documents:()=>({invoices:[{...old,summary_refund:'275.00'}],payments})},
+  {documents:()=>({invoices:[old],payments:[{...payments[0],invoice_id:'302'}]})},
+  {documents:()=>({invoices:[old,{...old,id:'303'}],payments})},
+  {references:()=>({invoices:[old],payments:[]})}
+ ]) eq((await prove(overrides)).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+}
 for(const amounts of [[],[50,80]]){
  const f=fixture(amounts,0,true),v=ports(f,true),proof=verifyCollectionJournals(f.plan,verifyCollectionDocuments(f.snap,f.inv,f.payments),accounts,f.ij,f.pjs);
  const scope={reason:'AUDIT_SCOPE_READY',snapshot:{...f.snap,ledgerState:'complete',remoteId:'401'},finalization:{remoteInvoice:'401',remotePayment:null,paymentJournal:null,invoiceJournal:proof.invoiceJournal,collection:{gross:f.plan.intent.gross,collected:f.plan.intent.collected,outstanding:f.plan.intent.outstanding,paymentCount:amounts.length,payments:proof.payments}}};

@@ -50,7 +50,18 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence:absence&&!inventoryDeferred&&!generalPaid})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(collection){
    const days=new Set([i.invoiceDate,...plan.paymentEvents.map(x=>x.date)]);
-   if(absence){if(references.invoices.length||references.payments.length||documents.invoices.length||documents.payments.some(x=>days.has(String(x.date).slice(0,10))))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};return {reason:'PRE_SEND_MATCH',fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};}
+   if(absence){
+    if(references.invoices.length||references.payments.length)return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
+    const sameDayPayments=documents.payments.filter(x=>days.has(String(x.date).slice(0,10)));
+    if(documents.invoices.length||sameDayPayments.length){
+     const history=await ports.replacementHistory?.();
+     const isLinkedRefund=h=>linked.some(r=>same(r[0],h.refundId)&&String(r[4])==='6'&&String(r[5])==='0'&&same(r[8],h.invoiceId));
+     const verifiedPredecessor=x=>history?.some(h=>same(h.invoiceId,x.id)&&Number(h.gross)>0&&Number(x.summary_total)===Number(h.gross)&&Number(x.summary_refund)===Number(h.gross)&&isLinkedRefund(h));
+     const verifiedPayment=x=>history?.some(h=>h.payments.some(([invoiceId,paymentId])=>same(invoiceId,x.invoice_id)&&same(paymentId,x.id))&&isLinkedRefund(h));
+     if(!documents.invoices.every(verifiedPredecessor)||!sameDayPayments.every(verifiedPayment))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
+    }
+    return {reason:'PRE_SEND_MATCH',fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};
+   }
    const invs=documents.invoices.filter(x=>x.po_number===i.reference||x.notes===i.reference);
    if(invs.length!==1||references.invoices.length!==1||!same(invs[0].id,references.invoices[0].id)||remoteId!==null&&!same(remoteId,invs[0].id)||snapshot.remoteId!=null&&!same(snapshot.remoteId,invs[0].id))return {reason:'REMOTE_DOCUMENT_COUNT_HOLD'};
    const inv=invs[0],pays=documents.payments.filter(x=>same(x.invoice_id,inv.id));

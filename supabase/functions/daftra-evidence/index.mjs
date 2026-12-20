@@ -72,7 +72,7 @@ export function handler(env,fetcher=fetch,now=Date.now){
    let linked,stores;
    try{linked=await transport.readBranchLinkedDocuments();}catch{failures.push('LINKED');}
    try{stores=await Promise.all(['1','2','3'].map(async id=>canonicalStockCoverage(id,await transport.readStockCoverage(id))));
-   }catch{failures.push('STOCK');}
+   }catch{if(failures.length)failures.push('STOCK');}
    if(failures.length){stage=failures.join('_');throw Error('INCOMPLETE');}
    stage='SAVE';const result=await rpc('save',{source:'integration_readback',identity,permissions,refunds:canonicalLinkedRows(linked.refunds,6),credits:canonicalLinkedRows(linked.credits,5),stores});
    if(result!=='VERIFIED')return reply(await rpc('BASELINE_HOLD'));

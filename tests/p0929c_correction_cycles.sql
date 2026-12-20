@@ -1,7 +1,7 @@
 BEGIN;
 -- All test writes are rolled back. No external action; no production financial document.
 DO $t$
-DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100;
+DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100; baseline petatoe_p0913.linked_audit_baseline%ROWTYPE; gen bigint; nonce_test uuid:=gen_random_uuid(); payload jsonb;
 BEGIN
  IF has_function_privilege('anon','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_function_privilege('authenticated','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR NOT has_function_privilege('service_role','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_table_privilege('service_role','petatoe_p0913.correction_cycles','insert') OR has_table_privilege('authenticated','petatoe_p0913.correction_receipts','select') THEN RAISE EXCEPTION 'TEST_ACL';END IF;n:=n+1;
  PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
@@ -67,7 +67,23 @@ BEGIN
  led:=public.daftra_p0913_execution_port(q.actor_id,id2,'reserve',6);
  IF led->>'state'<>'reserved' OR led->>'id'=q.operation::text OR petatoe_p0913.correction_historical_plan(q.id)->>'operationId' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_NEW_LEDGER %',led;END IF;n:=n+1;
  IF public.daftra_p0913_execution_port(q.actor_id,q.id,'audit',6)#>>'{snapshot,operationId}' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_ARCHIVED_AUDIT';END IF;n:=n+1;
+
+ SELECT * INTO STRICT baseline FROM petatoe_p0913.linked_audit_baseline WHERE branch_id=1 AND staff_id=3 AND role_id=4;
+ SELECT generation INTO gen FROM petatoe_p0913.controlled_mode WHERE singleton;
+ IF public.daftra_p0930_replacement_history(q.actor_id,id2,6)->0->>'refundId' <> '999999999999901' THEN RAISE EXCEPTION 'P0930_HISTORY';END IF;
+ IF petatoe_p0913.controlled_issue_allowed(q.actor_id,id2,6) IS NOT TRUE THEN RAISE EXCEPTION 'P0930_INITIAL_SCOPE';END IF;
+ UPDATE petatoe_p0913.controlled_live_scope SET authorized_at=clock_timestamp()-interval '16 minutes',expires_at=clock_timestamp()-interval '2 minutes';
+ UPDATE petatoe_p0913.evidence_job SET nonce=nonce_test,sent_at=clock_timestamp(),revision=6,generation=gen,result='reading' WHERE singleton;
+ payload:=jsonb_build_object('source','integration_readback','identity',baseline.username_sha256,'permissions',baseline.permissions,'credits',baseline.credits,
+ 'refunds',baseline.refunds||jsonb_build_array(jsonb_build_array('999999999999901',q.plan#>>'{intent,clientId}','3','1','6','0',null,null,q.remote_invoice::text)));
+ IF public.daftra_p0926_evidence(nonce_test,'save',payload) <> 'VERIFIED' OR petatoe_p0913.controlled_issue_allowed(q.actor_id,id2,6) IS NOT TRUE THEN RAISE EXCEPTION 'P0930_RENEW_RESERVED';END IF;
+ st:=public.daftra_p0913_execution_port(q.actor_id,id2,'status',6);
+ claim:=public.daftra_p0913_execution_port(q.actor_id,id2,'claim',6,(st#>>'{ledger,operationId}')::uuid,st#>>'{ledger,fingerprint}');
+ IF claim->>'state' IS DISTINCT FROM 'sent_unknown' THEN RAISE EXCEPTION 'P0930_CLAIM_FIXTURE';END IF;
+ UPDATE petatoe_p0913.controlled_live_scope SET authorized_at=clock_timestamp()-interval '16 minutes',expires_at=clock_timestamp()-interval '2 minutes';
+ UPDATE petatoe_p0913.evidence_job SET nonce=nonce_test,sent_at=clock_timestamp(),revision=6,generation=gen,result='reading' WHERE singleton;
+ IF public.daftra_p0926_evidence(nonce_test,'save',payload) <> 'VERIFIED' OR petatoe_p0913.controlled_issue_allowed(q.actor_id,id2,6) IS TRUE THEN RAISE EXCEPTION 'P0930_REARM_UNKNOWN';END IF;
  RAISE NOTICE 'TEST_COUNT %',n;
 END $t$;
-SELECT 'P0929C_PAID_RELEASE_HANDOFF_PASS' result;
+SELECT 'P0930_RESERVED_RENEWAL_AND_RECOVERY_PASS' result;
 ROLLBACK;
