@@ -82,7 +82,7 @@ create or replace function public.create_petatoe_appointment(p_customer_id uuid,
 declare v uuid:=gen_random_uuid();net numeric;
 begin
  select sum((l->>'unit_price')::numeric*(l->>'quantity')::integer) into net from jsonb_array_elements(p_services) l;
- insert into public.installation_requests(id,customer_id,final_amount,amount_collected,quotation_id,neighborhood_id,customer_map_url,notes,installation_address) values(v,p_customer_id,round(net+round(net*.15,2)-p_discount,2),(p_collection->>'amount_collected')::numeric,p_contract_id,p_area,p_map,p_notes,(select name from public.installation_neighborhoods where id=p_area));
+ insert into public.installation_requests(id,customer_id,final_amount,amount_collected,quotation_id,neighborhood_id,customer_map_url,notes,installation_address) values(v,p_customer_id,round(net+round(net*.15,2)-p_discount,2),(p_collection->>'amount_collected')::numeric,p_contract_id,p_area,p_map,p_notes,(select n.name from public.installation_neighborhoods n where n.id=p_area));
  insert into public.installation_request_animals(installation_request_id,pet_name,pet_type,breed,pet_size,quantity,display_order) select v,x.value->>'pet_name',x.value->>'pet_type',x.value->>'breed',x.value->>'pet_size',(x.value->>'quantity')::integer,x.ordinality from jsonb_array_elements(coalesce(p_animals,'[]')) with ordinality x;
  insert into public.installation_request_services(installation_request_id,service_type_id,quantity,unit_price) select v,(x->>'service_type_id')::uuid,(x->>'quantity')::integer,(x->>'unit_price')::numeric from jsonb_array_elements(p_services) x;
  return query select v,'FIXTURE-'||v::text;
