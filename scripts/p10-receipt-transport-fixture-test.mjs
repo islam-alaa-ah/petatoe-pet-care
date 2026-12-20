@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {prepareClientReceipt,verifyReceiptReadback,runReceiptCandidate} from '../supabase/functions/daftra-execution/p10-receipt-candidate.mjs';
-const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',e={id,contract_number:'CTR-2026-EXAMPLE',amount:'100.00',received_date:'2026-12-21',method:'bank',reference:'FIXTURE'};
+const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',e={id,contract_number:'CTR-2026-EXAMPLE',amount:'100.00',received_date:'2026-11-30',method:'bank',reference:'FIXTURE'};
 const route={verified:true,client_id:1,treasury_id:2,branch_id:1,currency_code:'SAR',method:'bank',remote_method:'bank',link_revision:1};
 assert.throws(()=>prepareClientReceipt(e,{...route,verified:false}),/UNVERIFIED_ROUTE/);
 const plan=prepareClientReceipt(e,route),observed={...plan,id:7,invoice_id:null};
+assert.equal(plan.date,'2026-11-30');
+assert.throws(()=>prepareClientReceipt({...e,received_date:'2026-02-30'},route),/INVALID_EVIDENCE/);
+assert.equal(verifyReceiptReadback(plan,{...observed,date:'2026-12-21'}),false);
 assert.equal(plan.notes,'دفعة على حساب العقد رقم CTR-2026-EXAMPLE | PETATOE-P10:'+id);
 assert.throws(()=>prepareClientReceipt({...e,contract_number:''},route),/P10_RECEIPT_CONTRACT_REFERENCE_HOLD/);
 assert.throws(()=>prepareClientReceipt({...e,contract_number:'BAD\nREF'},route),/P10_RECEIPT_CONTRACT_REFERENCE_HOLD/);

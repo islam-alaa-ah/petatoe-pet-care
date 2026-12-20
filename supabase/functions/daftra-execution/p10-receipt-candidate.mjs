@@ -2,9 +2,10 @@ import {contractReceiptNotes} from './p10-document-notes.mjs';
 // Server-side durable receipt orchestration. External calls only through trusted adapter.
 const id=x=>Number.isSafeInteger(x)&&x>0;
 function minor(s){if(typeof s!=="string"||!/^\d{1,10}\.\d{2}$/.test(s))throw Error("INVALID_AMOUNT");return Number(s.replace(".",""))}
+const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 export function prepareClientReceipt(e,r){
  if(!e||!r||r.verified!==true||!id(r.client_id)||!id(r.treasury_id)||!id(r.branch_id)||r.currency_code!=="SAR"||e.method!==r.method||!id(r.link_revision)||typeof r.remote_method!=="string"||!r.remote_method.trim())throw Error("UNVERIFIED_ROUTE");
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.id)||minor(e.amount)<=0||!/^\d{4}-\d{2}-\d{2}$/.test(e.received_date)||typeof e.reference!=="string"||!e.reference.trim())throw Error("INVALID_EVIDENCE");
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.id)||minor(e.amount)<=0||!validDate(e.received_date)||typeof e.reference!=="string"||!e.reference.trim())throw Error("INVALID_EVIDENCE");
  return Object.freeze({branch_id:r.branch_id,client_id:r.client_id,amount:e.amount,currency_code:"SAR",payment_method:r.remote_method,treasury_id:r.treasury_id,status:1,date:e.received_date,transaction_id:e.reference,notes:contractReceiptNotes(e.contract_number,e.id)});
 }
 // Daftra may return numeric IDs/amounts as strings and a midnight timestamp.

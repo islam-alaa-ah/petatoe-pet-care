@@ -7,6 +7,11 @@ function test(core){
   check("integer currency",()=>core.minor("2400.01")===240001);
   check("reject excess precision",()=>rejects(()=>core.minor("1.001"),"INVALID_MONEY"));
   check("reject invalid calendar date",()=>rejects(()=>core.date("2027-02-29"),"INVALID_DATE"));
+  check("actual receipt before contract start",()=>core.receiptDate("2026-12-20","2026-12-21")==="2026-12-20");
+  check("actual receipt in prior month",()=>core.receiptDate("2026-11-30","2026-12-21")==="2026-11-30");
+  check("actual receipt today",()=>core.receiptDate("2026-12-21","2026-12-21")==="2026-12-21");
+  check("future receipt rejected",()=>rejects(()=>core.receiptDate("2026-12-22","2026-12-21"),"P10_INVALID_RECEIPT_DATE"));
+  check("invalid receipt date rejected",()=>rejects(()=>core.receiptDate("2026-02-30","2026-12-21"),"INVALID_DATE"));
   check("canonical gross",()=>core.sessionValue(s).total===11500);
   check("inclusive price maps to net",()=>core.grossToNet("115.00",1)==="100.00");
   check("gross four decimal round trip",()=>core.grossText("1.01")==="1.1615"&&core.grossToNet("1.1615",10)==="1.01");

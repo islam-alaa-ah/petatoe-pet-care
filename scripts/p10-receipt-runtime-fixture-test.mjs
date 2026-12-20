@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createReceiptRuntimeHandler} from '../supabase/functions/daftra-execution/p10-receipt-runtime.mjs';
 import {createPaidServiceTransport} from '../supabase/functions/daftra-execution/production-transport.mjs';
 const actor='10000000-0000-4000-8000-000000000001',receiptId='70000000-0000-4000-8000-000000000001',claimToken='70000000-0000-4000-8000-000000000002';
-const plan={branch_id:1,client_id:123,amount:'100.00',currency_code:'SAR',payment_method:'bank',treasury_id:2,status:1,date:'2026-12-21',transaction_id:'FIXTURE',notes:'دفعة على حساب العقد رقم CTR-FIXTURE | PETATOE-P10:'+receiptId};
+const plan={branch_id:1,client_id:123,amount:'100.00',currency_code:'SAR',payment_method:'bank',treasury_id:2,status:1,date:'2026-11-30',transaction_id:'FIXTURE',notes:'دفعة على حساب العقد رقم CTR-FIXTURE | PETATOE-P10:'+receiptId};
 function flow({ready=true,open=false,extra=false,fail=false,wrong=false,route=true}={}){
  let state='not_dispatched',posts=0,claims=0,rows=[],remoteId=null;
  const context=async()=>({receiptId,state,ready,plan,claimToken:state==='not_dispatched'?null:claimToken,remoteId,known:[],reason:'P10_RECEIPT_PREFLIGHT_REQUIRED'});

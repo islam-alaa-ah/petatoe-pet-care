@@ -9,12 +9,13 @@ begin
  if has_function_privilege('anon','public.p10_contract_financial_submit(uuid,uuid,text,jsonb)','EXECUTE') or has_table_privilege('authenticated','public.p10_contract_receipt_evidence','INSERT') then raise exception 'P10_FINANCE_GRANT_LEAK';end if;
  result:=public.p10_contract_financial_read(c);
  if result->>'capture_ready'<>'false' or result->'remote_verified_received'<>'null'::jsonb or result->>'declared_received'<>'0' then raise exception 'P10_FINANCE_INITIAL_WRONG';end if;
- p:=jsonb_build_object('amount','100.00','received_date',(now() at time zone 'Asia/Riyadh')::date,'method','bank','reference','FIXTURE-RECEIPT-1','treasury_label','Fixture only','actual_received',true);
+ p:=jsonb_build_object('amount','100.00','received_date',(now() at time zone 'Asia/Riyadh')::date-1,'method','bank','reference','FIXTURE-RECEIPT-1','treasury_label','Fixture only','actual_received',true);
  begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p);raise exception 'EXPECTED_HOLD';exception when others then if sqlerrm<>'P10_CAPTURE_RELEASE_HOLD' then raise;end if;end;
  update public.p10_contract_capture_gate set evidence_capture_ready=true;
  begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('actual_received',false));raise exception 'EXPECTED_RECEIVED';exception when others then if sqlerrm<>'P10_ACTUAL_RECEIPT_REQUIRED' then raise;end if;end;
  begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('received_date',(now() at time zone 'Asia/Riyadh')::date+1));raise exception 'EXPECTED_DATE';exception when others then if sqlerrm<>'P10_INVALID_RECEIPT' then raise;end if;end;
  result:=public.p10_contract_financial_submit(op,c,'receipt_evidence',p);
+ if not exists(select 1 from public.p10_contract_receipt_evidence e where e.id=op and e.received_date=(p->>'received_date')::date and e.recorded_at::date>=e.received_date) then raise exception 'P10_BACKDATED_RECEIPT_WRONG';end if;
  if result->>'state'<>'receipt_evidence_saved' or result->>'remote_payment_created'<>'false' or public.p10_contract_financial_submit(op,c,'receipt_evidence',p)<>result then raise exception 'P10_RECEIPT_WRONG';end if;
  begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('amount','101.00'));raise exception 'EXPECTED_REPLAY';exception when others then if sqlerrm<>'P10_FINANCE_REPLAY_CONFLICT' then raise;end if;end;
  begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'receipt_evidence',p);raise exception 'EXPECTED_REFERENCE';exception when others then if sqlerrm<>'P10_RECEIPT_REFERENCE_EXISTS' then raise;end if;end;
