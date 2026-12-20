@@ -1,15 +1,15 @@
 {
-  "version": "18.56.185",
-  "build": 185785,
+  "version": "18.56.186",
+  "build": 185786,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "معاينة عكس التحصيل الكامل",
-  "titleEn": "Full receipt reversal preview",
+  "title": "دورات التصحيح وإعادة الإصدار",
+  "titleEn": "Correction and reissue cycles",
   "notes": [
-    "معاينة الدفعات المطلوب عكسها وقيود الخزنة الأصلية، تشمل التحصيل الجزئي والآجل واللاحق المثبت. دون إرسال أو فتح موعد."
+    "إظهار الفواتير التاريخية الملغاة بمرتجع. دورة التصحيح المحلية وحجز البديل مثبتان؛ الإرسال الفعلي للمرتجع غير مفعل."
   ],
   "notesEn": [
-    "Review full receipt reversals and original treasury journal bindings, including verified later collections. No dispatch or unlock."
+    "Show archived reversed invoices. Local correction and replacement reservation verified; live refund dispatch remains disabled."
   ],
-  "cacheToken": "petatoe-pwa-18-56-185-payment-reversal"
+  "cacheToken": "petatoe-pwa-18-56-186-correction-cycles"
 }
