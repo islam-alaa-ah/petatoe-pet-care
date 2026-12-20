@@ -1,15 +1,15 @@
 {
-  "version": "18.56.192",
-  "build": 185792,
+  "version": "18.56.193",
+  "build": 185793,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "استمرار إصدار فواتير دفترة",
-  "titleEn": "Daftra invoice continuity",
+  "title": "معالج تأكيد الموعد والتكامل الفعلي",
+  "titleEn": "Controlled live confirmation wizard",
   "notes": [
-    "استعادة طلب الإصدار عند انقطاع الاتصال وتجديد التاريخ للطلبات غير المرسلة داخل شهر التنفيذ."
+    "معالج تأكيد الموعد بأربع خطوات في وضع التكامل الفعلي، والتحصيل متعدد الطرق والإصدار داخل النافذة."
   ],
   "notesEn": [
-    "Recover saved invoice handoffs and renew the date of unsent requests within the execution month."
+    "Four-step controlled live appointment confirmation, split receipts and inline invoice issuance."
   ],
-  "cacheToken": "petatoe-pwa-18-56-192-daftra-continuity"
+  "cacheToken": "petatoe-pwa-18-56-193-confirmation-wizard"
 }

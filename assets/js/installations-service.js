@@ -1177,6 +1177,13 @@
     if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw new Error('P090607C_SESSION_CHANGED');
     const target=review.generalEligible===true?'daftra_p0915_general_handoff':'daftra_p09_prepare_issue_request_v2';
     const params={p_request:payload.id.toLowerCase(),p_visit:payload.visitId.toLowerCase(),p_expected_visit_ids:ids,p_expected_revision:review.revision,p_expected_scope_sha256:review.scopeSha256,p_lines:lines,p_remaining_action:'completed',p_schedule:null,p_notes:String(payload.notes||'').trim()||null,p_operation_key:(review.generalEligible===true?'p0913:':'p090607c:')+review.scopeSha256};
+    // P09.31: preserve confirmation attachments before protected local handoff.
+    // Stable evidence key is scoped to the reviewed request and visit.
+    if(payload.attachments?.length){
+      const attachmentKey=await financialOperationKey('daftra_handoff_attachments',{requestId:payload.id,visitId:payload.visitId,groupVisitIds:ids,scopeSha256:review.scopeSha256});
+      await uploadCompletionConfirmationAttachments(payload.id,payload.visitId,payload.attachments,attachmentKey);
+      if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw new Error('P090607C_SESSION_CHANGED');
+    }
     let response;
     try{response=await db().rpc(target,params);}catch(error){
       if(review.generalEligible!==true||actor!==currentAppointmentUserId()||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw error;

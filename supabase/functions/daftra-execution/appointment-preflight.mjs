@@ -120,7 +120,14 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
    }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    let b;try{b=await readScope(body.requestNumber,actor);}catch{return out("APPOINTMENT_SCOPE_RECHECK_HOLD");}if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
-   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,fixedDiscount,customer});
+   // Only after the authorized scope is re-read unchanged may the wizard
+   // display its own customer fields and a verified linked account ID.
+   const profile={};
+   for(const key of ["customer_number","customer_name","phone","secondary_phone","customer_type","email","appointment_address","customer_address","city","district","region"]){
+    const value=a.customer?.[key];if(typeof value==="string"&&value.length<=500)profile[key]=value;
+   }
+   if(customer.searchComplete===true&&customer.reason==="LINK_IDENTITY_MATCH"&&/^[1-9]\d{0,14}$/.test(String(a.linkedId)))profile.daftraId=String(a.linkedId);
+   return out("READ_ONLY_APPOINTMENT_REVIEW",200,{status:"READ_ONLY",requestNumber:body.requestNumber,discount,precision,fixedDiscount,customer:{...customer,profile}});
   }catch{return out("APPOINTMENT_READ_HOLD");}
  };
 }
