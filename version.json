@@ -1,6 +1,6 @@
 {
-  "version": "18.56.191",
-  "build": 185791,
+  "version": "18.56.192",
+  "build": 185792,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
   "title": "استمرار إصدار فواتير دفترة",
@@ -11,5 +11,5 @@
   "notesEn": [
     "Recover saved invoice handoffs and renew the date of unsent requests within the execution month."
   ],
-  "cacheToken": "petatoe-pwa-18-56-191-daftra-continuity"
+  "cacheToken": "petatoe-pwa-18-56-192-daftra-continuity"
 }
