@@ -170,6 +170,9 @@ let editingFollowupId = null;
 let editingQuotationId = null;
 
 const views = {
+  contractsDashboard:document.getElementById('contractsDashboardView'),
+  contractsNew:document.getElementById('contractsNewView'),
+  contractsList:document.getElementById('contractsListView'),
   daftraExecutive: document.getElementById("daftraExecutiveView"),
   daftraSales: document.getElementById("daftraSalesView"),
   daftraIssueInvoice: document.getElementById("daftraIssueInvoiceView"),
@@ -255,6 +258,9 @@ const SEA_VIBE_PAYROLL_VIEWS = Object.freeze([
 ]);
 
 const pageMeta = {
+  contractsDashboard:["لوحة تحكم العقود","العقود والاشتراكات"],
+  contractsNew:["إنشاء عقد جديد","العقود والاشتراكات"],
+  contractsList:["إدارة العقود","العقود والاشتراكات"],
   obligations: ["إدارة الالتزامات", "متابعة الاستحقاقات والسداد والتجديد الدوري"],
   dailyOperations: ["إدارة المهام اليومية", "مركز التشغيل اليومي للمندوبين"],
   dashboard: ["لوحة التحكم", "ملخص بيانات العملاء والمتابعة"],
