@@ -1,15 +1,15 @@
 {
-  "version": "18.56.188",
-  "build": 185788,
+  "version": "18.56.189",
+  "build": 185789,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "حالة إصدار فواتير دفترة",
-  "titleEn": "Daftra invoice readiness",
+  "title": "جاهزية ومراجعة فواتير دفترة",
+  "titleEn": "Daftra invoice readiness and review",
   "notes": [
-    "تعرض شاشة الفواتير جاهزية الإصدار حسب حالة الطلب وتصريح الخادم."
+    "تظل مراجعة طلب الفاتورة متاحة بعد قراءة حالة الإصدار، وتعرض الشاشة جاهزية الطلب حسب تصريح الخادم."
   ],
   "notesEn": [
-    "The invoice workspace shows issuance readiness from the request and server authorization."
+    "Invoice review remains available after status refresh, with readiness based on server authorization."
   ],
-  "cacheToken": "petatoe-pwa-18-56-188-daftra-readiness"
+  "cacheToken": "petatoe-pwa-18-56-189-daftra-review"
 }

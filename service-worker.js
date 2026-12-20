@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-188-daftra-readiness";
+const CACHE_VERSION = "petatoe-pwa-18-56-189-daftra-review";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -328,7 +328,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (url.searchParams.get("v")==="18.56.188-P0930" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (url.searchParams.get("v")==="18.56.189-P0930R1" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;

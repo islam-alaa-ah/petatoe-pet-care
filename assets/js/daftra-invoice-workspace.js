@@ -148,8 +148,9 @@
  function closeReview(){const d=reviewDialog;reviewDialog=null;if(d?.open)d.close();d?.remove();}
  function clear(){closeReview();if(confirmDialog?.open)confirmDialog.close();stopPoll();++seq;model=null;busy=false;failed=false;query='';tab='queue';progress=null;progressUnavailable=false;if(handoff?.actor!==actor())handoff=null;if(!handoff&&!run)focusIssue=null;}
  function detail(parent,key,value){const wrap=el('div');wrap.append(el('dt',t(key)),el('dd',value));parent.append(wrap);}
- function openReview(r,trigger){
-  if(!active||owner!==actor()||!can()||!online()||busy||run||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
+ function openReview(selected,trigger){
+  const r=uuid(selected.issueId)?rowById(selected.issueId):selected;
+  if(!r||!active||owner!==actor()||!can()||!online()||busy||run||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
   closeReview();const host=root();if(!host)return;
   const d=el('dialog',undefined,'diw-review-dialog');if(typeof d.showModal!=='function')return;
   d.setAttribute('aria-labelledby','diwReviewTitle');d.setAttribute('aria-describedby','diwReviewNotice');
