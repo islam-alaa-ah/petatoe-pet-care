@@ -30,9 +30,12 @@ create table public.p10_contract_settlement_reviews(
  snapshot jsonb not null,
  created_at timestamptz not null default now(),
  withdrawn_at timestamptz,withdrawn_by uuid references auth.users(id),
- check((withdrawn_at is null)=(withdrawn_by is null))
+ resolved_at timestamptz,resolved_by uuid references auth.users(id),resolution text check(resolution in ('paused','cancelled')),
+ check((withdrawn_at is null)=(withdrawn_by is null)),
+ check((resolved_at is null)=(resolved_by is null) and (resolved_at is null)=(resolution is null)),
+ check(withdrawn_at is null or resolved_at is null)
 );
-create unique index p10_one_open_settlement_review on public.p10_contract_settlement_reviews(contract_id) where withdrawn_at is null;
+create unique index p10_one_open_settlement_review on public.p10_contract_settlement_reviews(contract_id) where withdrawn_at is null and resolved_at is null;
 create table public.p10_contract_finance_commands(
  operation_id uuid primary key,contract_id uuid not null references public.customer_contracts(id) on delete restrict,
  actor_id uuid not null references auth.users(id),kind text not null check(kind in ('receipt_evidence','settlement_review','withdraw_review')),
@@ -56,7 +59,7 @@ begin
  'declared_received',declared,'remaining_against_declarations',greatest(c.contract_value-declared,0),
  'remote_verified_received',null,'allocated_total',null,'refund_due',null,
  'receipts',coalesce((select jsonb_agg(to_jsonb(x) order by x.received_date,x.recorded_at,x.id) from (select id,amount,received_date,currency,method,reference,treasury_label,note,recorded_at,remote_state from public.p10_contract_receipt_evidence where contract_id=c.id) x),'[]'::jsonb),
- 'reviews',coalesce((select jsonb_agg(to_jsonb(y) order by y.created_at desc) from (select id,kind,reason,snapshot,created_at,withdrawn_at from public.p10_contract_settlement_reviews where contract_id=c.id order by created_at desc limit 100) y),'[]'::jsonb)
+ 'reviews',coalesce((select jsonb_agg(to_jsonb(y) order by y.created_at desc) from (select id,kind,reason,snapshot,created_at,withdrawn_at,resolved_at,resolution from public.p10_contract_settlement_reviews where contract_id=c.id order by created_at desc limit 100) y),'[]'::jsonb)
  ) into result from public.p10_contract_capture_gate g where singleton;
  return result;
 end $$;
@@ -87,7 +90,7 @@ begin
   amt:=(p_input->>'amount')::numeric;received:=(p_input->>'received_date')::date;method_key:=p_input->>'method';
   ref:=trim(coalesce(p_input->>'reference',''));treasury:=trim(coalesce(p_input->>'treasury_label',''));memo:=trim(coalesce(p_input->>'note',''));
   if amt<=0 or received>(now() at time zone 'Asia/Riyadh')::date or received<'2000-01-01'::date or method_key is null or method_key not in ('cash','bank','card','online','cheque') or length(ref) not between 1 and 160 or length(treasury) not between 1 and 120 or length(memo)>1000 then raise exception 'P10_INVALID_RECEIPT';end if;
-  if exists(select 1 from public.p10_contract_settlement_reviews x where x.contract_id=c.id and x.withdrawn_at is null) then raise exception 'P10_SETTLEMENT_REVIEW_OPEN';end if;
+  if exists(select 1 from public.p10_contract_settlement_reviews x where x.contract_id=c.id and x.withdrawn_at is null and x.resolved_at is null) then raise exception 'P10_SETTLEMENT_REVIEW_OPEN';end if;
   select coalesce(sum(r.amount),0) into declared from public.p10_contract_receipt_evidence r where r.contract_id=c.id;
   if declared+amt>c.contract_value then raise exception 'P10_RECEIPT_EXCEEDS_CONTRACT';end if;
   if exists(select 1 from public.p10_contract_receipt_evidence r where r.method=method_key and lower(trim(r.reference))=lower(ref)) then raise exception 'P10_RECEIPT_REFERENCE_EXISTS';end if;
@@ -98,7 +101,7 @@ begin
   if c.status<>'نشط' then raise exception 'P10_REVIEW_CONTRACT_STATE';end if;
   review_kind:=p_input->>'kind';why:=trim(coalesce(p_input->>'reason',''));
   if p_input-'kind'-'reason'<>'{}'::jsonb or review_kind is null or review_kind not in ('pause','cancel','amend') or length(why) not between 1 and 1000 then raise exception 'P10_INVALID_REVIEW';end if;
-  if exists(select 1 from public.p10_contract_settlement_reviews x where x.contract_id=c.id and x.withdrawn_at is null) then raise exception 'P10_SETTLEMENT_REVIEW_OPEN';end if;
+  if exists(select 1 from public.p10_contract_settlement_reviews x where x.contract_id=c.id and x.withdrawn_at is null and x.resolved_at is null) then raise exception 'P10_SETTLEMENT_REVIEW_OPEN';end if;
   -- Snapshot is a review artifact, not a financial balance or authorisation to cancel.
   snapshot:=public.p10_contract_detail(c.id);
   select coalesce(sum(r.amount),0) into declared from public.p10_contract_receipt_evidence r where r.contract_id=c.id;
@@ -108,7 +111,7 @@ begin
  else
   if p_input-'review_id'<>'{}'::jsonb then raise exception 'P10_INVALID_REVIEW';end if;
   review_id:=(p_input->>'review_id')::uuid;
-  update public.p10_contract_settlement_reviews x set withdrawn_at=now(),withdrawn_by=auth.uid() where x.id=review_id and x.contract_id=c.id and x.withdrawn_at is null;
+  update public.p10_contract_settlement_reviews x set withdrawn_at=now(),withdrawn_by=auth.uid() where x.id=review_id and x.contract_id=c.id and x.withdrawn_at is null and x.resolved_at is null;
   if not found then raise exception 'P10_OPEN_REVIEW_NOT_FOUND';end if;
   result:=jsonb_build_object('state','review_withdrawn','review_id',review_id,'appointments_changed',false,'refund_created',false);
  end if;

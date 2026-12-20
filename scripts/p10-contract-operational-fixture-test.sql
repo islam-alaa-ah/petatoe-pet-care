@@ -1,0 +1,33 @@
+do $$
+declare cid uuid; did uuid:=gen_random_uuid(); base jsonb; result jsonb; review_id uuid:=gen_random_uuid(); op uuid:=gen_random_uuid(); cancel_id uuid:=gen_random_uuid(); cancel_op uuid:=gen_random_uuid(); req_id uuid; vis_id uuid; future_date date:=(now() at time zone 'Asia/Riyadh')::date+90; before_count integer;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select payload into base from public.p10_contract_drafts where approved_contract_id is not null limit 1;
+ base:=base||jsonb_build_object('name','Operational fixture','start_date',future_date,'end_date',future_date+20,'expected_total','115.00','sessions',jsonb_build_array((base->'sessions'->0)||jsonb_build_object('date',future_date,'time','14:00')));
+ update public.p10_contract_release_gate set booking_ready=true;
+ perform public.p10_contract_save_draft(did,0,base);
+ result:=public.p10_contract_approve(did,1);cid:=(result->>'contract_id')::uuid;
+ select s.request_id,s.initial_visit_id into req_id,vis_id from public.p10_contract_sessions s where s.contract_id=cid;
+ if has_function_privilege('anon','public.p10_contract_operational_submit(uuid,uuid,text,jsonb)','EXECUTE') then raise exception 'P10_OPERATIONAL_GRANT';end if;
+ perform public.p10_contract_financial_submit(review_id,cid,'settlement_review','{"kind":"pause","reason":"fixture pause"}');
+ begin perform public.p10_contract_operational_submit(op,cid,'execute_review',jsonb_build_object('review_id',review_id));raise exception 'EXPECTED_GATE';exception when others then if sqlerrm<>'P10_OPERATIONAL_RELEASE_HOLD' then raise;end if;end;
+ update public.p10_contract_operational_gate set ready=true;
+ result:=public.p10_contract_operational_submit(op,cid,'execute_review',jsonb_build_object('review_id',review_id));
+ if result->>'state'<>'paused' or result->>'reservations_retained'<>'true' or public.p10_contract_operational_submit(op,cid,'execute_review',jsonb_build_object('review_id',review_id))<>result then raise exception 'P10_PAUSE_WRONG';end if;
+ begin update public.installation_requests set status='قيد التنفيذ' where id=req_id;raise exception 'EXPECTED_HELD';exception when check_violation then if sqlerrm<>'P10_CONTRACT_APPOINTMENT_HELD' then raise;end if;end;
+ begin delete from public.installation_execution_visits where id=vis_id;raise exception 'EXPECTED_HELD';exception when check_violation then if sqlerrm<>'P10_CONTRACT_APPOINTMENT_HELD' then raise;end if;end;
+ result:=public.p10_contract_operational_submit(gen_random_uuid(),cid,'resume','{}');
+ if result->>'state'<>'resumed' or (select scheduled_date from public.installation_execution_visits where id=vis_id)<>future_date then raise exception 'P10_RESUME_WRONG';end if;
+ perform public.p10_contract_financial_submit(cancel_id,cid,'settlement_review','{"kind":"cancel","reason":"fixture cancel"}');
+ select count(*) into before_count from public.installation_execution_visits;
+ result:=public.p10_contract_operational_submit(cancel_op,cid,'execute_review',jsonb_build_object('review_id',cancel_id));
+ if result->>'state'<>'cancelled' or result->>'refund_created'<>'false' or (select status from public.installation_requests where id=req_id)<>'ملغي' or (select status from public.installation_execution_visits where id=vis_id)<>'ملغاة' or (select count(*) from public.installation_execution_visits)<>before_count then raise exception 'P10_CANCEL_WRONG';end if;
+ if public.p10_contract_operational_submit(cancel_op,cid,'execute_review',jsonb_build_object('review_id',cancel_id))<>result then raise exception 'P10_CANCEL_REPLAY_WRONG';end if;
+ begin update public.installation_execution_visits set status='مجدولة' where id=vis_id;raise exception 'EXPECTED_CANCELLED';exception when check_violation then if sqlerrm<>'P10_CONTRACT_APPOINTMENT_HELD' then raise;end if;end;
+ if (select count(*) from public.p10_contract_settlement_reviews where contract_id=cid and resolved_at is not null)<>2 or exists(select 1 from public.p10_contract_receipt_evidence where contract_id=cid) then raise exception 'P10_REVIEW_RESOLUTION_WRONG';end if;
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_contract_operational_read(cid);raise exception 'EXPECTED_DENIAL';exception when insufficient_privilege then null;end;
+ update public.p10_contract_operational_gate set ready=false;
+ update public.p10_contract_release_gate set booking_ready=false;
+ raise notice 'P10_OPERATIONAL_LIFECYCLE_FIXTURE_PASS';
+end $$;
