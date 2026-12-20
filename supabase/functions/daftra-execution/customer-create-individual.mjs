@@ -1,6 +1,21 @@
 // P09.25D: explicit individual customer creation, one durable claim, never replay a POST.
 import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone} from './appointment-preflight.mjs';
 import {selectExactExistingCustomer} from './customer-match-link.mjs';
+
+export function buildCustomerContactFields(customer={}){
+ const clean=(v,max=500)=>{if(v==null)return "";if(typeof v!=="string"||v.length>max)throw Error("CUSTOMER_CONTACT_HOLD");return v.trim()};
+ const address=clean(customer.appointment_address)||clean(customer.customer_address),district=clean(customer.district),city=clean(customer.city),email=clean(customer.email,254);
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("CUSTOMER_EMAIL_HOLD");
+ const type=clean(customer.customer_type,100);
+ if(type&&!["فرد","فردي","أفراد","individual","person","personal"].includes(type.toLowerCase()))throw Error("CUSTOMER_TYPE_HOLD");
+ const out={};for(const [k,v] of Object.entries({address1:address,address2:district,city,email}))if(v)out[k]=v;
+ return out;
+}
+export function verifyCustomerContactFields(detail,expected){
+ const canon=v=>typeof v==="string"?v.normalize("NFC").trim().replace(/\s+/gu," "):"";
+ return Boolean(detail)&&Object.entries(expected).every(([key,value])=>key==="email"?canon(detail[key]).toLowerCase()===canon(value).toLowerCase():canon(detail[key])===canon(value));
+}
+
 export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,readCustomers,digest,step,sendOnce,readIndividual}){
  const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0925D_INDIVIDUAL_CUSTOMER_CREATE",status:"HOLD",reason,dispatchAllowed:false,retryPostAllowed:false,...extra}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
@@ -29,17 +44,18 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    const primary=normalizeCustomerPhone(a.customer.phone)||normalizeCustomerPhone(a.customer.normalized_phone),secondary=normalizeCustomerPhone(a.customer.secondary_phone);
    const name=String(a.customer.customer_name??"").trim().replace(/\s+/gu," ");
    if(!primary||!name||name.length>200)return out("CUSTOMER_IDENTITY_HOLD");
+   let contact;try{contact=buildCustomerContactFields(a.customer)}catch{return out("CUSTOMER_CONTACT_OR_TYPE_HOLD")}
    const claim=await step({...args,p_action:"claim",p_remote:null});
    if(claim?.state!=="create_unknown"||claim.replay!==false||claim.postAllowed!==true||claim.dispatchAllowed!==false||!uuid(claim.operationId))return out("CUSTOMER_CLAIM_HOLD");
    claimed=true;
    // Once this durable claim exists, there is no repeat POST even on timeout or HTTP error.
    let remoteId=null;attempted=true;
-   try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:""}});}catch{}
+   try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:"",...contact}});}catch{}
    const after=await readCustomers();await coverageDigest(after);
    const remote=selectExactExistingCustomer(a.customer,after);
    if(!remote||coverage.rows.some(x=>String(x.id)===String(remote.id))||(remoteId!==null&&String(remoteId)!==String(remote.id)))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    if(await isAdmin(actor)!==true)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
-   const detail=await readIndividual(remote.id);if(!detail||String(detail.id)!==String(remote.id))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   const detail=await readIndividual(remote.id,Object.keys(contact));if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    const final=await step({...args,p_action:"finish",p_remote:{...remote,...detail}});
    if(final?.state!=="linked"||final.postAllowed!==false||final.dispatchAllowed!==false)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    return out("CUSTOMER_CREATED_LINKED",200,{status:"LINKED",remoteWrites:1});
@@ -60,12 +76,13 @@ export function createCustomerPost({getToken,readJson,fetcher=fetch,timeoutSigna
 }
 
 export function createIndividualTypeReader({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms),makeURL=path=>new URL(path)}){
- return async value=>{
+ return async (value,contactFields=[])=>{
+  if(!Array.isArray(contactFields)||contactFields.some(k=>!["address1","address2","city","email"].includes(k))||new Set(contactFields).size!==contactFields.length)return null;
   const id=String(value);if(!/^[1-9]\d{0,14}$/.test(id))return null;
   const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))return null;
   const u=makeURL("https://petatoecare.daftra.com/v2/api/entity/client/list/1");
   for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"20","filter[id][equal]":id}))u.searchParams.set(k,v);
-  const fields=["id","branch_id","suspend","type","bn1","bn2"];
+  const fields=["id","branch_id","suspend","type","bn1","bn2",...contactFields];
   for(const k of fields)u.searchParams.append("fields[]","clients."+k);
   const r=await fetcher(u.href,{method:"GET",headers:{Accept:"application/json",Authorization:"Bearer "+t.token},redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
   if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();return null;}
