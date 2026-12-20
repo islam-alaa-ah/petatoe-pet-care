@@ -440,6 +440,7 @@
         w.states=['done','done','running'];p0931Paint(w);d=await p0931Invoke(w,'appointment_preflight');
       }
       if(!p0931Same(w)||!valid(d))throw Error('READ_HOLD');
+      w.customerProfile=d.customer.profile&&typeof d.customer.profile==='object'?d.customer.profile:null;
       if(d.customer.reason==='LINK_IDENTITY_MATCH'){w.ready=true;w.states=['done',w.states[1]==='done'?'done':'skipped','done'];w.message=tr('تم التحقق من ارتباط العميل بدفترة.','Daftra customer link verified.')}
       else if(d.customer.reason==='CUSTOMER_CREATION_REVIEW_READY'&&!create){w.canCreate=true;w.states=['done','waiting','waiting'];w.message=tr('لا يوجد عميل مطابق في البحث المكتمل.','No matching customer in the completed search.')}
       else throw Error('IDENTITY_HOLD');
@@ -577,7 +578,16 @@
       box.append(p0931El('h4','',tr('التحقق من العميل في دفترة','Daftra customer verification')));const flow=p0931El('ol','p0931-timeline');
       [tr('مطابقة بيانات العميل والبحث في دفترة','Verify identity and search Daftra'),tr('إنشاء أو ربط العميل عند الحاجة','Create or link customer if required'),tr('التحقق من الربط المحفوظ','Verify saved link')].forEach((label,i)=>{const state=w.states[i]||'waiting',li=p0931El('li','p0931-'+state),dot=p0931El('span','p0931-dot',state==='done'?'✓':state==='hold'?'!':'');dot.setAttribute('aria-hidden','true');const msg=p0931El('div','');msg.append(p0931El('strong','',label),p0931El('small','',state==='done'?tr('تم التحقق','Verified'):state==='running'?tr('جاري التنفيذ…','In progress…'):state==='hold'?tr('تحتاج مراجعة','Review required'):state==='skipped'?tr('غير مطلوب','Not required'):tr('في الانتظار','Pending')));li.append(dot,msg);flow.append(li)});box.append(flow);
       if(w.message)box.append(p0931El('p','field-hint',w.message));
-      if(w.ready){const g=p0931El('div','p0931-grid');g.append(p0931Field(tr('اسم العميل','Customer'),w.record.customerName),p0931Field(tr('الجوال','Phone'),w.record.customerPhone));box.append(g)}
+      if(w.ready||w.canCreate){
+        const p=w.customerProfile||{},g=p0931El('div','p0931-grid');
+        g.append(p0931Field(tr('اسم العميل','Customer'),p.customer_name||w.record.customerName),p0931Field(tr('الجوال','Phone'),p.phone||w.record.customerPhone));
+        if(p.customer_number)g.append(p0931Field(tr('رقم العميل في بيتاتو','PETATOE customer number'),p.customer_number));
+        if(w.ready&&p.daftraId)g.append(p0931Field(tr('معرف حساب العميل في دفترة','Daftra customer account ID'),p.daftraId));
+        if(p.city)g.append(p0931Field(tr('المدينة','City'),p.city));if(p.district)g.append(p0931Field(tr('الحي','District'),p.district));
+        if(p.appointment_address||p.customer_address)g.append(p0931Field(tr('العنوان','Address'),p.appointment_address||p.customer_address));
+        if(p.email)g.append(p0931Field(tr('البريد الإلكتروني','Email'),p.email));
+        if(p.customer_type)g.append(p0931Field(tr('نوع العميل','Customer type'),p.customer_type));box.append(g)
+      }
       if(w.canCreate&&!w.busy)box.append(p0931Btn(tr('إنشاء وربط العميل بدفترة','Create and link Daftra customer'),()=>void p0931Customer(w,true),'primary-btn'));
       if(!w.ready&&!w.busy&&!w.canCreate&&!w.uncertain)box.append(p0931Btn(tr('إعادة التحقق','Retry verification'),()=>void p0931Customer(w)));
     }
@@ -603,7 +613,7 @@
     mark($('installationQuantityConfirmationNotes').closest('label'),'2');
     w.stepper=add(p0931El('div','p0931-stepper'));body.prepend(w.stepper);
     const first=add(p0931El('section','installation-confirmation-workspace-section p0931-card'),'1'),g=p0931El('div','p0931-grid');g.append(p0931Field(tr('العميل','Customer'),record.customerName),p0931Field(tr('الجوال','Phone'),record.customerPhone),p0931Field(tr('تاريخ التنفيذ','Completed at'),date(record.completedAt)),p0931Field(tr('الفرقة / السيارة','Team / vehicle'),record.teamName),p0931Field(tr('عنوان الموعد','Appointment address'),addressLabel(record.installationAddress)));first.append(p0931El('h4','',tr('بيانات الموعد','Appointment details')),g,p0931El('h4','',tr('نوع التأكيد','Confirmation type')));
-    const choices=p0931El('div','p0931-choices'),choose=route=>{if(w.busy||w.uncertain||w.blockedExisting||w.route===route)return;w.route=route;w.ready=false;w.canCreate=false;w.states=[];w.message='';$('installationQuantityNoInvoice').checked=route==='no';$('installationQuantityInvoiceNumber').value='';syncNoInvoiceOption();invalidateP09Review();p0931Paint(w);if(route==='invoice')void p0931Customer(w)};
+    const choices=p0931El('div','p0931-choices'),choose=route=>{if(w.busy||w.uncertain||w.blockedExisting||w.route===route)return;w.route=route;w.ready=false;w.canCreate=false;w.customerProfile=null;w.states=[];w.message='';$('installationQuantityNoInvoice').checked=route==='no';$('installationQuantityInvoiceNumber').value='';syncNoInvoiceOption();invalidateP09Review();p0931Paint(w);if(route==='invoice')void p0931Customer(w)};
     w.invoice=p0931Btn(tr('بفاتورة','With invoice'),()=>choose('invoice'),'p0931-choice');w.noInvoice=p0931Btn(tr('بدون فاتورة','Without invoice'),()=>choose('no'),'p0931-choice');choices.append(w.invoice,w.noInvoice);first.append(choices);if(w.blockedExisting)first.append(p0931El('p','field-hint',tr('يوجد مرجع فاتورة محفوظ. راجع الربط الحالي قبل أي تأكيد جديد.','An invoice reference already exists. Review the saved link before any new confirmation.')));w.customer=p0931El('div','p0931-customer');first.append(w.customer);
     const svcSection=section('installationQuantityServiceEditorBody'),collectionSection=section('installationQuantityCollectionTitle');
     const discountWrap=p0931El('div','p0931-discount-wrap'),discountLabel=p0931El('label','',tr('نوع الخصم','Discount type'));
