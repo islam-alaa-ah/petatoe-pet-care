@@ -14,19 +14,19 @@ create table public.customer_contracts(id uuid primary key,contract_number text 
 create table public.installation_service_types(id uuid primary key,name text,default_price numeric,is_active boolean);
 create table public.appointment_cars(id uuid primary key,name text,is_active boolean);
 create table public.installation_teams(id uuid primary key,name text,status text,appointment_car_id uuid references public.appointment_cars);
-create table public.installation_requests(id uuid primary key,customer_id uuid references public.customers,final_amount numeric,amount_collected numeric,quotation_id uuid);
-create table public.installation_execution_visits(id uuid primary key,installation_request_id uuid references public.installation_requests,scheduled_date date,scheduled_time time,installation_team_id uuid references public.installation_teams,unique(scheduled_date,scheduled_time,installation_team_id));
+create table public.installation_requests(id uuid primary key,customer_id uuid references public.customers,final_amount numeric,amount_collected numeric,quotation_id uuid,scheduled_date date,scheduled_time time,installation_team_id uuid,status text default 'جديد',assigned_technician_name text);
+create table public.installation_execution_visits(id uuid primary key,installation_request_id uuid references public.installation_requests,scheduled_date date,scheduled_time time,installation_team_id uuid references public.installation_teams,status text default 'مجدولة',technician_name text,unique(scheduled_date,scheduled_time,installation_team_id));
 create function public.resolve_installation_request_representative(p_customer_id uuid,p_rep uuid) returns uuid language plpgsql as $$begin if not exists(select 1 from public.customers where id=p_customer_id) then raise exception 'FIXTURE_CUSTOMER';end if;return null;end$$;
 create function public.installation_team_assignment_at(p_team_id uuid,p_date date) returns table(appointment_car_id uuid,groomer_name text) language sql as $$select t.appointment_car_id,'Test Groomer' from public.installation_teams t where t.id=p_team_id$$;
 create function public.create_petatoe_appointment(p_customer_id uuid,p_contract_id uuid,p_rep uuid,p_area uuid,p_map text,p_notes text,p_services jsonb,p_discount numeric,p_discount_type text,p_discount_value numeric,p_animals jsonb,p_collection jsonb) returns table(id uuid,request_number text) language plpgsql as $$
 declare v uuid:=gen_random_uuid();net numeric;
 begin
  select sum((l->>'unit_price')::numeric*(l->>'quantity')::integer) into net from jsonb_array_elements(p_services) l;
- insert into public.installation_requests values(v,p_customer_id,round(net+round(net*.15,2)-p_discount,2),(p_collection->>'amount_collected')::numeric,p_contract_id);
+ insert into public.installation_requests(id,customer_id,final_amount,amount_collected,quotation_id) values(v,p_customer_id,round(net+round(net*.15,2)-p_discount,2),(p_collection->>'amount_collected')::numeric,p_contract_id);
  return query select v,'FIXTURE-'||v::text;
 end$$;
 create function public.schedule_installation_request_visit(p_request_id uuid,p_scheduled_date date,p_scheduled_time time,p_team_id uuid,p_technician_name text,p_assignment_notes text) returns uuid language plpgsql as $$
-declare v uuid:=gen_random_uuid();begin insert into public.installation_execution_visits values(v,p_request_id,p_scheduled_date,p_scheduled_time,p_team_id);return v;end$$;
+declare v uuid:=gen_random_uuid();begin insert into public.installation_execution_visits(id,installation_request_id,scheduled_date,scheduled_time,installation_team_id,technician_name) values(v,p_request_id,p_scheduled_date,p_scheduled_time,p_team_id,p_technician_name);update public.installation_requests set scheduled_date=p_scheduled_date,scheduled_time=p_scheduled_time,installation_team_id=p_team_id,status='مسند',assigned_technician_name=p_technician_name where id=p_request_id;return v;end$$;
 insert into auth.users values('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
 insert into public.user_profiles values('10000000-0000-4000-8000-000000000001',true,'super_admin'),('10000000-0000-4000-8000-000000000002',true,'viewer');
 insert into public.installation_neighborhoods values('20000000-0000-4000-8000-000000000001','Fixture area',true);

@@ -38,4 +38,6 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-fixture.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_foundation_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_slot_guard_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-fixture-test.sql
+          bash scripts/p10-shared-slot-race-test.sh

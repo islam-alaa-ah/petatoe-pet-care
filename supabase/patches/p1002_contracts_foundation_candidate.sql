@@ -115,14 +115,15 @@ begin
  if d.approved_contract_id is not null then
    return jsonb_build_object('contract_id',d.approved_contract_id,'session_count',(select count(*) from public.p10_contract_sessions where contract_id=d.approved_contract_id),'state','approved');
  end if;
- if not exists(select 1 from public.p10_contract_release_gate where singleton and booking_ready) then raise exception 'P10_BOOKING_RELEASE_HOLD'; end if;
+ if not exists(select 1 from public.p10_contract_release_gate where singleton and booking_ready) or to_regprocedure('public.p10_guard_shared_slot()') is null then raise exception 'P10_BOOKING_RELEASE_HOLD'; end if;
  if d.revision is distinct from p_revision then raise exception 'P10_STALE_DRAFT'; end if;
  if not public.has_screen_permission('installationRequestNew','add') or not public.has_screen_permission('installationSchedule','edit') then raise exception 'P10_PERMISSION_DENIED'; end if;
  p:=d.payload; first_date:=(p->>'start_date')::date;last_date:=(p->>'end_date')::date;
  if first_date is null or last_date is null or first_date>last_date or nullif(trim(p->>'name'),'') is null or length(p->>'name')>180
  or jsonb_typeof(p->'sessions') is distinct from 'array' or jsonb_array_length(p->'sessions') not between 1 and 120 then raise exception 'P10_INVALID_PLAN'; end if;
- -- Serializes contract approvals; cross-path normal scheduling guard is a separate mandatory release gate.
+ -- Serializes approval; acquire slot locks in deterministic order before creating any appointment.
  perform pg_advisory_xact_lock(71002,1);
+ perform pg_advisory_xact_lock(hashtextextended('P10_SLOT:'||x.sd::text||':'||x.st::text,0)) from (select distinct (l->>'date')::date sd,(l->>'time')::time st from jsonb_array_elements(p->'sessions') l order by 1,2) x;
  c:=gen_random_uuid();
  insert into public.customer_contracts(id,contract_number,customer_id,contract_type,start_date,end_date,contract_value,status,notes,created_by)
  values(c,'CTR-'||to_char(first_date,'YYYY')||'-'||upper(replace(c::text,'-','')),d.customer_id,p->>'name',first_date,last_date,0,'نشط',p->>'notes',auth.uid());
@@ -134,7 +135,8 @@ begin
    if not found or a.appointment_car_id is distinct from car or nullif(trim(a.groomer_name),'') is null then raise exception 'P10_ASSIGNMENT_CHANGED'; end if;
    if exists(select 1 from public.p10_contract_sessions x where x.contract_id=c and x.scheduled_date=sd and x.scheduled_time=st and (x.team_id=tid or x.car_id=car)) then raise exception 'P10_DUPLICATE_SLOT'; end if;
    if jsonb_typeof(s->'services') is distinct from 'array' or jsonb_array_length(s->'services') not between 1 and 100 then raise exception 'P10_INVALID_SERVICES'; end if;
-   if exists(select 1 from jsonb_array_elements(s->'services') l where (l->>'unit_price')::numeric is null or (l->>'unit_price')::numeric<0 or (l->>'unit_price')::numeric<>round((l->>'unit_price')::numeric,2)) then raise exception 'P10_INVALID_PRICE'; end if;
+   if exists(select 1 from jsonb_array_elements(s->'services') l where (l->>'unit_price')::numeric is null or (l->>'unit_price')::numeric<0 or (l->>'unit_price')::numeric<>round((l->>'unit_price')::numeric,2) or (l->>'quantity')::numeric is null or (l->>'quantity')::numeric not between 1 and 10000 or (l->>'quantity')::numeric<>trunc((l->>'quantity')::numeric) or nullif(l->>'service_type_id','') is null) then raise exception 'P10_INVALID_PRICE_OR_QUANTITY'; end if;
+   if (select count(*) from jsonb_array_elements(s->'services'))<>(select count(distinct (l->>'service_type_id')::uuid) from jsonb_array_elements(s->'services') l) then raise exception 'P10_DUPLICATE_SERVICE'; end if;
    if (s->>'discount')::numeric is null or (s->>'discount')::numeric<0 or (s->>'expected_total')::numeric is null then raise exception 'P10_INVALID_TOTAL'; end if;
    select * into strict q from public.create_petatoe_appointment(d.customer_id,null::uuid,null::uuid,(p->>'neighborhood_id')::uuid,p->>'map_url',p->>'notes',s->'services',(s->>'discount')::numeric,'amount',(s->>'discount')::numeric,coalesce(s->'animals','[]'::jsonb),jsonb_build_object('amount_collected',0,'collection_status','غير محصل'));
    select final_amount into strict amount from public.installation_requests where id=q.id;
