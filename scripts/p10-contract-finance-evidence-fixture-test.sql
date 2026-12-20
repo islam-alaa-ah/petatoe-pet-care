@@ -1,0 +1,38 @@
+do $$
+declare c uuid; op uuid:=gen_random_uuid(); p jsonb; result jsonb; review uuid:=gen_random_uuid(); before_requests integer; before_invoices integer; due numeric; second uuid;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select id into c from public.customer_contracts limit 1;
+ select count(*) into before_requests from public.installation_requests;
+ select count(*) into before_invoices from public.sales_invoices;
+ select sum(amount) into due from public.p10_contract_due_plan where contract_id=c;
+ if has_function_privilege('anon','public.p10_contract_financial_submit(uuid,uuid,text,jsonb)','EXECUTE') or has_table_privilege('authenticated','public.p10_contract_receipt_evidence','INSERT') then raise exception 'P10_FINANCE_GRANT_LEAK';end if;
+ result:=public.p10_contract_financial_read(c);
+ if result->>'capture_ready'<>'false' or result->'remote_verified_received'<>'null'::jsonb or result->>'declared_received'<>'0' then raise exception 'P10_FINANCE_INITIAL_WRONG';end if;
+ p:=jsonb_build_object('amount','100.00','received_date',(now() at time zone 'Asia/Riyadh')::date,'method','bank','reference','FIXTURE-RECEIPT-1','treasury_label','Fixture only','actual_received',true);
+ begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p);raise exception 'EXPECTED_HOLD';exception when others then if sqlerrm<>'P10_CAPTURE_RELEASE_HOLD' then raise;end if;end;
+ update public.p10_contract_capture_gate set evidence_capture_ready=true;
+ begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('actual_received',false));raise exception 'EXPECTED_RECEIVED';exception when others then if sqlerrm<>'P10_ACTUAL_RECEIPT_REQUIRED' then raise;end if;end;
+ begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('received_date',(now() at time zone 'Asia/Riyadh')::date+1));raise exception 'EXPECTED_DATE';exception when others then if sqlerrm<>'P10_INVALID_RECEIPT' then raise;end if;end;
+ result:=public.p10_contract_financial_submit(op,c,'receipt_evidence',p);
+ if result->>'state'<>'receipt_evidence_saved' or result->>'remote_payment_created'<>'false' or public.p10_contract_financial_submit(op,c,'receipt_evidence',p)<>result then raise exception 'P10_RECEIPT_WRONG';end if;
+ begin perform public.p10_contract_financial_submit(op,c,'receipt_evidence',p||jsonb_build_object('amount','101.00'));raise exception 'EXPECTED_REPLAY';exception when others then if sqlerrm<>'P10_FINANCE_REPLAY_CONFLICT' then raise;end if;end;
+ begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'receipt_evidence',p);raise exception 'EXPECTED_REFERENCE';exception when others then if sqlerrm<>'P10_RECEIPT_REFERENCE_EXISTS' then raise;end if;end;
+ begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'receipt_evidence',p||jsonb_build_object('amount','131.00','reference','FIXTURE-2'));raise exception 'EXPECTED_LIMIT';exception when others then if sqlerrm<>'P10_RECEIPT_EXCEEDS_CONTRACT' then raise;end if;end;
+ result:=public.p10_contract_financial_submit(review,c,'settlement_review','{"kind":"cancel","reason":"fixture review"}'::jsonb);
+ if result->>'state'<>'review_saved' or result->>'appointments_changed'<>'false' or result->>'refund_created'<>'false' then raise exception 'P10_REVIEW_WRONG';end if;
+ begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'receipt_evidence',p||jsonb_build_object('reference','FIXTURE-2'));raise exception 'EXPECTED_REVIEW_HOLD';exception when others then if sqlerrm<>'P10_SETTLEMENT_REVIEW_OPEN' then raise;end if;end;
+ begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'settlement_review','{"kind":"pause","reason":"duplicate"}');raise exception 'EXPECTED_OPEN';exception when others then if sqlerrm<>'P10_SETTLEMENT_REVIEW_OPEN' then raise;end if;end;
+ result:=public.p10_contract_financial_submit(gen_random_uuid(),c,'withdraw_review',jsonb_build_object('review_id',review));
+ if result->>'state'<>'review_withdrawn' then raise exception 'P10_WITHDRAW_WRONG';end if;
+ second:=gen_random_uuid();
+ result:=public.p10_contract_financial_submit(second,c,'receipt_evidence',p||jsonb_build_object('amount','130.00','reference','FIXTURE-2'));
+ result:=public.p10_contract_financial_read(c);
+ if (result->>'declared_received')::numeric<>230 or (result->>'remaining_against_declarations')::numeric<>0 or result->'remote_verified_received'<>'null'::jsonb or result->'refund_due'<>'null'::jsonb or jsonb_array_length(result->'receipts')<>2 then raise exception 'P10_FINANCE_SUMMARY_WRONG';end if;
+ if (select count(*) from public.installation_requests)<>before_requests or (select count(*) from public.sales_invoices)<>before_invoices or exists(select 1 from public.installation_requests where amount_collected<>0) or (select sum(amount) from public.p10_contract_due_plan where contract_id=c) is distinct from due or (select status from public.customer_contracts where id=c)<>'نشط' then raise exception 'P10_UNEXPECTED_SIDE_EFFECT';end if;
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_contract_financial_read(c);raise exception 'EXPECTED_DENIAL';exception when insufficient_privilege then null;end;
+ begin perform public.p10_contract_financial_submit(gen_random_uuid(),c,'receipt_evidence',p);raise exception 'EXPECTED_DENIAL';exception when insufficient_privilege then null;end;
+ update public.p10_contract_capture_gate set evidence_capture_ready=false;
+ raise notice 'P10_RECEIPT_EVIDENCE_AND_SETTLEMENT_REVIEW_FIXTURE_PASS';
+end $$;
