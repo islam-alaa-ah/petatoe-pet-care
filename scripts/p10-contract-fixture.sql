@@ -7,7 +7,7 @@ create function auth.uid() returns uuid language sql stable as $$select nullif(c
 create type public.app_role as enum ('super_admin','viewer');
 create table public.user_profiles(id uuid primary key,is_active boolean not null,role public.app_role not null);
 create function public.current_user_role() returns public.app_role language sql stable as $$select role from public.user_profiles where id=auth.uid()$$;
-create function public.has_screen_permission(text,text) returns boolean language sql stable as $select public.current_user_role()='super_admin' or ($1='installationExecution' and $2='view' and current_setting('p10.allow_scoped_view',true)='yes')$;
+create function public.has_screen_permission(text,text) returns boolean language sql stable as $$select coalesce(public.current_user_role()='super_admin' or ($1='installationExecution' and $2='view' and current_setting('p10.allow_scoped_view',true)='yes'),false)$$;
 create table public.installation_neighborhoods(id uuid primary key,name text,is_active boolean);
 create table public.customers(id uuid primary key,customer_name text,neighborhood_id uuid);
 create table public.customer_contracts(id uuid primary key,contract_number text unique,customer_id uuid references public.customers,contract_type text,start_date date,end_date date,contract_value numeric,status text,notes text,created_by uuid,created_at timestamptz default now());
