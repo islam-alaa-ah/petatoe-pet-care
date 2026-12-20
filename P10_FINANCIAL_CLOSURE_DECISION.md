@@ -12,3 +12,7 @@
 ## Operational settlement while financial review remains open
 - Hold eligible future, unstarted sessions only, preserving original bookings and visit IDs. Started/invoiced/in-flight sessions remain outside hold; no adjustment to contract value, receipt or invoice. For paid or partly performed cancellation review, hold remaining sessions pending financial review; do not mark contract cancelled or review resolved. Withdraw review before resuming; expired held slots require separate reschedule review. Full direct cancellation retains existing strict unpaid/unstarted restriction and now rejects queued invoices.
 - No monetary settlement authority is inferred from operational hold. Financial cancellation and amendments of paid/executed contracts remain open until source-specific and compliant settlement is verified.
+
+## Further implementation — read-only evidence
+- Official detailed report endpoint https://docs.daftara.dev/46520131e0. Candidate OAuth GET with explicit client/branch/currency and document type; strict scope, row counts, continuation rows and totals. The report is not proof of posted journals or authorization to allocate/refund. No alternate workflow activation.
+- Settlement workspace reads a server-side scoped breakdown of eligible future and protected agreed values, previously matched/unknown/unsent receipt evidence and invoice/issue history. These are not amounts payable or refundable. The source-specific workflow decision and live financial proof remain open.

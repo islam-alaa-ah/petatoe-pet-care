@@ -40,6 +40,7 @@ jobs:
           node scripts/p10-contract-credit-audit-fixture-test.mjs
           node --check assets/js/permission-engine.js
           node scripts/p10-calendar-core-test.mjs
+          node scripts/p10-advance-report-fixture-test.mjs
       - name: Candidate SQL on isolated synthetic schema
         env:
           PGPASSWORD: fixture
@@ -72,3 +73,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_value_amend_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-value-amend-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-partial-settlement-hold-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contract_settlement_evidence_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-settlement-evidence-fixture-test.sql

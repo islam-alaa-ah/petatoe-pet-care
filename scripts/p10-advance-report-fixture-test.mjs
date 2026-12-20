@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createPaidServiceTransport} from '../supabase/functions/daftra-execution/production-transport.mjs';
+const sums={amount:115,unsettled_amount:75,tax:15,unsettled_tax:9.78};
+const doc={id:17,no:'FIXTURE',type:'advance_payment',date:'2026-12-21',client:{id:12}};
+const data={report:{key:'advance_payments',group_by:'client',mode:'detailed'},filters:{group_by:'client',is_summary:0,currency:'SAR',invoice_type:'advance_payment',client_id:[12],branch_id:[1],staff_id:[]},meta:{is_summary:false,currency_count:1,group_count:1,row_count:2},currencies:[{currency:'SAR',totals:sums,groups:[{subtotals:sums,rows:[{document:doc,continues_document:false,amount:65,unsettled_amount:75,tax:15,unsettled_tax:9.78},{document:doc,continues_document:true,amount:50,unsettled_amount:null,tax:null,unsettled_tax:null}]}]}]};
+let body=data,calls=0;
+const t=createPaidServiceTransport({apiKey:()=>'',getToken:async()=>({ok:true,token:'fixture'}),readJson:r=>r.json(),fetcher:async(url,init)=>{calls++;const u=new URL(url);assert.equal(u.pathname,'/api2/reports/advance_payments');assert.equal(u.searchParams.get('request_branch_id'),'1');assert.equal(u.searchParams.get('branch_id'),'1');assert.equal(u.searchParams.get('client_id'),'12');assert.equal(init.method,'GET');return new Response(JSON.stringify({result:'successful',code:200,data:body}),{headers:{'content-type':'application/json'}})}});
+const r=await t.readAdvanceReport(12,'advance_payment');assert.equal(r.documents.length,1);assert.equal(r.documents[0].amount,'115.00');assert.equal(r.documents[0].unsettled_amount,'75.00');assert.equal(r.financialReady,false);assert.equal(r.refundAllowed,false);
+for(const change of [x=>x.filters.client_id=[99],x=>x.filters.branch_id=[],x=>x.meta.row_count=1,x=>x.currencies[0].groups[0].rows[1].unsettled_amount=75,x=>x.currencies[0].groups[0].rows[1].amount=51,x=>x.currencies[0].groups[0].rows[1].continues_document=false]){body=structuredClone(data);change(body);await assert.rejects(()=>t.readAdvanceReport(12,'advance_payment'))}
+body={...data,meta:{...data.meta,currency_count:0,group_count:0,row_count:0},currencies:[]};const empty=await t.readAdvanceReport(12,'advance_payment');assert.deepEqual(empty.documents,[]);assert.equal(empty.financialReady,false);
+assert.equal(calls,8);console.log('P10_ADVANCE_REPORT_READ_FIXTURE_PASS');
