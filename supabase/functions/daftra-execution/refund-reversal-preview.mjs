@@ -14,7 +14,7 @@ const need=(ok,reason)=>{if(!ok)throw Error(reason);};
 const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
 const proofFlags=['invoiceContentMatch','electronicStatusValid','taxDetailMatch','journalArithmeticMatch','referenceSearchMatch','accountJournalMatch','linkedVisibleComplete'];
 const proofKeys=['remotePayment','paymentJournal','reference','date','method','treasuryId','amount'];
-export function createPaymentReversalPreview({authenticate,readStatus,readLater,transportFor,auditOriginal,coverage,usernameDigest,collectionAudit=auditCollectionScope,now=today,checkCorrection=false}){
+export function createPaymentReversalPreview({authenticate,readStatus,readLater,transportFor,auditOriginal,coverage,usernameDigest,collectionAudit=auditCollectionScope,now=today,checkCorrection=false,includeEvidence=false}){
  const reply=(reason,status='HOLD',extra={},http=200)=>({http,data:{buildTag:'P0929_PAYMENT_REVERSAL',reason,status,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,unlockAllowed:false,canSend:false,...extra}});
  return async(body,token)=>{
   if(typeof token!=='string'||!/^Bearer [^\s]+$/.test(token))return reply('AUTH_REQUIRED','HOLD',{},401);
@@ -57,7 +57,8 @@ export function createPaymentReversalPreview({authenticate,readStatus,readLater,
    const select=r=>({id:r.id,client_id:r.client_id,branch_id:r.branch_id,type:r.type,e_invoice_status:r.e_invoice_status,summary_total:r.summary_total,summary_paid:r.summary_paid,summary_unpaid:r.summary_unpaid,summary_refund:r.summary_refund,InvoicePayment:r.InvoicePayment??r.payment});
    need(stable(select(finalRow))===stable(select(row)),'REFUND_SCOPE_CHANGED');
    if(checkCorrection)await verifyCorrectionPreparation({scope,plan,row:finalRow,journals:ij,transport:tr});
-   return reply('REFUND_PAYMENT_REVERSAL_PREVIEW','PREVIEW_ONLY',{gross:plan.gross,reversedTotal:plan.reversedTotal,uncollected:plan.uncollected,proposedDate:now(),paymentCount:plan.payments.length,laterPaymentCount:later.length,paymentEvidenceMatched:true,stockReviewRequired:i.lines.some(x=>x.stock===true),payments:plan.payments.map(x=>({amount:x.amount,method:x.method,treasuryId:x.treasuryId,date:x.date}))});
+   const result=reply('REFUND_PAYMENT_REVERSAL_PREVIEW','PREVIEW_ONLY',{gross:plan.gross,reversedTotal:plan.reversedTotal,uncollected:plan.uncollected,proposedDate:now(),paymentCount:plan.payments.length,laterPaymentCount:later.length,paymentEvidenceMatched:true,stockReviewRequired:i.lines.some(x=>x.stock===true),payments:plan.payments.map(x=>({amount:x.amount,method:x.method,treasuryId:x.treasuryId,date:x.date}))});
+   return includeEvidence?{...result,evidence:{actor,scope,plan,later}}:result;
   }catch(e){return reply(/^REFUND_[A-Z_]+$/.test(e?.message??'')?e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD');}
  };
 }

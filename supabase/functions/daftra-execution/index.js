@@ -28,6 +28,7 @@ import {createLaterCollectionHandler} from './later-collection.mjs';
 import {createRefundReviewHandler} from './refund-review.mjs';
 import {createRefundExecutionHandler} from './refund-execution.mjs';
 import {createPaymentReversalPreview} from './refund-reversal-preview.mjs';
+import {createCorrectionRefundHandler} from './correction-refund-handler.mjs';
 const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
@@ -281,8 +282,15 @@ const refundPaymentPreviewPorts={
  usernameDigest:async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()))),b=>b.toString(16).padStart(2,"0")).join("");}
 };
 const refundPaymentPreview=createPaymentReversalPreview(refundPaymentPreviewPorts);
-const correctionPreparation=createPaymentReversalPreview({...refundPaymentPreviewPorts,checkCorrection:true});
-const handler=(body,token)=>body?.action==="correction_refund_prepare"?correctionPreparation({...body,action:"refund_payment_preview"},token):body?.action==="refund_payment_preview"?refundPaymentPreview(body,token):["refund_status","refund_prepare","refund_send","refund_recover"].includes(body?.action)?refundExecutionHandler(body,token):body?.action==="refund_review"?refundReviewHandler(body,token):["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const correctionRefundHandler=createCorrectionRefundHandler({
+ authenticate:authenticateGeneral,
+ preview:createPaymentReversalPreview({...refundPaymentPreviewPorts,checkCorrection:true,includeEvidence:true}),
+ port:(actor,issue,revision,action,payload)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0929_correction_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_revision:revision,p_action:action,p_payload:payload}});},
+ readScope:(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
+ transportFor:refundPaymentPreviewPorts.transportFor,coverage:refundPaymentPreviewPorts.coverage,usernameDigest:refundPaymentPreviewPorts.usernameDigest,
+ allowDispatch:false
+});
+const handler=(body,token)=>["correction_refund_status","correction_refund_prepare","correction_refund_send","correction_refund_recover"].includes(body?.action)?correctionRefundHandler(body,token):body?.action==="refund_payment_preview"?refundPaymentPreview(body,token):["refund_status","refund_prepare","refund_send","refund_recover"].includes(body?.action)?refundExecutionHandler(body,token):body?.action==="refund_review"?refundReviewHandler(body,token):["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});

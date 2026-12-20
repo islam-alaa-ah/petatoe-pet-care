@@ -1,0 +1,30 @@
+BEGIN;
+DO $t$
+DECLARE q record; o jsonb; plan jsonb; payload jsonb; s jsonb; a jsonb; cid uuid; n integer:=0;
+BEGIN
+ IF has_function_privilege('anon','public.daftra_p0929_correction_execution_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_function_privilege('authenticated','public.daftra_p0929_correction_execution_port(uuid,uuid,bigint,text,jsonb)','execute') OR NOT has_function_privilege('service_role','public.daftra_p0929_correction_execution_port(uuid,uuid,bigint,text,jsonb)','execute') THEN RAISE EXCEPTION 'TEST_ACL'; END IF;n:=n+1;
+ PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ SELECT a.id,a.actor_id,f.remote_invoice,f.invoice_journal,l.plan INTO STRICT q FROM public.daftra_invoice_issue_requests a JOIN petatoe_p12.finalization_evidence f ON f.issue=a.id JOIN public.daftra_p0906_operation_ledger l ON l.id=f.operation WHERE a.status='complete' AND l.plan->>'schemaVersion'='1' ORDER BY a.created_at LIMIT 1;
+ o:=public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'origin',null);
+ IF o->>'state' IS DISTINCT FROM 'none' THEN RAISE EXCEPTION 'TEST_ORIGIN'; END IF;n:=n+1;
+ o:=o->'origin';
+ plan:=jsonb_build_object('contract','FULL_RECEIPT_REVERSAL_V1','remoteInvoice',q.remote_invoice::text,'clientId',q.plan#>>'{intent,clientId}','originalInvoiceJournal',q.invoice_journal::text,'gross',o->>'gross','reversedTotal',o->>'collected','uncollected',to_char((o->>'gross')::numeric-(o->>'collected')::numeric,'FM999999999999990.00'),'payments',(SELECT coalesce(jsonb_agg(z||jsonb_build_object('clientAccount','101','treasuryAccount','102')),'[]'::jsonb) FROM jsonb_array_elements(o->'receipts') z));
+ payload:=jsonb_build_object('date',(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date,'originSha256',o->>'originSha256','plan',plan,'reason','isolated D3 rehearsal');
+ UPDATE petatoe_p0913.linked_audit_baseline SET observed_at=clock_timestamp(),expires_at=clock_timestamp()+interval '15 minutes';
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'reserve_claim',payload||'{"originSha256":"wrong"}');RAISE EXCEPTION 'TEST_EXPECT'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929C_PLAN_MISMATCH' THEN RAISE; END IF;n:=n+1;END;
+ IF EXISTS(SELECT 1 FROM petatoe_p0913.correction_cycles WHERE original_issue=q.id) THEN RAISE EXCEPTION 'TEST_ATOMIC';END IF;n:=n+1;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'verify_financial','{}');RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929D3_CLAIM_REQUIRED' THEN RAISE;END IF;n:=n+1;END;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,7,'reserve_claim',payload);RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929C_REVISION' THEN RAISE;END IF;n:=n+1;END;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port('00000000-0000-4000-8000-000000000001',q.id,6,'reserve_claim',payload);RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN insufficient_privilege THEN n:=n+1;END;
+ a:=public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'reserve_claim',payload);cid:=(a->>'cycleId')::uuid;
+ IF a->>'claimed' IS DISTINCT FROM 'true' OR a->>'claimRecorded' IS DISTINCT FROM 'true' OR a->>'state' IS DISTINCT FROM 'sent_unknown' OR a->'reversalPlan' IS DISTINCT FROM plan THEN RAISE EXCEPTION 'TEST_CLAIM';END IF;n:=n+1;
+ s:=public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'status',null);
+ IF s->>'claimed' IS DISTINCT FROM 'false' OR s->>'cycleId' IS DISTINCT FROM cid::text OR s->'body' IS DISTINCT FROM a->'body' OR s->>'bodySha256' IS DISTINCT FROM a->>'bodySha256' OR s->>'active' IS DISTINCT FROM 'true' OR s->>'coverageFresh' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'TEST_READBACK';END IF;n:=n+1;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'reserve_claim',payload);RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929D3_EXISTING_CYCLE' THEN RAISE;END IF;n:=n+1;END;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'release',jsonb_build_object('cycleId',cid));RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929D3_STATE_HOLD' THEN RAISE;END IF;n:=n+1;END;
+ BEGIN PERFORM public.daftra_p0929_correction_execution_port(q.actor_id,q.id,6,'verify_financial',jsonb_build_object('cycleId',cid));RAISE EXCEPTION 'TEST_EXPECT';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0929C_PROOF_HOLD' THEN RAISE;END IF;n:=n+1;END;
+ IF NOT EXISTS(SELECT 1 FROM petatoe_p0913.correction_cycles WHERE id=cid AND state='reserved' AND dispatch_claimed_at IS NOT NULL AND remote_refund IS NULL AND release_at IS NULL) OR NOT EXISTS(SELECT 1 FROM public.sales_invoices i JOIN petatoe_p12.finalization_evidence f ON f.local_invoice=i.id WHERE f.issue=q.id AND i.status='صادرة') THEN RAISE EXCEPTION 'TEST_ORIGINAL';END IF;n:=n+1;
+ IF n<>13 THEN RAISE EXCEPTION 'TEST_COUNT %',n;END IF;
+END $t$;
+SELECT 'P0929D3_ATOMIC_EXECUTION_13_PASS' result;
+ROLLBACK;
