@@ -170,6 +170,9 @@ let editingFollowupId = null;
 let editingQuotationId = null;
 
 const views = {
+  contractsReceipts:document.getElementById('contractsReceiptsView'),
+  contractsRenewals:document.getElementById('contractsRenewalsView'),
+  contractsSettlements:document.getElementById('contractsSettlementsView'),
   contractsTemplates:document.getElementById('contractsTemplatesView'),
   contractsSessions:document.getElementById('contractsSessionsView'),
   contractsReports:document.getElementById('contractsReportsView'),
@@ -262,6 +265,9 @@ const SEA_VIBE_PAYROLL_VIEWS = Object.freeze([
 ]);
 
 const pageMeta = {
+  contractsReceipts:["التحصيل والاستحقاقات","العقود والاشتراكات"],
+  contractsRenewals:["تجديد العقود","العقود والاشتراكات"],
+  contractsSettlements:["الإلغاءات والتسويات","العقود والاشتراكات"],
   contractsTemplates:["قوالب العقود والباقات","العقود والاشتراكات"],
   contractsSessions:["متابعة الجلسات","العقود والاشتراكات"],
   contractsReports:["تقارير العقود","العقود والاشتراكات"],
