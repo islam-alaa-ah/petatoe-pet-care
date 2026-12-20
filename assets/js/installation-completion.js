@@ -420,7 +420,7 @@
   function p0931Field(label,value){const n=p0931El('div','p0931-field');n.append(p0931El('small','',label),p0931El('strong','',String(value??'—')||'—'));return n}
   function p0931Same(w){return p0931===w&&w.record===quantityCurrent&&w.mode.actor===p0931Actor()&&w.dialog.open}
   async function p0931CheckMode(w){const m=await p0931Mode(w.record);if(!p0931Same(w)||m.mode!=='controlled'||m.actor!==w.mode.actor||m.revision!==w.mode.revision||m.generation!==w.mode.generation)throw Error('P0931_MODE_CHANGED')}
-  function p0931Reset(){const w=p0931;if(!w)return;p0931=null;$('installationQuantityDiscountAmount').readOnly=false;w.dialog.classList.remove('p0931-live');w.dialog.removeAttribute('data-p0931-page');for(const field of w.netFields||[])field.classList.remove('p0931-net-hidden');w.priceHead?.classList.remove('p0931-price-head');for(const n of w.nodes)n.remove();for(const [n,old] of w.original){if(old===null)n.removeAttribute('data-p0931-step');else n.setAttribute('data-p0931-step',old)}}
+  function p0931Reset(){const w=p0931;if(!w)return;p0931=null;$('installationQuantityDiscountAmount').readOnly=false;$('installationQuantityAmountCollected').readOnly=false;$('installationQuantityPaymentMethod').disabled=false;w.dialog.classList.remove('p0931-live');w.dialog.removeAttribute('data-p0931-page');for(const field of w.netFields||[])field.classList.remove('p0931-net-hidden');w.priceHead?.classList.remove('p0931-price-head');for(const n of w.nodes)n.remove();for(const [n,old] of w.original){if(old===null)n.removeAttribute('data-p0931-step');else n.setAttribute('data-p0931-step',old)}}
   async function p0931Invoke(w,action){const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,requestNumber:w.record.requestNumber}});if(error||!data)throw Error('P0931_RESULT_UNCONFIRMED');return data}
   async function p0931Customer(w,create=false){
     if(!p0931Same(w)||w.busy||w.route!=='invoice'||!p09ReviewAllowed()||w.uncertain||create&&!w.canCreate)return;
@@ -523,6 +523,43 @@
     }
     const remaining=$('installationQuantityRemainingTotal');if(remaining)remaining.setAttribute('aria-live','polite');
   }
+
+  function p0931ValidateReceiptRead(d){
+    if(d?.code!=='P0931_CONFIRMATION_RECEIPTS'||d.dispatchAllowed!==false||!['verified','uncollected','review_required'].includes(d.state)||!Array.isArray(d.rows)||d.rows.length>20)return false;
+    if(d.state==='review_required')return d.rows.length===0;
+    if(d.state==='uncollected')return d.rows.length===0&&d.total==='0.00';
+    if(!d.rows.length||!/^\d{1,12}\.\d{2}$/.test(d.total||''))return false;
+    const seen=new Set();let sum=0n;
+    for(const r of d.rows){
+      if(!/^[1-9]\d{0,14}$/.test(r?.eventId||'')||seen.has(r.eventId)||!/^\d{1,12}\.\d{2}$/.test(r.amount||'')||!['نقدي','تحويل','تحويل بنكي','بطاقة','شبكة','بطاقة / شبكة','بطاقة/شبكة'].includes(r.method)||!Number.isFinite(Date.parse(r.collectedAt))||r.reference!==null&&typeof r.reference!=='string')return false;
+      const n=BigInt(r.amount.replace('.',''));if(n<=0n)return false;sum+=n;seen.add(r.eventId);
+    }
+    return sum===BigInt(d.total.replace('.',''));
+  }
+  function p0931PaintReceipts(w){
+    const tr=p09ReviewText,box=w.receiptsPanel,d=w.receiptEvidence;box.replaceChildren(p0931El('h4','',tr('إيصالات التحصيل المسجلة','Recorded collection receipts')));
+    if(w.receiptLoading){box.append(p0931El('p','field-hint',tr('جاري التحقق من سجل القبض…','Verifying receipt history…')));return}
+    if(!d||d.state==='review_required'){box.append(p0931El('p','field-hint',tr('سجل التحصيل يحتاج مراجعة؛ لا يتم إنشاء إيصال من المبلغ الإجمالي وحده.','Receipt history requires review; no receipt is created from the total alone.')));return}
+    if(d.state==='uncollected'){box.append(p0931El('p','field-hint',tr('لا توجد إيصالات قبض مثبتة حتى الآن.','No verified collection receipts yet.')));return}
+    const list=p0931El('div','p0931-receipts');
+    d.rows.forEach((r,i)=>{const g=p0931El('div','p0931-grid p0931-receipt');g.append(p0931Field(tr('الدفعة','Receipt')+' '+(i+1),money(r.amount)),p0931Field(tr('طريقة الدفع','Payment method'),normalizePaymentMethod(r.method)),p0931Field(tr('مرجع القبض','Reference'),r.reference||'—'),p0931Field(tr('تاريخ القبض','Collected at'),date(r.collectedAt)));list.append(g)});
+    box.append(list,p0931Field(tr('إجمالي الإيصالات المثبتة','Verified receipt total'),money(d.total)));
+    if(d.rows.length>1)box.append(p0931El('p','field-hint',tr('الدفعات المثبتة محفوظة كما هي. تعديل توزيعها يحتاج مسار تصحيح مستقل؛ لا يمكن اختزالها في طريقة دفع واحدة.','Verified receipts are preserved. Changing their allocation needs a separate correction path; they cannot be collapsed into one method.')));
+  }
+  async function p0931ReadReceipts(w){
+    if(!p0931Same(w)||w.receiptLoading||!w.record.visitId)return;
+    w.receiptLoading=true;p0931Paint(w);
+    try{
+      const {data,error}=await window.customerSupabase.rpc('daftra_p0931_confirmation_receipts',{p_request:w.record.id,p_visit:w.record.visitId});
+      if(!p0931Same(w))return;
+      if(error||!p0931ValidateReceiptRead(data))throw Error('P0931_RECEIPT_READ_HOLD');
+      w.receiptEvidence=data;
+      const multi=data.state==='verified'&&data.rows.length>1;
+      $('installationQuantityAmountCollected').readOnly=multi;$('installationQuantityPaymentMethod').disabled=multi;
+    }catch{if(p0931Same(w))w.receiptEvidence=null}
+    finally{if(p0931Same(w)){w.receiptLoading=false;p0931Paint(w)}}
+  }
+
   function p0931FinancialPreview(w){
     if(p0931!==w||w.execution)return;const tr=p09ReviewText,financial=workspaceFinancials(),amount=Number($('installationQuantityAmountCollected').value||0);
     w.collectionSummary.replaceChildren(p0931Field(tr('الإجمالي النهائي شامل الضريبة','Final total including VAT'),money(financial.final)),p0931Field(tr('المبلغ المحصل','Collected'),money(amount)),p0931Field(tr('المبلغ المتبقي','Outstanding'),money(financial.final-amount)));
@@ -543,6 +580,7 @@
   function p0931Draft(){
     const services=collectWorkspaceServices(),f=workspaceFinancials(),amount=readCollectionAmount(),payment=normalizePaymentMethod($('installationQuantityPaymentMethod').value);
     if(!services.length||services.some(x=>!x.serviceTypeId||!Number.isSafeInteger(x.quantity)||x.quantity<1||!Number.isFinite(x.unitPrice)||x.unitPrice<0))throw Error(p09ReviewText('راجع الخدمات والكميات والأسعار.','Review services, quantities and prices.'));
+    if(p0931?.receiptEvidence?.state==='verified'&&p0931.receiptEvidence.rows.length>1&&(moneyCents(amount)!==moneyCents(p0931.receiptEvidence.total)||payment!==normalizePaymentMethod(p0931.receiptEvidence.rows.at(-1).method)))throw Error(p09ReviewText('لا يمكن تغيير إجمالي الدفعات المثبتة أو اختزالها إلى طريقة أخرى.','Verified split receipts cannot be changed or collapsed into a different method.'));
     if(p0931&&!p0931CheckGrossDraft(services))throw Error(p09ReviewText('راجع الأسعار الشاملة للضريبة: لا يمكن اعتماد سعر ينتج فرق تقريب.','Review VAT-inclusive prices: a rounding difference cannot be approved.'));
     if(moneyCents(amount)>moneyCents(f.final)||amount>0&&!payment)throw Error(p09ReviewText('راجع قيمة التحصيل وطريقة الدفع.','Review the collected amount and payment method.'));
     const qty=[...document.querySelectorAll('.installation-confirmed-qty')].map(x=>({requestServiceId:x.dataset.requestServiceId,scheduledQuantity:Number(x.dataset.scheduled),executedQuantity:x.value.trim()===''?NaN:Number(x.value),explicit:x.dataset.p0931Edited==='true'}));
@@ -639,12 +677,13 @@
     }
     w.back.textContent=w.page===1?tr('إلغاء','Cancel'):tr('السابق','Previous');w.back.disabled=w.busy;
     w.next.textContent=w.page===4?(w.route==='invoice'?tr('تأكيد وإصدار فاتورة دفترة','Confirm and issue Daftra invoice'):tr('تأكيد بدون فاتورة','Confirm without invoice')):tr('التالي','Next');
-    w.next.disabled=w.busy||w.blockedExisting||w.page===1&&(!w.route||w.route==='invoice'&&!w.ready);
-    if(w.page!==4&&!w.execution)p0931SyncDraftUi(w);
+    w.next.disabled=w.busy||w.blockedExisting||w.page===3&&w.receiptLoading||w.page===1&&(!w.route||w.route==='invoice'&&!w.ready);
+    if(w.page!==4&&!w.execution){p0931SyncDraftUi(w);if(w.page===3)p0931PaintReceipts(w)}
     if(w.page===4&&w.execution){w.back.disabled=true;w.next.disabled=w.busy;w.next.textContent=tr('إغلاق','Close');p0931PaintExecution(w);return}
     if(w.page===4){
       const f=workspaceFinancials(),amount=Number($('installationQuantityAmountCollected').value||0),g=p0931El('div','p0931-grid');w.review.replaceChildren(p0931El('h4','',tr('المراجعة النهائية','Final review')));
       g.append(p0931Field(tr('العميل','Customer'),w.record.customerName),p0931Field(tr('نوع التأكيد','Confirmation type'),w.route==='invoice'?tr('بفاتورة','With invoice'):tr('بدون فاتورة','Without invoice')),p0931Field(tr('الإجمالي','Total'),money(f.final)),p0931Field(tr('الخصم','Discount'),money(f.discount)),p0931Field(tr('المحصل','Collected'),money(amount)),p0931Field(tr('المتبقي','Outstanding'),money(f.final-amount)),p0931Field(tr('طريقة الدفع','Payment'),$('installationQuantityPaymentMethod').selectedOptions[0]?.textContent||'—'),p0931Field(tr('المرفقات الحالية والجديدة','Existing and new attachments'),completionAttachments(w.record).length+($('installationQuantityAttachments').files?.length||0)),p0931Field(tr('ملاحظات التحصيل','Collection notes'),$('installationQuantityCollectionNotes').value||'—'),p0931Field(tr('ملاحظات التأكيد','Confirmation notes'),$('installationQuantityConfirmationNotes').value||'—'));w.review.append(g);
+      if(w.receiptEvidence?.state==='verified'){g.append(p0931Field(tr('عدد إيصالات القبض المثبتة','Verified receipt count'),w.receiptEvidence.rows.length),p0931Field(tr('إجمالي الإيصالات','Receipt total'),money(w.receiptEvidence.total)))}
       const lines=p0931El('ul','');for(const line of collectWorkspaceServices()){const item=quantityOptions.serviceTypes.find(x=>String(x.id)===String(line.serviceTypeId));const actual=[...document.querySelectorAll('.installation-confirmed-qty')].find(x=>x.dataset.requestServiceId===line.requestServiceId);lines.append(p0931El('li','',serviceLabel(item)+' — '+tr('الكمية المعتمدة','Approved quantity')+': '+line.quantity+' | '+tr('المنفذ','Executed')+': '+(actual?.value??line.quantity)+' | '+p0931GrossText(Number(line.unitPrice).toFixed(2))+' '+tr('ريال شامل الضريبة','SAR incl. VAT')))}w.review.append(lines,p0931El('p','field-hint',tr('يتم الإصدار بالقيم النهائية المحفوظة بعد التحقق. الصرف المخزني مستقل عن الفوترة.','Issue uses verified final saved values. Stock issue remains independent.')));
     }
   }
@@ -670,11 +709,12 @@
     w.discountPercent.addEventListener('input',()=>{p0931SyncDraftUi(w);syncWorkspaceFinancials()});
     w.taxSummary=p0931El('div','p0931-grid');svcSection.append(w.taxSummary);w.nodes.push(w.taxSummary);
     w.collectionSummary=p0931El('div','p0931-grid');collectionSection.prepend(w.collectionSummary);w.nodes.push(w.collectionSummary);
+    w.receiptsPanel=p0931El('section','p0931-receipts-panel');collectionSection.append(w.receiptsPanel);w.nodes.push(w.receiptsPanel);
     const note=p0931El('p','field-hint',tr('سعر الوحدة شامل الضريبة؛ يدعم حتى أربع منازل عشرية لضمان التطابق مع السعر المخزن. لا يتم اعتماد فرق تقريب.','Unit price includes VAT, up to four decimals for exact agreement with stored prices. Rounding differences are not accepted.'));svcSection.append(note);w.nodes.push(note);
     const ref=p0931El('div','p0931-grid');ref.append(p0931Field(tr('مرجع الدفع المسجل','Recorded payment reference'),quantityDetail?.collection?.reference||'—'));collectionSection.append(ref);w.nodes.push(ref);
     w.review=add(p0931El('section','installation-confirmation-workspace-section p0931-card'),'4');
-    w.back=add(p0931Btn('',()=>{if(w.page===1)dialog.close();else{w.page--;p0931Paint(w)}}),'',actions);
-    w.next=add(p0931Btn('',()=>{if(w.next.disabled)return;if(w.execution){w.dialog.close();return}if(w.page===4){void p0931Confirm(w);return}if(w.page===3){try{p0931Draft()}catch(e){status($('installationQuantityConfirmationStatus'),e.message,'error');return}}w.page++;p0931Paint(w)},'primary-btn'),'',actions);
+    w.back=add(p0931Btn('',()=>{if(w.page===1)dialog.close();else{w.page--;p0931Paint(w);if(w.page===3)void p0931ReadReceipts(w)}}),'',actions);
+    w.next=add(p0931Btn('',()=>{if(w.next.disabled)return;if(w.execution){w.dialog.close();return}if(w.page===4){void p0931Confirm(w);return}if(w.page===3){try{p0931Draft()}catch(e){status($('installationQuantityConfirmationStatus'),e.message,'error');return}}w.page++;p0931Paint(w);if(w.page===3)void p0931ReadReceipts(w)},'primary-btn'),'',actions);
     w.back.classList.add('p0931-nav');w.next.classList.add('p0931-nav');dialog.classList.add('p0931-live');p0931Paint(w);
   }
 
