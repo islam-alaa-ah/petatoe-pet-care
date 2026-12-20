@@ -1,3 +1,4 @@
+import {validateCorrectionClaim} from './correction-refund.mjs';
 import {parseCustomerCoveragePage} from './appointment-preflight.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
 import {parseWarehouseAvailability} from './warehouse-availability.mjs';
@@ -282,6 +283,12 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(sent||claim?.claimed!==true||claim.state!=='sent_unknown'||committed?.state!=='sent_unknown'||claim.id!==committed.id||claim.reference!==committed.reference||claim.reference!=='PETATOE-RET-'+claim.id||claim.date!==new Date(Date.now()+10800000).toISOString().slice(0,10)||body?.Invoice?.po_number!==claim.reference||body?.Invoice?.notes!==claim.reference+' | '+claim.reason||body?.Invoice?.date!==claim.date||body?.Invoice?.issue_date!==claim.date||Object.hasOwn(body,'Payment')||!Array.isArray(body.InvoiceItem)||!body.InvoiceItem.length||!same(body.Invoice.subscription_id,committed.plan?.remoteInvoice))throw Error("REFUND_CLAIM_HOLD");
   sent=true;const x=await request("/api2/refund_receipts.json",{},{oauth:true,postBody:body,expected:202});return id(x.id);
  }
+ // New correction-only transport. No legacy route or browser payload can call it.
+ async function sendCorrectionRefundOnce(claim,committed){
+  if(sent)throw Error("NO_REPLAY");
+  const body=validateCorrectionClaim(claim,committed);
+  sent=true;const x=await request("/api2/refund_receipts.json",{},{oauth:true,postBody:body,expected:202});return id(x.id);
+ }
  async function readInvoiceRequisitions(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId);
   if(!["2","3"].includes(store))throw Error("WAREHOUSE_STORE_SCOPE");
@@ -389,7 +396,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

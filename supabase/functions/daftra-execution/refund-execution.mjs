@@ -130,3 +130,6 @@ export function createRefundExecutionHandler({authenticate,port,transportFor,aud
   }catch(e){return reply(claimed||writes?'REFUND_RECONCILE_ONLY':(/^REFUND_[A-Z0-9_]+$/.test(e?.message??'')?e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD'),'HOLD',{pending:claimed||writes>0});}
  };
 }
+
+// Pure validators shared by the full correction contract; legacy policy unchanged.
+export {lineData as refundLineData, journal as refundJournal};
