@@ -108,7 +108,8 @@ begin
   if n>0 and total<>c.contract_value then raise exception 'P10_DUE_TOTAL_MISMATCH';end if;
   delete from public.p10_contract_due_plan where contract_id=c.id;
   insert into public.p10_contract_due_plan(contract_id,ordinal,due_date,amount)
-  select c.id,ord::integer,(value->>'date')::date,(value->>'amount')::numeric from jsonb_array_elements(p_input->'rows') with ordinality;
+  select c.id,j.ordinality::integer,(j.value->>'date')::date,(j.value->>'amount')::numeric
+  from jsonb_array_elements(p_input->'rows') with ordinality as j(value,ordinality);
   result:=jsonb_build_object('state','due_plan_saved','count',n,'planned_total',total,'receipts_created',0);
  else raise exception 'P10_UNSUPPORTED_CHANGE';end if;
  insert into public.p10_contract_changes(operation_id,contract_id,actor_id,kind,input,result) values(p_op,c.id,auth.uid(),p_kind,p_input,result);

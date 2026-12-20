@@ -23,6 +23,9 @@ begin
  p:=jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('date','2027-02-01','amount','100.00'),jsonb_build_object('date','2027-03-01','amount','130.00')));
  r:=public.p10_contract_change(due,c,'due_plan',p);
  if r->>'receipts_created'<>'0' or (select sum(amount) from public.p10_contract_due_plan where contract_id=c)<>230 then raise exception 'DUE_WRONG';end if;
+ if (select jsonb_agg(jsonb_build_object('date',dp.due_date,'amount',dp.amount) order by dp.ordinal) from public.p10_contract_due_plan dp where dp.contract_id=c) is distinct from '[{"date":"2027-02-01","amount":100},{"date":"2027-03-01","amount":130}]'::jsonb then raise exception 'DUE_ORDER_WRONG';end if;
+ if public.p10_contract_change(due,c,'due_plan',p) is distinct from r or (select count(*) from public.p10_contract_changes ch where ch.operation_id=due)<>1 or (select count(*) from public.p10_contract_due_plan dp where dp.contract_id=c)<>2 then raise exception 'DUE_REPLAY_WRONG';end if;
+ if (select count(*) from public.installation_requests)<>cnt or exists(select 1 from public.installation_requests where amount_collected<>0) then raise exception 'DUE_CREATED_BOOKING_OR_RECEIPT';end if;
  begin perform public.p10_contract_change(gen_random_uuid(),c,'due_plan',jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('date','2027-02-01','amount','1.00'))));raise exception 'EXPECTED_TOTAL';exception when others then if sqlerrm<>'P10_DUE_TOTAL_MISMATCH' then raise;end if;end;
  if (select sum(amount) from public.p10_contract_due_plan where contract_id=c)<>230 then raise exception 'DUE_ROLLBACK_WRONG';end if;
  perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
