@@ -92,8 +92,8 @@ begin
   select payload into base from public.p10_contract_drafts where approved_contract_id=c.id;
   if base is null then raise exception 'P10_ORIGINAL_SNAPSHOT_MISSING';end if;
   -- Copy agreed sessions only; clear bookings, collections and identifiers.
-  select jsonb_agg(jsonb_build_object('date',d,'time','12:00','team_id','','car_id','','duration',s.snapshot->'duration','discount',s.snapshot->'discount','services',s.snapshot->'services','animals',coalesce(s.snapshot->'animals','[]'::jsonb)) order by s.ordinal)
-  into plans from public.p10_contract_sessions s where s.contract_id=c.id;
+  select jsonb_agg(jsonb_build_object('date',d,'time','12:00','team_id','','car_id','','duration',ss.snapshot->'duration','discount',ss.snapshot->'discount','services',ss.snapshot->'services','animals',coalesce(ss.snapshot->'animals','[]'::jsonb)) order by ss.ordinal)
+  into plans from public.p10_contract_sessions ss where ss.contract_id=c.id;
   base:=jsonb_build_object('name',c.contract_type,'customer_id',c.customer_id,'neighborhood_id',base->'neighborhood_id','map_url',base->'map_url','notes','','start_date',d,'end_date',d+(c.end_date-c.start_date),'sessions',plans,'expected_total',to_char(c.contract_value,'FM999999999999990.00'),'renewal_of',c.id);
   insert into public.p10_contract_drafts(id,actor_id,customer_id,payload) values(p_op,auth.uid(),c.customer_id,base);
   insert into public.p10_contract_renewals(draft_id,previous_contract_id) values(p_op,c.id);
