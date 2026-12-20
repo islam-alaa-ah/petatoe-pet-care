@@ -8,6 +8,13 @@ function test(core){
   check("reject excess precision",()=>rejects(()=>core.minor("1.001"),"INVALID_MONEY"));
   check("reject invalid calendar date",()=>rejects(()=>core.date("2027-02-29"),"INVALID_DATE"));
   check("canonical gross",()=>core.sessionValue(s).total===11500);
+  check("inclusive price maps to net",()=>core.grossToNet("115.00",1)==="100.00");
+  check("gross four decimal round trip",()=>core.grossText("1.01")==="1.1615"&&core.grossToNet("1.1615",10)==="1.01");
+  check("unrepresentable inclusive price rejected",()=>core.grossToNet("0.04",1)===null);
+  check("invalid inclusive precision rejected",()=>core.grossToNet("1.00001",1)===null);
+  check("inclusive line matches canonical total",()=>core.sessionValue({...s,services:[{...s.services[0],gross_price:"115.00"}]}).total===11500);
+  check("mismatched gross rejected",()=>rejects(()=>core.sessionValue({...s,services:[{...s.services[0],gross_price:"116.00"}]}),"GROSS_PRICE_NOT_EXACT"));
+  check("aggregate rounding mismatch rejected",()=>rejects(()=>core.sessionValue({...s,services:[{...s.services[0],unit_price:"0.01",gross_price:"0.0149"},{...s.services[0],service_type_id:V,unit_price:"0.01",gross_price:"0.0149"}]}),"GROSS_TOTAL_NOT_EXACT"));
   check("discount",()=>core.sessionValue({...s,discount:"15.00"}).total===10000);
   check("negative discount",()=>rejects(()=>core.sessionValue({...s,discount:"-1"}),"INVALID_MONEY"));
   check("unpaid valid booking plan",()=>core.validate(p).sessions.length===2);

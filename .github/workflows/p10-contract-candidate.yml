@@ -31,6 +31,7 @@ jobs:
           node --check assets/js/app.js
           node --check assets/js/contracts-core.mjs
           node --check assets/js/contracts-workspace.mjs
+          for f in installations-service installations-module installation-scheduling installation-execution installation-completion; do node --check "assets/js/$f.js"; done
           node scripts/p10-contract-core-test.mjs
       - name: Candidate SQL on isolated synthetic schema
         env:
@@ -45,3 +46,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-admin-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_lifecycle_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-lifecycle-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_appointment_markers_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-markers-fixture-test.sql

@@ -7,14 +7,14 @@ create function auth.uid() returns uuid language sql stable as $$select nullif(c
 create type public.app_role as enum ('super_admin','viewer');
 create table public.user_profiles(id uuid primary key,is_active boolean not null,role public.app_role not null);
 create function public.current_user_role() returns public.app_role language sql stable as $$select role from public.user_profiles where id=auth.uid()$$;
-create function public.has_screen_permission(text,text) returns boolean language sql stable as $$select public.current_user_role()='super_admin'$$;
+create function public.has_screen_permission(text,text) returns boolean language sql stable as $select public.current_user_role()='super_admin' or ($1='installationExecution' and $2='view' and current_setting('p10.allow_scoped_view',true)='yes')$;
 create table public.installation_neighborhoods(id uuid primary key,name text,is_active boolean);
 create table public.customers(id uuid primary key,customer_name text,neighborhood_id uuid);
 create table public.customer_contracts(id uuid primary key,contract_number text unique,customer_id uuid references public.customers,contract_type text,start_date date,end_date date,contract_value numeric,status text,notes text,created_by uuid,created_at timestamptz default now());
 create table public.installation_service_types(id uuid primary key,name text,default_price numeric,is_active boolean);
 create table public.appointment_cars(id uuid primary key,name text,is_active boolean);
 create table public.installation_teams(id uuid primary key,name text,status text,appointment_car_id uuid references public.appointment_cars);
-create table public.installation_requests(id uuid primary key,customer_id uuid references public.customers,final_amount numeric,amount_collected numeric,quotation_id uuid,scheduled_date date,scheduled_time time,installation_team_id uuid,status text default 'جديد',assigned_technician_name text);
+create table public.installation_requests(id uuid primary key,customer_id uuid references public.customers,final_amount numeric,amount_collected numeric,quotation_id uuid,representative_id uuid,scheduled_date date,scheduled_time time,installation_team_id uuid,status text default 'جديد',assigned_technician_name text);
 create table public.installation_execution_visits(id uuid primary key,installation_request_id uuid references public.installation_requests,scheduled_date date,scheduled_time time,installation_team_id uuid references public.installation_teams,status text default 'مجدولة',technician_name text,unique(scheduled_date,scheduled_time,installation_team_id));
 create function public.resolve_installation_request_representative(p_customer_id uuid,p_rep uuid) returns uuid language plpgsql as $$begin if not exists(select 1 from public.customers where id=p_customer_id) then raise exception 'FIXTURE_CUSTOMER';end if;return null;end$$;
 create function public.installation_team_assignment_at(p_team_id uuid,p_date date) returns table(appointment_car_id uuid,groomer_name text) language sql as $$select t.appointment_car_id,'Test Groomer' from public.installation_teams t where t.id=p_team_id$$;
@@ -49,3 +49,5 @@ begin
  else update public.installation_execution_visits set scheduled_date=p_scheduled_date,scheduled_time=p_scheduled_time,installation_team_id=p_team_id,technician_name=p_technician_name where id=v;end if;
  update public.installation_requests set scheduled_date=p_scheduled_date,scheduled_time=p_scheduled_time,installation_team_id=p_team_id,status='مسند',assigned_technician_name=p_technician_name where id=p_request_id;return v;
 end $$;
+
+create function public.can_access_installation_request_scope(uuid,uuid) returns boolean language sql stable as $$select public.current_user_role()='super_admin' or ($2 is not null and $2::text=current_setting('p10.allowed_team',true))$$;
