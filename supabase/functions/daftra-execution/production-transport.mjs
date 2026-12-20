@@ -58,7 +58,15 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    return r;
   });
  }
- async function readDocuments(intent){
+ async function readDocuments(intent,events){
+  if(intent?.roundingContract==='EXPANDED_COLLECTION_V4'){
+   const {client}=validScope(intent),invoiceDay=day(intent.invoiceDate);
+   const [invoices,payments]=await Promise.all([
+    list("/api2/invoices","Invoice",{client_id:client,date_from:invoiceDay,date_to:invoiceDay,recursive:1},false,r=>same(r.client_id,client)&&r.date===invoiceDay),
+    list("/api2/invoice_payments.json","InvoicePayment",{client_id:client,include_starting_balance:1},true,r=>Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))
+   ]);
+   return {invoices,payments};
+  }
   const {client,date}=validScope(intent),invoiceDay=["MULTI_SERVICE_EXACT_4DP","EXPANDED_PAID_EXACT_4DP"].includes(intent.roundingContract)?day(intent.invoiceDate):date,filter={client_id:client,date_from:date,date_to:date},invoiceFilter={client_id:client,date_from:invoiceDay,date_to:invoiceDay};
   const [invoices,payments]=await Promise.all([
    list("/api2/invoices","Invoice",{...invoiceFilter,recursive:1},false,r=>same(r.client_id,client)&&r.date===invoiceDay),
@@ -84,6 +92,12 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  }
  async function readReferenceDocuments(plan){
   const i=plan?.intent,{client}=validScope(i),p=plan.paymentEvents?.[0];
+  if(i.roundingContract==='EXPANDED_COLLECTION_V4'){
+   if(!Array.isArray(plan.paymentEvents)||plan.paymentEvents.length>20||new Set(plan.paymentEvents.map(e=>e.reference)).size!==plan.paymentEvents.length||plan.paymentEvents.some(e=>!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(e.reference??'')))throw Error("REFERENCE_HOLD");
+   const invoices=await list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes"));
+   const payments=[];for(let n=0;n<plan.paymentEvents.length;n+=4){const rows=await Promise.all(plan.paymentEvents.slice(n,n+4).map(e=>list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:e.reference},true,r=>r.transaction_id===e.reference&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))));payments.push(...rows.flat());}
+   return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
+  }
   if(!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(p?.reference??""))throw Error("REFERENCE_HOLD");
   const [invoices,payments]=await Promise.all([
    // Daftra ignored po_number on a production read. Do not use that filter as absence evidence.

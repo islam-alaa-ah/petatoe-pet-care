@@ -1,7 +1,9 @@
 import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
+import {collectionMarker,buildCollectionPayload} from './collection-v4.mjs';
 // Internal dynamic paid-service candidate and dispatch orchestration. No HTTP or authority to dispatch.
 // Only wire runGatedDispatch after all trusted runtime ports have been verified.
 export function buildDynamicPayload(snapshot,issueId){
+ if(collectionMarker(snapshot?.plan?.intent))return buildCollectionPayload(snapshot,issueId);
  const bad=()=>{throw Error("PAYLOAD_CONTRACT_HOLD");};
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
  const id=v=>{if(typeof v!=="string"||!/^[1-9]\d{0,14}$/.test(v))bad();return Number(v);};

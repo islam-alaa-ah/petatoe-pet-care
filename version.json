@@ -1,15 +1,15 @@
 {
-  "version": "18.56.177",
-  "build": 185777,
+  "version": "18.56.178",
+  "build": 185778,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "الرصيد المتاح وإنشاء إذن التحويل",
-  "titleEn": "Available stock and transfer requisition creation",
+  "title": "تعميم عقد التحصيل والخصم",
+  "titleEn": "Collection and discount contract",
   "notes": [
-    "قراءة الرصيد الفعلي والمعلق والمتاح من تقرير دفترة عند نجاح التحقق، وإنشاء إذن تحويل معتمد بمحاولة واحدة فقط. تأكيد الإذن الأصلي يحتاج عقد API مثبت."
+    "عقد فوترة يدعم التحصيل الكامل والجزئي والآجل والمتعدد، مع إثبات مستقل لكل دفعة والخصم. التفعيل الموسع ما زال مقفلاً لحين القبول المالي."
   ],
   "notesEn": [
-    "Verified on-hand, pending and available balances from Daftra's report; one-shot approved transfer requisition creation. Native requisition confirmation still needs a proven API contract."
+    "Invoice contract supports full, partial, deferred and split collection with independent evidence for each payment and discount. Expanded activation remains gated pending financial acceptance."
   ],
-  "cacheToken": "petatoe-pwa-18-56-177-transfer-claim"
+  "cacheToken": "petatoe-pwa-18-56-178-collection-v4"
 }

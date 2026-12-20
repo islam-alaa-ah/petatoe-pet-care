@@ -2,6 +2,7 @@ import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verify
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,exactDiscountCents,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {expandedCatalogMatches,verifyExpandedInputs,verifyExpandedCoverage,unitMatchesPlan} from './expanded-execution.mjs';
+import {collectionMarker,collectionContract,collectionBase,collectionAccountIdentities,verifyCollectionDocuments,verifyCollectionJournals} from './collection-v4.mjs';
 // Scoped production execution. No client-supplied payload, proof, mapping, or remote IDs.
 function scopedCatalog(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],l=i?.lines?.[0],eq=(a,b)=>String(a)===String(b);
@@ -12,7 +13,7 @@ function scopedCatalog(plan,resources){
  return !!(pr&&eq(pr.type,2)&&eq(pr.status,0)&&eq(pr.deactivate,0)&&eq(pr.tax1,1)&&pr.tax2===null&&(pr.track_stock===null||eq(pr.track_stock,0))&&pr.tracking_type==="quantity_only"&&pr.unit_template_id==null&&pr.default_retail_factor_id==null&&Number(pr.unit_price)===345&&tax&&Number(tax.value)===15&&eq(tax.included,1)&&eq(tax.is_active,1)&&store&&eq(store.active,1)&&source&&eq(source.status,1)&&treasury&&eq(treasury.active,1)&&gateway&&eq(gateway.active,1)&&eq(gateway.treasury_id,e.treasuryId)&&gateway.payment_gateway===e.method);
 }
 function accountIdentities(plan,groups){
- const e=plan.paymentEvents[0],i=plan.intent;
+ const e=plan.paymentEvents[0]??{treasuryId:'2'},i=plan.intent;
  const rules=[["sales","0",0,69],["income_tax","1",0,72],["treasury",e.treasuryId,1,36],["client",i.clientId,1,31]];
  const out={},id=x=>/^[1-9]\d{0,14}$/.test(String(x));
  if(!Array.isArray(groups)||groups.length!==4)return null;
@@ -30,23 +31,38 @@ async function operationCoverage({policy,branch,client,clientId,usernameDigest,c
 }
 export async function makeOperationEvidence(snapshot,ports,{absence=false,remoteId=null,progress=async()=>{}}={}){
  try{
-  const plan=snapshot.plan,i=plan.intent,e=plan.paymentEvents[0],same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
-  const [resources,groups,policy,branch,client,references,documents,customer]=await Promise.all([ports.catalog(),ports.accounts(plan),ports.coverage(),ports.branch(),ports.linked(i),ports.references(plan),ports.documents(i),ports.customer(i.clientId)]);
+  const plan=snapshot.plan,i=plan.intent,e=plan.paymentEvents[0],collection=collectionMarker(i),same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
+  const [resources,groups,policy,branch,client,references,documents,customer]=await Promise.all([ports.catalog(),ports.accounts(plan),ports.coverage(),ports.branch(),ports.linked(i),ports.references(plan),ports.documents(i,collection?plan.paymentEvents:undefined),ports.customer(i.clientId)]);
   const expanded=plan.schemaVersion===2,fixed=plan.schemaVersion===3,precise=isSingleServiceV2Precision(plan),multi=isMultiServiceV2(plan);if(multiMarker(i)&&!multi)return {reason:"MULTI_CONTRACT_HOLD"};
-  let mappingPlan=plan;
+  let mappingPlan=plan;if(collection){collectionContract(plan);mappingPlan=collectionBase(plan);}
   if(fixed){
    buildFixedDiscountPayload(snapshot,plan.issueRequestId);
    const l=i.lines[0],before=exactDiscountCents(i.grossBeforeDiscount),net=exactDiscountCents(l.netUnit)*BigInt(l.quantity),fmt=v=>`${v/100n}.${String(v%100n).padStart(2,"0")}`;
    mappingPlan={...plan,schemaVersion:2,intent:{...i,gross:fmt(before),net:fmt(net),vat:fmt(before-net)}};
   }
-  if(!(expanded||fixed?expandedCatalogMatches(mappingPlan,resources):scopedCatalog(plan,resources))||!customer||!same(customer.id,i.clientId)||String(customer.branch_id)!=="1")return {reason:"CURRENT_MAPPING_HOLD"};
-  const accounts=accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
+  if(!(expanded||fixed?expandedCatalogMatches(collection?plan:mappingPlan,resources):scopedCatalog(plan,resources))||!customer||!same(customer.id,i.clientId)||String(customer.branch_id)!=="1")return {reason:"CURRENT_MAPPING_HOLD"};
+  const accounts=collection?collectionAccountIdentities(plan,groups):accountIdentities(plan,groups);if(!accounts)return {reason:"CURRENT_ACCOUNTS_HOLD"};
   const linked=await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest:ports.usernameDigest,canonical:ports.canonical,now:ports.now});
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
   // Invoice identity/unit checks stay mandatory. Stock availability and dispatch evidence
   // belong to the warehouse workflow, never to issuing or recovering a stock invoice.
-  const inventoryDeferred=expanded&&i.lines.some(l=>l.stock===true),generalPaid=i.roundingContract==='EXPANDED_PAID_EXACT_4DP'&&multi;
+  const inventoryDeferred=expanded&&i.lines.some(l=>l.stock===true),generalPaid=collection||i.roundingContract==='EXPANDED_PAID_EXACT_4DP'&&multi;
   if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence:absence&&!inventoryDeferred&&!generalPaid})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
+  if(collection){
+   const days=new Set([i.invoiceDate,...plan.paymentEvents.map(x=>x.date)]);
+   if(absence){if(references.invoices.length||references.payments.length||documents.invoices.length||documents.payments.some(x=>days.has(String(x.date).slice(0,10))))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};return {reason:'PRE_SEND_MATCH',fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};}
+   const invs=documents.invoices.filter(x=>x.po_number===i.reference||x.notes===i.reference);
+   if(invs.length!==1||references.invoices.length!==1||!same(invs[0].id,references.invoices[0].id)||remoteId!==null&&!same(remoteId,invs[0].id)||snapshot.remoteId!=null&&!same(snapshot.remoteId,invs[0].id))return {reason:'REMOTE_DOCUMENT_COUNT_HOLD'};
+   const inv=invs[0],pays=documents.payments.filter(x=>same(x.invoice_id,inv.id));
+   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id))||references.payments.length!==pays.length||!pays.every(p=>references.payments.some(r=>same(r.id,p.id)))||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id)))))return {reason:'DOCUMENT_READBACK_HOLD'};
+   if(inv.e_invoice_status!=='Valid')return {reason:'ELECTRONIC_STATUS_HOLD'};
+   const doc=verifyCollectionDocuments({...snapshot,remoteId:String(inv.id)},inv,pays);if(!doc)return {reason:'DOCUMENT_READBACK_HOLD'};
+   await progress(4);const [ijs,...pjs]=await Promise.all([ports.journals('invoice',inv.id),...doc.payments.map(x=>ports.journals('invoice_payment',x.remotePayment))]);
+   if(ijs.length!==1||pjs.some(x=>x.length!==1))return {reason:'JOURNAL_COUNT_HOLD'};
+   await progress(5);const journals=verifyCollectionJournals(plan,doc,accounts,ijs[0],pjs.map(x=>x[0]));if(!journals)return {reason:'JOURNAL_ACCOUNT_HOLD'};
+   const raw=inv.requisition_delivery_status,inventory=inventoryDeferred?{stockNotRequired:false,inventoryDispatchPending:true,inventoryPostingVerified:false,inventoryStoreId:i.storeId,remoteDeliveryStatus:['string','number'].includes(typeof raw)&&['1','2','3','4','5'].includes(String(raw))?String(raw):null}:{stockNotRequired:true,inventoryClassificationVerified:true};
+   return {reason:'REMOTE_PROOF_MATCH',proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),invoiceJournal:journals.invoiceJournal,payments:journals.payments,collected:i.collected,outstanding:i.outstanding,remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:'Valid',issueDateVerified:true,issueDate:i.issueDate,invoiceDate:i.invoiceDate,linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
+  }
   if(absence){
    if(expanded&&!inventoryDeferred&&!generalPaid){
     const stockPolicy=await ports.stockPolicy();if(stockPolicy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};

@@ -1,4 +1,5 @@
 import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
+import {collectionMarker,collectionContract} from './collection-v4.mjs';
 // Expanded execution evidence. Only independent, fresh and complete store coverage can authorize stock proof.
 export function canonicalStockCoverage(storeId,coverage){
  const eq=(a,b)=>String(a)===String(b),id=x=>["string","number"].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
@@ -15,10 +16,11 @@ export function unitMatchesPlan(row,line){
 }
 export function expandedCatalogMatches(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],eq=(a,b)=>String(a)===String(b);
- if(plan.schemaVersion!==2||i?.branchId!=="1"||!["1:2","2:3"].includes(i.sourceId+":"+i.storeId)||i.routeName!==({"1":"VAN A - AXB 2558","2":"VAN B - SXB 6066"})[i.sourceId]||plan.paymentEvents?.length!==1||e?.treasuryId!=="2"||!(e.method==="manual_payment_20"||(e.method==="bank"&&Array.isArray(i.lines)&&i.lines.length>0&&(i.roundingContract==="EXPANDED_PAID_EXACT_4DP"&&isMultiServiceV2(plan)||i.lines.every(l=>l.stock===false&&l.expectedType==="2"))))||!Array.isArray(i.lines)||!i.lines.length||i.lines.length>20)return false;
+ const collection=collectionMarker(i);if(collection){try{collectionContract(plan);}catch{return false;}}
+ if(plan.schemaVersion!==2||i?.branchId!=="1"||!["1:2","2:3"].includes(i.sourceId+":"+i.storeId)||i.routeName!==({"1":"VAN A - AXB 2558","2":"VAN B - SXB 6066"})[i.sourceId]||(!collection&&(plan.paymentEvents?.length!==1||e?.treasuryId!=="2"||!(e.method==="manual_payment_20"||(e.method==="bank"&&Array.isArray(i.lines)&&i.lines.length>0&&(i.roundingContract==="EXPANDED_PAID_EXACT_4DP"&&isMultiServiceV2(plan)||i.lines.every(l=>l.stock===false&&l.expectedType==="2"))))))||!Array.isArray(i.lines)||!i.lines.length||i.lines.length>20)return false;
  const one=(k,id)=>{const a=resources?.[k];if(a?.state!=="read_complete")return null;const r=a.rows.filter(x=>eq(x.id,id));return r.length===1&&eq(r[0].branch_id,1)?r[0]:null;};
- const tax=one("taxes",1),store=one("stores",i.storeId),source=one("sources",i.sourceId),treasury=one("treasuries",2),gateway=one("gateways",e.method==="bank"?3:20);
- return !!(tax&&Number(tax.value)===15&&eq(tax.included,1)&&eq(tax.is_active,1)&&store&&eq(store.active,1)&&String(store.name).trim()===i.routeName&&source&&eq(source.status,1)&&String(source.name).trim()===i.routeName&&treasury&&eq(treasury.active,1)&&gateway&&eq(gateway.active,1)&&eq(gateway.treasury_id,2)&&gateway.payment_gateway===e.method);
+ const tax=one("taxes",1),store=one("stores",i.storeId),source=one("sources",i.sourceId),gateways=(collection?plan.paymentEvents:[e]).map(e=>({e,t:one("treasuries",e.treasuryId),g:one("gateways",e.method==="cash"?1:e.method==="bank"?3:20)}));
+ return !!(tax&&Number(tax.value)===15&&eq(tax.included,1)&&eq(tax.is_active,1)&&store&&eq(store.active,1)&&String(store.name).trim()===i.routeName&&source&&eq(source.status,1)&&String(source.name).trim()===i.routeName&&gateways.every(({e,g,t})=>t&&eq(t.active,1)&&g&&eq(g.active,1)&&eq(g.treasury_id,e.treasuryId)&&g.payment_gateway===e.method));
 }
 export async function verifyExpandedInputs(plan,ports,{absence}){
  try{

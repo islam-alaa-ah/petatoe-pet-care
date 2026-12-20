@@ -217,8 +217,11 @@
  }
  if(p.status!=="PREVIEW_ONLY"||![p.lineCount,p.serviceLines,p.stockLines,p.missingStock,p.insufficientStock,p.unitReviewPending,p.postingReviewPending].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=100)||p.lineCount!==p.serviceLines+p.stockLines||![p.net,p.vat,p.gross].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0)||typeof p.snapshotFresh!=="boolean"||typeof p.routeApproved!=="boolean")return "";
  const fmt=v=>v.toFixed(2);
+ const discounted=p.previewBeforeDiscount===true&&Number.isFinite(p.discountGross)&&p.discountGross>0&&Number.isFinite(p.grossAfterDiscount)&&p.grossAfterDiscount>=0&&Math.round((p.gross-p.discountGross)*100)===Math.round(p.grossAfterDiscount*100);
+ if(p.previewBeforeDiscount===true&&!discounted)return "";
  return "\n"+tr("معاينة موسعة للقراءة فقط","Expanded read-only preview")+" — "+tr("سطور غير مخزنية","Non-stock lines")+": "+p.serviceLines+" | "+tr("سطور مخزنية","Stock lines")+": "+p.stockLines+
  "\n"+tr("الصافي","Net")+": "+fmt(p.net)+" | "+tr("الضريبة","VAT")+": "+fmt(p.vat)+" | "+tr("الإجمالي","Gross")+": "+fmt(p.gross)+" SAR"+
+ (discounted?" ("+tr("قبل الخصم","Before discount")+")\n"+tr("الخصم","Discount")+": "+fmt(p.discountGross)+" | "+tr("الإجمالي بعد الخصم","Gross after discount")+": "+fmt(p.grossAfterDiscount)+" SAR":"")+
  (p.stockLines>0?"\n"+tr("الأرصدة (آخر لقطة محفوظة، للعلم فقط)","Balances (last saved snapshot, informational only)")+": "+(p.snapshotFresh?tr("حديثة وقت القراءة","Fresh at read time"):tr("قديمة؛ الرصيد الحالي غير مؤكد","Stale; current balance unverified"))+
  " — "+tr("رصيد غير مثبت","Missing balance")+": "+p.missingStock+" | "+tr("رصيد غير كافٍ","Insufficient balance")+": "+p.insufficientStock+
  (p.insufficientStock>0||p.missingStock>0||!p.snapshotFresh?"\n"+tr("ملاحظة: راجع شاشة الصرف. حالة الرصيد لا توقف إصدار الفاتورة أو فحوصاتها المالية.","Note: review the dispatch screen. Stock availability does not block invoicing or its financial checks."):""):"")+

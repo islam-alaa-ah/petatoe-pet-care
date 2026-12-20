@@ -23,6 +23,7 @@ import {warehouseDetailHandler} from './warehouse-detail.mjs';
 import {warehouseWorkflowHandler} from './warehouse-workflow.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
+import {collectionMarker,collectionAccountSpecs,auditCollectionScope} from './collection-v4.mjs';
 const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
@@ -101,6 +102,20 @@ const auditHandler=createAuditHandler({
  readScope:async(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
  audit:async scope=>{
   const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
+  if(collectionMarker(scope.snapshot?.plan?.intent)){
+   const audit=await auditCollectionScope(scope,transport),a=audit.result,l=scope.snapshot;
+   if(!a.invoiceContentMatch)return a;
+   let localLinkVerified=false,historical={linkedHistoricalCoverageMatch:false,linkedCoverageReason:'LINK_BASELINE_HOLD'};
+   try{
+    const {service}=config(),rpc=(name,body)=>call("/rest/v1/rpc/"+name,{token:"Bearer "+service,key:service,body});
+    const proof=await rpc("daftra_p0915_commit_verified",{p_actor:scope.actor,p_issue:l.plan.issueRequestId,p_settings_revision:scope.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:null});
+    localLinkVerified=proof?.state==="complete"&&proof.replay===true&&proof.localLinkVerified===true&&proof.operationId===l.operationId&&proof.revision===l.ledgerRevision&&String(proof.remoteId)===String(l.remoteId)&&proof.dispatchAllowed===false;
+    const baseline=await rpc("daftra_p0915_linked_audit_baseline",{p_actor:scope.actor,p_issue:l.plan.issueRequestId,p_revision:scope.revision});
+    const usernameDigest=async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()))),b=>b.toString(16).padStart(2,"0")).join("");};
+    historical=await verifyHistoricalLinkedCoverage({scope,baseline,documents:audit.documents,visible:a,readBranch:()=>transport.readBranchLinkedDocuments(),usernameDigest});
+   }catch{}
+   return {...a,...historical,localLinkVerified};
+  }
   const shared=scope.snapshot?.ledgerState==="complete"?await auditCompletedLists(scope,transport,verifyDocumentEvidence,verifyJournalStructure):null;
   const audit=shared?.result??await auditRemoteScope(scope,auditReader);
   const transportReview=shared?{...audit,reason:audit.invoiceListMatch&&audit.paymentListMatch&&audit.journalHeaderMatch?"TRANSPORT_READBACK_MATCH":"TRANSPORT_READ_HOLD"}:await reviewTransportEvidence(scope,transport);
@@ -146,7 +161,7 @@ function generalPorts(args){
   const chain=needed?verifyStockReadback({expected:{branchId:i.branchId,invoiceId:String(inv.id),storeId:store,executionDate:i.executionDate,lines:i.lines},invoice:inv,...target}):null;
   return {stores:reads.map(r=>r.coverage??r),chain};
  };
- const evidencePorts={catalog,stockScans,stockPolicy:()=>rpc('daftra_p0919f_stock_coverage',{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),stockBalances:(store,ids)=>transport.readCurrentStockBalances(store,ids),productUnit:id=>transport.readProductUnitIdentity(id),reviewCandidate:reviewExpandedCandidate,accounts:plan=>Promise.all([["sales","0"],["income_tax","1"],["treasury",plan.paymentEvents[0].treasuryId],["client",plan.intent.clientId]].map(([k,id])=>transport.readAccountsByEntity(k,id))),coverage:()=>rpc("daftra_p0915_dispatch_coverage",{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),branch:()=>transport.readBranchLinkedDocuments(),linked:i=>transport.readLinkedDocuments(i),references:p=>transport.readReferenceDocuments(p),documents:i=>transport.readDocuments(i),customer:id=>transport.readClientIdentity(id),journals:(k,id)=>transport.readJournalHeaders(k,id),usernameDigest,canonical:canonicalLinkedRows,verifyDocuments:verifyDocumentEvidence,verifyJournals:verifyPaidServiceJournals};
+ const evidencePorts={catalog,stockScans,stockPolicy:()=>rpc('daftra_p0919f_stock_coverage',{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),stockBalances:(store,ids)=>transport.readCurrentStockBalances(store,ids),productUnit:id=>transport.readProductUnitIdentity(id),reviewCandidate:reviewExpandedCandidate,accounts:plan=>Promise.all((collectionMarker(plan.intent)?collectionAccountSpecs(plan):[["sales","0"],["income_tax","1"],["treasury",plan.paymentEvents[0].treasuryId],["client",plan.intent.clientId]]).map(([k,id])=>transport.readAccountsByEntity(k,id))),coverage:()=>rpc("daftra_p0915_dispatch_coverage",{p_actor:args.actor,p_issue:args.issueId,p_revision:args.revision}),branch:()=>transport.readBranchLinkedDocuments(),linked:i=>transport.readLinkedDocuments(i),references:p=>transport.readReferenceDocuments(p),documents:(i,events)=>transport.readDocuments(i,events),customer:id=>transport.readClientIdentity(id),journals:(k,id)=>transport.readJournalHeaders(k,id),usernameDigest,canonical:canonicalLinkedRows,verifyDocuments:verifyDocumentEvidence,verifyJournals:verifyPaidServiceJournals};
  const runId=crypto.randomUUID();
  return {progress:(stage,state,reason)=>rpc("daftra_p0922_progress_write",{p_actor:args.actor,p_issue:args.issueId,p_run:runId,p_action:args.action,p_stage:stage,p_state:state,p_reason:reason}),status:a=>port("status",a),preview:a=>port("preview",a),reserve:a=>port("reserve",a),claim:a=>port("claim",a),consume:a=>port("consume",a),build:buildExecutionPayload,evidence:(s,o)=>makeOperationEvidence(s,evidencePorts,o),send:(...a)=>transport.sendOnce(...a),commit:(a,l,proof)=>rpc("daftra_p0915_commit_verified",{p_actor:a.actor,p_issue:a.issueId,p_settings_revision:a.revision,p_operation:l.operationId,p_fingerprint:l.fingerprint,p_ledger_revision:l.ledgerRevision,p_proof:proof})};
 }
