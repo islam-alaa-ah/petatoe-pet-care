@@ -9,11 +9,7 @@ export function canonicalStockCoverage(storeId,coverage){
  const canon=(rows,fields,ok)=>{if(!Array.isArray(rows)||rows.length>5000)throw Error("COVERAGE_ROWS");const seen=new Set();return rows.map(r=>{if(!r||!id(r.id)||seen.has(String(r.id))||!fields.every(k=>Object.hasOwn(r,k))||!eq(r.branch_id,1)||!ok(r))throw Error("COVERAGE_ROW");seen.add(String(r.id));return fields.map(k=>{const v=r[k];if(v===null)return null;if(!["string","number"].includes(typeof v)||String(v).length>200)throw Error("COVERAGE_VALUE");return String(v);});}).sort((a,b)=>Number(a[0])-Number(b[0]));};
  return {storeId:String(storeId),requisitions:canon(coverage.requisitions.rows,reqFields,r=>eq(r.store_id,storeId)||eq(r.type,3)&&eq(r.to_store_id,storeId)),movements:canon(coverage.movements.rows,moveFields,r=>eq(r.store_id,storeId)&&id(r.product_id))};
 }
-export function unitMatchesPlan(row,line){
- if(!row||!Object.hasOwn(row,"unit_factor")||!Object.hasOwn(row,"unit_factor_id"))return false;
- if(line?.approvedUnitBasis==null)return row.unit_factor===null&&row.unit_factor_id===null;
- return ["189","270","275"].includes(String(line.productId))&&line.approvedUnitBasis.templateId===1&&line.approvedUnitBasis.baseFactor===1&&line.approvedUnitBasis.retailFactorId===0&&row.unit_factor!==null&&row.unit_factor_id!==null&&String(row.unit_factor_id)==="0"&&Number(row.unit_factor)===1;
-}
+export {unitMatchesPlan} from './multi-service-v2.mjs';
 export function expandedCatalogMatches(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],eq=(a,b)=>String(a)===String(b);
  const collection=collectionMarker(i);if(collection){try{collectionContract(plan);}catch{return false;}}

@@ -45,4 +45,19 @@ for(const amounts of [[],[50,80]]){
  eq((await auditCollectionScope(scope,transport)).result.reason,'JOURNAL_STRUCTURE_MATCH','audit');
  eq((await auditCollectionScope({...scope,finalization:{...scope.finalization,invoiceJournal:'999'}},transport)).result.reason,'JOURNAL_BINDING_HOLD','audit mismatch');
 }
+
+ // P09.28A: invoice-unit identity is financial evidence, not a stock availability gate.
+ for(const mutate of [x=>delete x.unit_factor,x=>delete x.unit_factor_id,x=>x.unit_factor=1,x=>x.unit_factor_id=0,x=>{x.unit_factor=1;x.unit_factor_id=0;}]) {
+  const z=fixture([100]), inv=clone(z.inv);mutate(inv.InvoiceItem[0]);eq(verifyCollectionDocuments(z.snap,inv,z.payments),null,'unapproved/missing unit');
+ }
+ const factorCase=fixture([100]);factorCase.plan.intent.lines=clone(factorCase.plan.intent.lines);
+ Object.assign(factorCase.plan.intent.lines[0],{productId:'189',approvedUnitBasis:{templateId:1,baseFactor:1,retailFactorId:0,buyFactorId:0,priceBasis:'crm_quantity_one_base_pack_gross_price_from_appointment'}});
+ Object.assign(factorCase.inv.InvoiceItem[0],{product_id:'189',unit_factor:1,unit_factor_id:0});
+ eq(verifyCollectionDocuments(factorCase.snap,factorCase.inv,factorCase.payments)?.payments.length,1,'approved base unit');
+ for(const mutate of [x=>x.unit_factor=2,x=>x.unit_factor_id=1,x=>x.unit_factor=null,x=>x.unit_factor_id=null]) {
+  const inv=clone(factorCase.inv);mutate(inv.InvoiceItem[0]);eq(verifyCollectionDocuments(factorCase.snap,inv,factorCase.payments),null,'wrong approved base unit');
+ }
+ const mismatch=fixture([100]);mismatch.inv.InvoiceItem[0].unit_factor=2;
+ eq((await makeOperationEvidence(mismatch.snap,ports(mismatch,true),{remoteId:'401'})).reason,'DOCUMENT_READBACK_HOLD','financial readback rejects incorrect unit');
+
 console.log('P0928 collection '+count+' PASS');

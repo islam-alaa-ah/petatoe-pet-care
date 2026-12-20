@@ -1,5 +1,5 @@
 // P09.28 collection contract. A receivable is not a payment.
-import {verifyMultiMath} from './multi-service-v2.mjs';
+import {verifyMultiMath,unitMatchesPlan} from './multi-service-v2.mjs';
 const SCALE=100000000000000n,CENT=SCALE/100n,TOL=100000000n;
 const id=x=>['number','string'].includes(typeof x)&&/^[1-9][0-9]{0,14}$/.test(String(x));
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
@@ -44,7 +44,7 @@ export function verifyCollectionDocuments(snapshot,inv,listed){
  const rows=inv.InvoiceItem,taxes=inv.InvoiceTax,t=taxes?.[0];
  if(!unique(rows)||rows.length!==i.lines.length||!Array.isArray(taxes)||taxes.length!==1||!same(t.invoice_id,inv.id)||!same(t.tax_id,1)||String(t.included)!=='1'||m(t.value)!==15n*SCALE||!equivalent(m(t.invoice_value),c.gross-inverse(c.gross)))return null;
  let sumDiscount=0n,sumGross=0n,sumVat=0n;
- for(const l of i.lines){const hits=rows.filter(x=>same(x.product_id,l.productId));if(hits.length!==1)return null;const x=hits[0];if(!same(x.invoice_id,inv.id)||!same(x.store_id,i.storeId)||String(x.tax1)!=='1'||!(x.tax2===null||String(x.tax2)==='0')||m(x.quantity)!==m(l.quantity)||m(x.unit_price)!==m(l.grossUnit)||!zero(x.discount))return null;
+ for(const l of i.lines){const hits=rows.filter(x=>same(x.product_id,l.productId));if(hits.length!==1)return null;const x=hits[0];if(!unitMatchesPlan(x,l)||!same(x.invoice_id,inv.id)||!same(x.store_id,i.storeId)||String(x.tax1)!=='1'||!(x.tax2===null||String(x.tax2)==='0')||m(x.quantity)!==m(l.quantity)||m(x.unit_price)!==m(l.grossUnit)||!zero(x.discount))return null;
  const d=m(x.calculated_discount??0),before=m(l.grossUnit)*BigInt(l.quantity);if(d>before||c.discount===0n&&d!==0n)return null;const after=before-d,tax=after-inverse(after);if(!equivalent(m(x.subtotal),after)||!equivalent(m(x.summary_tax1),tax))return null;sumDiscount+=d;sumGross+=after;sumVat+=tax;
  }
  if(abs(sumDiscount-c.discount)>TOL||abs(sumGross-c.gross)>TOL||abs(sumVat-(c.gross-inverse(c.gross)))>TOL)return null;
