@@ -8,7 +8,10 @@ export function buildCustomerContactFields(customer={}){
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("CUSTOMER_EMAIL_HOLD");
  const type=clean(customer.customer_type,100);
  if(type&&!["فرد","فردي","أفراد","individual","person","personal"].includes(type.toLowerCase()))throw Error("CUSTOMER_TYPE_HOLD");
- const out={};for(const [k,v] of Object.entries({address1:address,address2:district,city,email}))if(v)out[k]=v;
+ // Saudi address2 is the additional number, not a district. Preserve district in the textual address when it is not already present. Do not invent a building number or short address.
+ const addressText=address&&district&&!address.includes(district)?address+" — "+district:address||district;
+ if(addressText.length>500)throw Error("CUSTOMER_ADDRESS_HOLD");
+ const out={};for(const [k,v] of Object.entries({address1:addressText,city,email}))if(v)out[k]=v;
  return out;
 }
 export function verifyCustomerContactFields(detail,expected){
@@ -77,7 +80,7 @@ export function createCustomerPost({getToken,readJson,fetcher=fetch,timeoutSigna
 
 export function createIndividualTypeReader({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms),makeURL=path=>new URL(path)}){
  return async (value,contactFields=[])=>{
-  if(!Array.isArray(contactFields)||contactFields.some(k=>!["address1","address2","city","email"].includes(k))||new Set(contactFields).size!==contactFields.length)return null;
+  if(!Array.isArray(contactFields)||contactFields.some(k=>!["address1","city","email"].includes(k))||new Set(contactFields).size!==contactFields.length)return null;
   const id=String(value);if(!/^[1-9]\d{0,14}$/.test(id))return null;
   const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))return null;
   const u=makeURL("https://petatoecare.daftra.com/v2/api/entity/client/list/1");
