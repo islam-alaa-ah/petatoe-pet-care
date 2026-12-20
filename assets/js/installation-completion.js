@@ -631,7 +631,11 @@
     if(p0931!==w||w.execution)return;const tr=p09ReviewText,financial=workspaceFinancials(),amount=Number($('installationQuantityAmountCollected').value||0)+(w.pendingReceipts||[]).reduce((s,r)=>s+Math.max(0,Number(r.amount)||0),0);
     w.collectionSummary.replaceChildren(p0931Field(tr('الإجمالي النهائي شامل الضريبة','Final total including VAT'),money(financial.final)),p0931Field(tr('المبلغ المحصل','Collected'),money(amount)),p0931Field(tr('المبلغ المتبقي','Outstanding'),money(financial.final-amount)));
     const destination=p09ConfirmationPresentation({english:lang()==='en',paymentMethod:normalizePaymentMethod($('installationQuantityPaymentMethod').value||'')}).p09PaymentValue;
-    if(w.route==='invoice')w.collectionSummary.append(p0931Field(tr('وجهة التحصيل — معاينة','Payment destination — preview'),destination));
+    if(w.route==='invoice'){
+      const routes=[...(w.receiptEvidence?.state==='verified'?w.receiptEvidence.rows:[]),...(w.pendingReceipts||[])].map(r=>normalizePaymentMethod(r.method)).filter(Boolean);
+      const destinations=[...new Set(routes.map(paymentMethod=>p09ConfirmationPresentation({english:lang()==='en',paymentMethod}).p09PaymentValue))];
+      w.collectionSummary.append(p0931Field(tr('وجهات التحصيل — معاينة','Payment destinations — preview'),destinations.length?destinations.join(' | '):destination));
+    }
     const net=Math.round(financial.final/1.15*100)/100;
     w.taxSummary.replaceChildren(p0931Field(tr('الإجمالي شامل الضريبة قبل الخصم','Gross before discount'),money(financial.gross)),p0931Field(tr('الصافي بعد الخصم قبل الضريبة','Net after discount'),money(net)),p0931Field(tr('الضريبة بعد الخصم — معاينة','VAT after discount — preview'),money(financial.final-net)),p0931Field(tr('الإجمالي النهائي','Final total'),money(financial.final)));
   }
