@@ -575,3 +575,10 @@ html[data-theme="dark"] .installation-completion-dialog .installation-invoice-no
 .p0931-live .p0931-price-head .p0931-gross-label{font-size:.75rem}
 .p0931-live .p0931-choice:disabled{opacity:.5;cursor:not-allowed}
 .p0931-live #confirmInstallationQuantityCollectionRecovery{display:none!important}
+
+/* P09.31D — individual receipt cards, scoped to the controlled wizard only. */
+.p0931-live .p0931-receipts-panel,.p0931-live .p0931-receipts{display:grid;gap:12px}
+.p0931-live .p0931-receipt-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.p0931-live .p0931-receipt{padding:12px;border:1px solid var(--border);border-radius:12px}
+.p0931-live .p0931-receipt-input{display:grid;gap:6px;min-width:0}
+.p0931-live .p0931-receipt-input>input,.p0931-live .p0931-receipt-input>select{width:100%;min-width:0}
