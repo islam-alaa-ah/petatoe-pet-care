@@ -98,7 +98,7 @@ begin
  elsif exists(select 1 from public.customer_contracts x where x.customer_id=e.customer_id and x.id<>c.id and x.status='نشط') then reason:='P10_MULTIPLE_CONTRACTS_REVIEW';
  elsif exists(select 1 from public.p10_receipt_dispatch x join public.p10_contract_receipt_evidence y on y.id=x.receipt_id where y.customer_id=e.customer_id and y.id<>e.id and x.state='sent_unknown') then reason:='P10_OTHER_RECEIPT_UNKNOWN';
  elsif r.id is null or cid is null or (p->>'client_id')::bigint<>cid or r.remote_method<>p->>'payment_method' or r.treasury_id<>(p->>'treasury_id')::bigint or (d.receipt_id is not null and (d.route_id<>r.id or d.route_revision<>r.revision)) then reason:='P10_RECEIPT_ROUTE_CHANGED';
- elsif exists(select 1 from public.p10_receipt_dispatch_gate where singleton and ready) and exists(select 1 from public.p10_contract_release_gate where singleton and financial_ready) then ready:=true;reason:='P10_RECEIPT_PREFLIGHT_REQUIRED';
+ elsif exists(select 1 from public.p10_receipt_dispatch_gate g where g.singleton and g.ready) and exists(select 1 from public.p10_contract_release_gate g where g.singleton and g.financial_ready) then ready:=true;reason:='P10_RECEIPT_PREFLIGHT_REQUIRED';
  end if;
  return jsonb_build_object('receiptId',e.id,'state',coalesce(d.state,'not_dispatched'),'ready',ready,'reason',reason,'plan',p,'claimToken',d.claim_token,'remoteId',d.remote_id,'known',known);
 end $$;
