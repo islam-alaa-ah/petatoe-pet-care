@@ -1,15 +1,15 @@
 {
-  "version": "18.56.187",
-  "build": 185787,
+  "version": "18.56.188",
+  "build": 185788,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "واجهة دورة المرتجع والتصحيح",
-  "titleEn": "Return and correction controls",
+  "title": "حالة إصدار فواتير دفترة",
+  "titleEn": "Daftra invoice readiness",
   "notes": [
-    "ربط معاينة المرتجع والاسترداد بمسار التصحيح الجديد. الإرسال المالي يبقى مقيدًا بحارس الخادم."
+    "تعرض شاشة الفواتير جاهزية الإصدار حسب حالة الطلب وتصريح الخادم."
   ],
   "notesEn": [
-    "Connect correction preview and reconciliation controls. Financial dispatch remains guarded by the server."
+    "The invoice workspace shows issuance readiness from the request and server authorization."
   ],
-  "cacheToken": "petatoe-pwa-18-56-187-correction-controls"
+  "cacheToken": "petatoe-pwa-18-56-188-daftra-readiness"
 }
