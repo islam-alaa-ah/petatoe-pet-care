@@ -1,0 +1,41 @@
+name: P10 contracts candidate checks
+on:
+  push:
+    branches: [p10-02-contracts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate actual checked-in JavaScript
+        run: |
+          node --check assets/js/app.js
+          node --check assets/js/contracts-core.mjs
+          node --check assets/js/contracts-workspace.mjs
+          node scripts/p10-contract-core-test.mjs
+      - name: Candidate SQL on isolated synthetic schema
+        env:
+          PGPASSWORD: fixture
+        run: |
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_foundation_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-fixture-test.sql
