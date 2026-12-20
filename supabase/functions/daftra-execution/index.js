@@ -210,8 +210,28 @@ const acceptanceProbe=createAcceptanceProbe({
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("")
 });
 async function readAppointmentPreflightScope(requestNumber,actor){
- const {service}=config();
- return call("/rest/v1/rpc/daftra_p0920_appointment_read_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_request_number:requestNumber}});
+ const {service}=config(),auth={token:"Bearer "+service,key:service};
+ const scope=await call("/rest/v1/rpc/daftra_p0920_appointment_read_port",{...auth,body:{p_actor:actor,p_request_number:requestNumber}});
+ if(scope?.scopeReady!==true)return scope;
+ // The existing authorized port is the sole source of request/customer IDs.
+ // Supplement only that exact scope with address metadata, and let existing
+ // double-read equality checks reject a concurrent change.
+ const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
+ const request=scope.request?.id,customer=scope.request?.customer_id;
+ if(!uuid(request)||!uuid(customer))throw Error("P0931_CUSTOMER_SCOPE_HOLD");
+ const [rr,cc]=await Promise.all([
+  call("/rest/v1/installation_requests?select=id,customer_id,installation_address,neighborhood_id&id=eq."+request+"&limit=2",auth),
+  call("/rest/v1/customers?select=id,customer_number,customer_type,email,address,city,district,region&id=eq."+customer+"&limit=2",auth)
+ ]);
+ if(!Array.isArray(rr)||rr.length!==1||rr[0].id!==request||rr[0].customer_id!==customer||!Array.isArray(cc)||cc.length!==1||cc[0].id!==customer)throw Error("P0931_CUSTOMER_SCOPE_HOLD");
+ const q=rr[0],local=cc[0];let area=null;
+ if(q.neighborhood_id!=null){
+  if(!uuid(q.neighborhood_id))throw Error("P0931_ADDRESS_SCOPE_HOLD");
+  const rows=await call("/rest/v1/installation_neighborhoods?select=id,name,city,region,city_id,region_id&id=eq."+q.neighborhood_id+"&limit=2",auth);
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==q.neighborhood_id)throw Error("P0931_ADDRESS_SCOPE_HOLD");area=rows[0];
+ }
+ const clean=(x,max=500)=>{if(x==null)return "";if(typeof x!=="string"||x.length>max)throw Error("P0931_ADDRESS_VALUE_HOLD");return x.trim()};
+ return {...scope,customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
 }
 const appointmentPreflight=createAppointmentPreflight({
  authenticate:authenticateGeneral,
