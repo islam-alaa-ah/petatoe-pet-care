@@ -1,15 +1,15 @@
 {
-  "version": "18.56.178",
-  "build": 185778,
+  "version": "18.56.179",
+  "build": 185779,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "تعميم عقد التحصيل والخصم",
-  "titleEn": "Collection and discount contract",
+  "title": "تأكيد التحصيل الآجل",
+  "titleEn": "Deferred collection confirmation",
   "notes": [
-    "عقد فوترة يدعم التحصيل الكامل والجزئي والآجل والمتعدد، مع إثبات مستقل لكل دفعة والخصم. التفعيل الموسع ما زال مقفلاً لحين القبول المالي."
+    "إتاحة تأكيد مرحلة التحصيل دون قبض عند اختيار آجل صراحةً، دون إنشاء إيصال وهمي أو تغيير حالة التكامل."
   ],
   "notesEn": [
-    "Invoice contract supports full, partial, deferred and split collection with independent evidence for each payment and discount. Expanded activation remains gated pending financial acceptance."
+    "Explicit deferred confirmation without a fictitious receipt or change to integration mode."
   ],
-  "cacheToken": "petatoe-pwa-18-56-178-collection-v4"
+  "cacheToken": "petatoe-pwa-18-56-179-deferred"
 }

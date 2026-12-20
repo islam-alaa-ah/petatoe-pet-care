@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-20 الرياض | P09.28A — حماية مطابقة وحدة الفاتورة V4 منشورة (Edge v43)؛ القبول المالي الحي والحالات الخاصة متبقية
+آخر تحديث: 2026-12-20 الرياض | P09.28B — تأكيد الآجل دون قبض؛ القبول المالي الحي والتحصيل اللاحق متبقيان
 
 ## ابدأ من هنا في كل محادثة جديدة
 
@@ -25,6 +25,8 @@
 6. بعد النشر تحقق من النسخ وقراءة الملفات ونتائج الإنتاج وصلاحيات الأدوار والروابط الست. لا تفترض أن نجاح Pages يثبت عمل النظام المالي. افصل نتائج المحاكاة عن التراجع والقراءة الحية والإصدار الحقيقي.
 
 ### الحالة الحالية وخطة الاستكمال بالترتيب
+
+- P09.28B: [P09.28A](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/4dcdca75f42f70badbd638a58c40d72f474e125a) و[Pages #713](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50597990371) SUCCESS. UI 18.56.179، migration 20261220075408، execution v43 دون إعادة نشر. اختيار آجل صريح عند صفر تحصيل يؤكد المرحلة دون إثبات قبض؛ لا تغيير للتفعيل الموسع. تفاصيل الاختبار في نهاية السجل.
 
 - آخر نشر مؤكد قبل P09.28A: [P09.28 Collection V4](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/3a15509dae7952ca1e18c2e95c7bc4a28aafc37f) و[Pages #712](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50595156211) completed/success؛ UI 18.56.178/build185778. Edge v43 بعد إصلاح مطابقة الوحدة، لا تغيير للواجهة أو SQL أو الإعدادات. القبول الحي غير مكتمل.
 - آخر نشر سابق مؤكد [P09.28 full paid](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/c1ba46df4da4b916d0fe38c72643ccd7bb68b473) و[Pages #711](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50561453623) completed/success. manual مع controlled=true وrevision 6 وgeneration 3 مقصود. لا تغيّر الإعداد صوريًا إلى live. الإطلاق المتعدد مرتبط بالجيل. expanded=false. المحرك v43 والتجديد v4 بحساب الإصدار والمزامنة v14. مزامنة الفواتير الحديثة منفصلة عن تجديد أدلة الإرسال.
@@ -652,3 +654,11 @@ P09.20B2 + P09.20C2: استكمال دوال الحجز والإنشاء/الا�
 - تعديل ثلاثة ملفات Edge: multi-service-v2.mjs، expanded-execution.mjs، collection-v4.mjs؛ tests/p0928_collection_v4.mjs (+11 assertion). اختبار المصدر الفعلي بمحرك V8 مع loader للوحدات ومنافذ محاكاة: 120/120 PASS (مقابل 109 سابقاً)، يتضمن وحدة غير موجودة/مخالفة، قبول الوحدة الأساسية المثبتة، ورفض الإثبات المالي عند الاختلاف. لم يُشغّل Node native أو متصفح أو HTTP من جلسة CRM. لم تُجر كتابة Daftra أو إصدار تجريبي. لا تغيير في الواجهة.
 - نشر Supabase daftra-execution v43 ACTIVE JWT=true؛ إعادة قراءة مستقلة أثبتت تطابق 28/28 ملفات الحزمة. تراجع عند الحاجة بإعادة نشر الحزمة المطابقة v42 من HEAD السابق مع إبقاء expanded مغلقاً. لا تغيير migration. نتيجة Pages للدفعة الحالية توثق في الدفعة التالية.
 - P09.28 مفتوحة: استكمال عقد التحصيل بعد إصدار الفاتورة دون إعادة إصدار؛ توثيق Daftra MCP يثبت إجراء record_invoice_payment وقراءة get_invoice_payment/list_invoice_payments، لكنه لا يثبت عقد HTTP لحساب PETATOE أو قبولاً حياً. لا إرسال ولا اصطناع أحداث. باقي الحالات الخاصة والقبول الحي كما في الملخص. WAREHOUSE_CONFIRM_API_DEFERRED غير مانع مالي. لا فتح expanded قبل قبول مالي فعلي.
+
+
+## 2026-12-20 الرياض | P09.28B — إتاحة تأكيد الآجل دون قبض
+- البداية HEAD 4dcdca75f42f70badbd638a58c40d72f474e125a وPages #713 success؛ execution v43 ACTIVE، manual/controlled، expanded=false، 6 complete، V4 finalizations=0. عقد V4 يسمح صفر دفعات، لكن دالتي تنفيذ واسترداد التحصيل والواجهة رفضتا الصفر مع إجمالي موجب. عولجت هذه الفجوة دون تعديل بوابات الإصدار.
+- migration 20261220075408_p0928b_explicit_deferred_collection: تعديل الدالتين القائمتين فقط complete_installation_collection_stage وrecover_installation_completion_collection_stage. اختيار «آجل» صريح ومبلغ صفر، بلا مرجع قبض؛ لا تخزين الآجل كطريقة دفع حقيقية ولا وقت/مستخدم قبض وهميين، حفظ الحالة غير محصل، تأكيد collection_at كمرحلة. عند وجود قبض سابق في مجموعة أخرى يُحفظ مقداره وطريقته ومرجعه ووقت قبضه؛ الاسترداد الصفري لا يمحو قبضاً سابقاً. لا تغيير ACL أو safe wrappers أو مشغل إثبات الإيصال الإيجابي. لا تغيير فواتير أو بيانات فعلية.
+- tests/p0928b_deferred_rehearsal.sql: 9 سيناريوهات PASS على نسخ تعريفات الدالتين داخل pg_temp بجداول مماثلة، مع عزل الصلاحيات ومجموعة الزيارة في البروفة، قبل وبعد الترحيل. المحاولة الأولى فشلت بسبب قيمة أولوية fixture غير مطابقة للقيد، صُححت القيمة ثم نجحت؛ لا اختبار جلسة CRM الفعلية. SQL V4 matrix قبل وبعد PASS مع إعادة بناء الروابط الست. تراجع: supabase/rollback/p0928b_explicit_deferred_collection.sql يعيد التعريفين السابقين (لا يغير البيانات) ويجب مراجعة أي مواعيد آجلة جديدة قبل التراجع.
+- UI 18.56.179/build185779: خيار آجل ثنائي اللغة في التنفيذ، منع مرجع/مرفق قبض أو مبلغ موجب عند اختياره، تأكيد صريح للآجل في استرداد المرحلة. تعديل installation-execution.js وinstallation-completion.js وindex.html وpwa.js وservice-worker.js وversion.json، تحديث اختياري. syntax PASS عبر V8؛ لم يتم اختبار Chromium أو الموبايل/الداكن أو إصدار حي. لا تغيير في Edge. نتيجة Pages تسجل في الدفعة التالية.
+- لا إغلاق P09.28: التحصيل اللاحق يحتاج مسار مستقل. وثائق Daftra الرسمية https://docs.daftara.dev/15115307e0 تؤكد POST /api2/invoice_payments.json لعقد مستقل وحالة 202؛ GET list/detail موثقان https://docs.daftara.dev/15115306e0 وhttps://docs.daftara.dev/15115303e0. يلزم ربط سجل تحصيل لاحق محلي حقيقي مع claim ثابت وقيد مستقل واسترداد بالمرجع، ثم قبول حي. بقية الحالات الخاصة والقبول المالي كما في الملخص. WAREHOUSE_CONFIRM_API_DEFERRED غير مانع مالي.

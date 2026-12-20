@@ -504,10 +504,11 @@
         const payment=String($("installationQuantityPaymentMethod")?.value||'').trim();
         const f=workspaceFinancials();
         if(moneyCents(amount)>moneyCents(f.final))throw new Error(t('appointments.completion.validation.collectionExceedsFinalShort','Collected amount cannot exceed final total.'));
-        if(moneyCents(f.final)>0&&moneyCents(amount)<=0)throw new Error(t('appointments.completion.validation.collectionRequired','Record the actual collected amount before confirming the collection stage.'));
+        const deferred=moneyCents(f.final)>0&&moneyCents(amount)===0;
+        if(deferred&&!window.confirm(lang()==='en'?'Confirm that no payment was received. The invoice remains unpaid.':'تأكيد عدم استلام أي مبلغ؟ تظل الفاتورة غير محصلة.'))return;
         if(amount>0&&!payment)throw new Error(t('appointments.completion.validation.paymentRequired','Select a payment method before confirming the collection stage.'));
         if(!window.confirm(t('appointments.completion.recoveryConfirm','The missing collection stage will be recorded only for this completed visit using the current collection data. Continue?')))return;
-        await window.InstallationsServiceSafe.recoverCompletionCollectionStage({id:quantityCurrent.id,visitId:quantityCurrent.visitId,amountCollected:amount,paymentMethod:payment,notes:$("installationQuantityCollectionNotes")?.value.trim()||''});
+        await window.InstallationsServiceSafe.recoverCompletionCollectionStage({id:quantityCurrent.id,visitId:quantityCurrent.visitId,amountCollected:amount,paymentMethod:deferred?'آجل':payment,notes:$("installationQuantityCollectionNotes")?.value.trim()||''});
         quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id);
         renderWorkspace(quantityDetail);
         await refreshCollectionRecoveryState();
