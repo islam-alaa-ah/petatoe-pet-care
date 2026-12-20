@@ -37,7 +37,7 @@ DECLARE mode jsonb; ids uuid[]; co public.installation_request_collection%ROWTYP
 BEGIN
  mode:=public.daftra_p0931_confirmation_mode(p_request);
  IF mode->>'selected_mode' IS DISTINCT FROM 'controlled'
- OR NOT EXISTS(SELECT 1 FROM public.installation_execution_visits v WHERE v.id=p_visit AND v.installation_request_id=p_request)
+ OR NOT EXISTS(SELECT 1 FROM public.installation_execution_visits v WHERE v.id=p_visit AND v.installation_request_id=p_request AND v.status='بانتظار التأكيد' AND v.completed_at IS NOT NULL AND v.confirmed_at IS NULL)
  THEN RAISE EXCEPTION 'P0931_RECEIPT_SCOPE_HOLD' USING ERRCODE='42501'; END IF;
  ids:=public.get_installation_execution_group_visit_ids(p_request,p_visit);
  IF coalesce(cardinality(ids),0)<>1 OR NOT coalesce(p_visit=ANY(ids),false)
