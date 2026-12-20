@@ -2,7 +2,8 @@ import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verify
 import {createIndividualCustomerHandler,createCustomerPost,createIndividualTypeReader} from './customer-create-individual.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
-import {createAppointmentPreflight} from './appointment-preflight.mjs';
+import {createAppointmentPreflight,reviewCustomerIdentity} from './appointment-preflight.mjs';
+import {createLinkedCustomerUpdateHandler,createLinkedCustomerTransport} from './customer-update-plan.mjs';
 import {createExistingCustomerLink} from './customer-match-link.mjs';
 import {createProbeTrace} from './acceptance-trace.mjs';
 import {createAcceptanceProbe} from './acceptance-probe.mjs';
@@ -261,6 +262,15 @@ const individualCustomerHandler=(body,token)=>createIndividualCustomerHandler({
  sendOnce:createCustomerPost({getToken:getAuditToken,readJson:limitedJson}),
  readIndividual:createIndividualTypeReader({getToken:getAuditToken,readJson:limitedJson})
 })(body,token);
+const linkedCustomerUpdate=(body,token)=>createLinkedCustomerUpdateHandler({
+ authenticate:authenticateGeneral,
+ isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
+ readScope:readAppointmentPreflightScope,
+ readMode:(token,id)=>{const {anon}=config();return call("/rest/v1/rpc/daftra_p0931_confirmation_mode",{token,key:anon,body:{p_request:id}});},
+ readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
+ reviewIdentity:reviewCustomerIdentity,
+ ...createLinkedCustomerTransport({getToken:getAuditToken,readJson:limitedJson})
+})(body,token);
 const warehousePorts={authenticate:authenticateGeneral,scope:(token,issueId)=>{const {anon}=config();return call("/rest/v1/rpc/daftra_p0927_inventory_scope",{token,key:anon,body:{p_issue:issueId}});},transport:()=>{const t=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});return {invoice:t.readWarehouseInvoice,requisitions:t.readInvoiceRequisitions,balances:t.readCurrentStockBalances,availability:t.readWarehouseAvailability,chain:t.readStockChain,transfer:t.readWarehouseTransfer,createTransfer:t.createTransferOnce};}};
 const warehouseWorkflowPorts={...warehousePorts,claim:(actor,issueId,actionId,plan)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0927_claim_transfer",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issueId,p_action:actionId,p_plan:plan}});},local:(actor,issueId,action,payload)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0927_warehouse_workflow",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issueId,p_action:action,p_payload:payload}});}};
 const laterCollectionHandler=createLaterCollectionHandler({
@@ -312,7 +322,7 @@ const correctionRefundHandler=createCorrectionRefundHandler({
  transportFor:refundPaymentPreviewPorts.transportFor,coverage:refundPaymentPreviewPorts.coverage,usernameDigest:refundPaymentPreviewPorts.usernameDigest,
  allowDispatch:true
 });
-const handler=(body,token)=>["correction_refund_status","correction_refund_prepare","correction_refund_send","correction_refund_recover"].includes(body?.action)?correctionRefundHandler(body,token):body?.action==="refund_payment_preview"?refundPaymentPreview(body,token):["refund_status","refund_prepare","refund_send","refund_recover"].includes(body?.action)?refundExecutionHandler(body,token):body?.action==="refund_review"?refundReviewHandler(body,token):["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const handler=(body,token)=>["correction_refund_status","correction_refund_prepare","correction_refund_send","correction_refund_recover"].includes(body?.action)?correctionRefundHandler(body,token):body?.action==="refund_payment_preview"?refundPaymentPreview(body,token):["refund_status","refund_prepare","refund_send","refund_recover"].includes(body?.action)?refundExecutionHandler(body,token):body?.action==="refund_review"?refundReviewHandler(body,token):["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_update_linked"?linkedCustomerUpdate(body,token):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});
