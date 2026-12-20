@@ -14,7 +14,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.
 await mkdir('p10-visual-output',{recursive:true});const results=[];let browser;
 try{
  browser=await chromium.launch({headless:true});
- for(const lang of ['ar','en'])for(const theme of ['light','dark'])for(const width of [390,1440]){
+ for(const lang of ['ar','en'])for(const theme of ['light','dark'])for(const width of [390,768,1440]){
   const context=await browser.newContext({viewport:{width,height:900},colorScheme:theme});
   await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -48,11 +48,13 @@ try{
   const code=lang+'-'+theme+'-'+width;
   for(const screen of screens){
    await page.evaluate(k=>window.__open(k),screen);
-   const root=page.locator('[data-p10-root="'+screen+'"]');await root.locator('.p10-card').first().waitFor({timeout:10000});
-   if(['contractsReceipts','contractsRenewals','contractsSettlements'].includes(screen)){await root.locator('select').first().selectOption({index:1});await root.getByText('CTR-FIXTURE-2026-1234567890',{exact:true}).waitFor();}
-   if(screen==='contractsList'){await root.getByRole('button',{name:lang==='ar'?'تفاصيل العقد':'Contract details',exact:true}).click();await root.locator('.p10-card').getByText('CTR-FIXTURE-2026-1234567890',{exact:true}).waitFor();}
+   const root=page.locator('[data-p10-root="'+screen+'"]');
+   if(['contractsReceipts','contractsRenewals','contractsSettlements'].includes(screen)){await root.locator('select').first().waitFor();await root.locator('select').first().selectOption({index:1});await root.getByRole('heading',{name:'CTR-FIXTURE-2026-1234567890',exact:true}).waitFor();}
+   else await root.locator('.p10-card').first().waitFor({timeout:10000});
+   if(screen==='contractsSessions')await root.locator('.p10-calendar-event').first().waitFor();
+   if(screen==='contractsList'){await root.getByRole('button',{name:lang==='ar'?'تفاصيل العقد':'Contract details',exact:true}).click();await root.getByRole('heading',{name:'CTR-FIXTURE-2026-1234567890',exact:true}).waitFor();}
    if(screen==='contractsNew'){await root.getByRole('button',{name:lang==='ar'?'التالي':'Next',exact:true}).click();await root.getByRole('button',{name:lang==='ar'?'إضافة دفعة مستلمة':'Add actual receipt',exact:true}).click();const date=root.locator('input[type=date]').first();await date.fill('2026-11-30');assert.equal(await date.inputValue(),'2026-11-30');assert.equal(await root.locator('[aria-current=step]').count(),1);}
-   if(screen==='contractsSettlements'){await root.getByRole('button',{name:lang==='ar'?'إعادة فحص سند دفترة (قراءة فقط)':'Recheck Daftra receipt (read-only)',exact:true}).click();await root.getByRole('status').waitFor();assert.match(await root.getByRole('status').textContent(),/PETATOE-FIXTURE-RECEIPT/);}
+   if(screen==='contractsSettlements'){await root.getByRole('button',{name:lang==='ar'?'إعادة فحص سند دفترة (قراءة فقط)':'Recheck Daftra receipt (read-only)',exact:true}).click();await root.getByRole('status').filter({hasText:'PETATOE-FIXTURE-RECEIPT'}).waitFor();assert.match(await root.getByRole('status').textContent(),/PETATOE-FIXTURE-RECEIPT/);}
    const layout=await root.evaluate(e=>({w:e.clientWidth,scroll:e.scrollWidth,body:document.documentElement.scrollWidth,viewport:innerWidth,dir:getComputedStyle(e).direction,fields:[...e.querySelectorAll('input,select,button')].filter(x=>x.getClientRects().length&&x.type!=='checkbox').map(x=>({w:x.getBoundingClientRect().width,h:x.getBoundingClientRect().height}))}));
    assert.ok(layout.scroll<=layout.w+2,code+' '+screen+' overflow '+JSON.stringify(layout));assert.ok(layout.body<=layout.viewport+2,code+' body overflow');assert.equal(layout.dir,lang==='ar'?'rtl':'ltr');assert.ok(layout.fields.every(x=>x.w>0&&x.h>=30),code+' '+screen+' control sizing');assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>window.__writes),[]);
    await page.screenshot({path:'p10-visual-output/'+code+'-'+screen+'.png',fullPage:true});results.push({lang,theme,width,screen,pass:true});
