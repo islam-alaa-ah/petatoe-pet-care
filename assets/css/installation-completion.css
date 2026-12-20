@@ -566,3 +566,12 @@ html[data-theme="dark"] .installation-completion-dialog .installation-invoice-no
 .p0931-live .p0931-card .field-hint{overflow-wrap:anywhere}
 .p0931-live .p0931-stepper{position:sticky;top:0;z-index:3;background:var(--surface,var(--surface-soft,#fff));padding-block:10px}
 @media(max-width:700px){.p0931-live .installation-confirmation-service-table-wrap{overflow:auto;max-width:100%}.p0931-live .p0931-discount-wrap{display:grid;grid-template-columns:1fr}.p0931-live .p0931-stepper{padding-block:6px}}
+
+/* P09.31C — VAT-inclusive input uses the original stored net field internally. */
+.p0931-live .p0931-net-hidden{display:none!important}
+.p0931-live .p0931-gross-input{width:100%;min-width:88px;text-align:center}
+.p0931-live .p0931-gross-input[aria-invalid="true"]{border-color:var(--danger,#b45309);outline:1px solid var(--danger,#b45309)}
+.p0931-live .p0931-price-head{font-size:0}
+.p0931-live .p0931-price-head .p0931-gross-label{font-size:.75rem}
+.p0931-live .p0931-choice:disabled{opacity:.5;cursor:not-allowed}
+.p0931-live #confirmInstallationQuantityCollectionRecovery{display:none!important}
