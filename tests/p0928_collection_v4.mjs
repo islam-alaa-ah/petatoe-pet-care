@@ -60,4 +60,35 @@ for(const amounts of [[],[50,80]]){
  const mismatch=fixture([100]);mismatch.inv.InvoiceItem[0].unit_factor=2;
  eq((await makeOperationEvidence(mismatch.snap,ports(mismatch,true),{remoteId:'401'})).reason,'DOCUMENT_READBACK_HOLD','financial readback rejects incorrect unit');
 
+
+ // P09.28C: later payment evidence must not mutate the original frozen plan.
+ function laterFixture(deferred=false){
+  const a=fixture(deferred?[]:[50]),b=fixture(deferred?[80]:[50,80]);
+  if(deferred){b.payments[0].date=issueDate;b.pjs[0].date=issueDate;b.inv.InvoicePayment=b.payments;}
+  const proof=verifyCollectionJournals(a.plan,verifyCollectionDocuments(a.snap,a.inv,a.payments),accounts,a.ij,a.pjs);
+  const scope={reason:'AUDIT_SCOPE_READY',snapshot:{...a.snap,ledgerState:'complete',remoteId:'401'},finalization:{remoteInvoice:'401',remotePayment:null,paymentJournal:null,invoiceJournal:proof.invoiceJournal,collection:{gross:a.plan.intent.gross,collected:a.plan.intent.collected,outstanding:a.plan.intent.outstanding,paymentCount:a.payments.length,payments:proof.payments}}};
+  const groups=ports(b,true).accounts();const lookup=(k,id)=>groups[collectionAccountSpecs(b.plan).findIndex(([a,b])=>a===k&&b===id)];
+  const transport={readDocuments:()=>({invoices:[b.inv],payments:b.payments}),readReferenceDocuments:()=>({invoices:[{id:'401'}],payments:a.payments}),readAccountsByEntity:lookup,readLinkedDocuments:()=>({refunds:[],credits:[]}),readJournalHeaders:(k,id)=>k==='invoice'?[b.ij]:b.pjs.filter(x=>String(x.entity_id)===String(id)),readInvoicePaymentDetail:id=>clone(b.payments.find(x=>String(x.id)===String(id)))};
+  return {a,b,scope,transport};
+ }
+ for(const deferred of [false,true]){const z=laterFixture(deferred),before=JSON.stringify(z.scope),r=(await auditCollectionScope(z.scope,z.transport)).result;eq(r.reason,'LATER_COLLECTION_REMOTE_MATCH');eq(r.laterPaymentCount,1);eq(r.laterCollected,'80.00');eq(r.remoteOutstanding,deferred?'207.50':'157.50');eq(r.localReceiptBindingVerified,false);eq(r.paymentContentMatch,false);eq(r.financialPostingVerified,false);eq(JSON.stringify(z.scope),before);}
+ for(const mutate of [
+  z=>z.b.inv.summary_paid='129.00',
+  z=>z.b.inv.summary_unpaid='0.00',
+  z=>z.b.payments[1].treasury_id=1,
+  z=>z.b.payments[1].status=2,
+  z=>z.b.payments[1].date='2026-12-17',
+  z=>z.b.payments[1].transaction_id=z.b.payments[0].transaction_id,
+  z=>z.b.payments[0].amount='49.00',
+  z=>z.b.inv.InvoiceItem[0].unit_factor=2,
+  z=>z.b.inv.InvoicePayment=z.b.payments.slice(0,1),
+  z=>z.transport.readInvoicePaymentDetail=id=>({...z.b.payments[1],amount:'81.00'}),
+  z=>z.b.pjs[1].journal_transaction[0].journal_account_id='999',
+  z=>z.b.pjs[1].journal_transaction[0].id=z.b.pjs[0].journal_transaction[0].id,
+  z=>z.b.pjs[1].id=z.b.pjs[0].id,
+  z=>z.transport.readLinkedDocuments=()=>({refunds:[{source_id:'401'}],credits:[]}),
+  z=>z.transport.readLinkedDocuments=()=>({refunds:[]}),
+  z=>z.transport.readJournalHeaders=()=>[],
+ ]){const z=laterFixture();mutate(z);const r=(await auditCollectionScope(z.scope,z.transport)).result;eq(r.laterCollectionRemoteVerified===true,false);eq(r.dispatchAllowed,false);}
+
 console.log('P0928 collection '+count+' PASS');

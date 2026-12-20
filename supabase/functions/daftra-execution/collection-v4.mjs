@@ -70,22 +70,61 @@ export function collectionAccountIdentities(plan,groups){
  return new Set(all).size===all.length?out:null;
  }catch{return null;}
 }
-export function verifyCollectionJournals(plan,doc,accounts,ij,pjs){
- try{
- const i=plan.intent,c=collectionContract(plan);
- const treasuries=[...new Set(c.events.map(e=>e.treasuryId))],accountIds=[accounts?.sales,accounts?.vat,accounts?.client,...treasuries.map(t=>accounts?.treasuries?.[t])];
- if(!accounts||!accountIds.every(id)||new Set(accountIds.map(String)).size!==accountIds.length||!unique([ij,...pjs])||pjs.length!==c.events.length||doc.payments.length!==c.events.length)return null;
+function collectionJournalChecker(){
  const seen=new Set();
  const check=(j,type,entity,when,total,rules)=>{
   const rows=j.journal_transaction??j.JournalTransaction;if(Array.isArray(j.journal_transaction)&&Array.isArray(j.JournalTransaction)||!unique(rows)||rows.length!==rules.length||j.entity_type!==type||!same(j.entity_id,entity)||!same(j.branch_id,1)||j.date!==when||j.currency_code!=='SAR'||String(j.is_automatic)!=='1'||String(j.draft)!=='0'||m(j.currency_rate)!==SCALE||!['total_debit','total_credit','currency_debit','currency_credit'].every(k=>abs(m(j[k])-total)<=TOL))return false;
   let dr=0n,cr=0n;for(const [sub,acc,d,c] of rules){const a=rows.filter(x=>x.subkey===sub);if(a.length!==1)return false;const x=a[0],debit=m(x.debit),credit=m(x.credit);if(seen.has(String(x.id))||!same(x.journal_id,j.id)||!same(x.journal_account_id,acc)||x.currency_code!=='SAR'||m(x.currency_rate)!==SCALE||debit!==m(x.currency_debit)||credit!==m(x.currency_credit)||(d===0n?debit!==0n:!equivalent(debit,d))||(c===0n?credit!==0n:!equivalent(credit,c)))return false;seen.add(String(x.id));dr+=debit;cr+=credit;}
   return abs(dr-cr)<=TOL&&abs(dr-total)<=TOL;
  };
+ return check;
+}
+export function verifyCollectionJournals(plan,doc,accounts,ij,pjs){
+ try{
+ const i=plan.intent,c=collectionContract(plan);
+ const treasuries=[...new Set(c.events.map(e=>e.treasuryId))],accountIds=[accounts?.sales,accounts?.vat,accounts?.client,...treasuries.map(t=>accounts?.treasuries?.[t])];
+ if(!accounts||!accountIds.every(id)||new Set(accountIds.map(String)).size!==accountIds.length||!unique([ij,...pjs])||pjs.length!==c.events.length||doc.payments.length!==c.events.length)return null;
+ const check=collectionJournalChecker();
  const n=inverse(c.gross),v=c.gross-n;if(!check(ij,'invoice',doc.invoiceId,i.invoiceDate,c.gross,[['client',accounts.client,c.gross,0n],['sales',accounts.sales,0n,n],['1-VAT',accounts.vat,0n,v]]))return null;
  const payments=[];for(let k=0;k<c.events.length;k++){const e=doc.payments[k],a=c.events[k],total=m(a.amount);if(e.paymentIntentId!==a.paymentIntentId||e.reference!==a.reference||e.amount!==a.amount||!id(e.remotePayment)||!check(pjs[k],'invoice_payment',e.remotePayment,a.date,total,[['treasury',accounts.treasuries[a.treasuryId],total,0n],['client',accounts.client,0n,total]]))return null;payments.push({...e,paymentJournal:Number(pjs[k].id)});}
  return {invoiceJournal:Number(ij.id),payments};
  }catch{return null;}
 }
+
+
+ // Subsequent receipts are not part of the frozen issue plan. Read and reconcile
+ // them independently; never manufacture a CRM collection event or approve a write.
+ const exactMoney=n=>{const v=n/CENT;return (v/100n).toString()+'.'+(v%100n).toString().padStart(2,'0');};
+ const paymentShape=(x,i,remote)=>id(x?.id)&&same(x.invoice_id,remote)&&(x.client_id===null||same(x.client_id,i.clientId))&&same(x.branch_id,1)&&x.currency_code==='SAR'&&String(x.status)==='1'&&((x.payment_method==='cash'&&same(x.treasury_id,1))||(['bank','manual_payment_20'].includes(x.payment_method)&&same(x.treasury_id,2)))&&day(date(x.date))&&date(x.date)>=i.invoiceDate&&date(x.date)<=new Date(Date.now()+10800000).toISOString().slice(0,10)&&Object.hasOwn(x,'transaction_id')&&(x.transaction_id===null||typeof x.transaction_id==='string'&&x.transaction_id.length<=512)&&cents(x.amount)>0n;
+ const samePayment=(a,b)=>same(a?.id,b?.id)&&same(a.invoice_id,b.invoice_id)&&(a.client_id===null?b.client_id===null:same(a.client_id,b.client_id))&&same(a.branch_id,b.branch_id)&&same(a.treasury_id,b.treasury_id)&&a.payment_method===b.payment_method&&date(a.date)===date(b.date)&&a.currency_code===b.currency_code&&String(a.status)===String(b.status)&&a.transaction_id===b.transaction_id&&cents(a.amount)===cents(b.amount);
+ async function auditLaterCollections(scope,transport,{documents,refs,groups,linked,invoice,pays,ex}){
+  const fail=reason=>({result:{reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false},documents:null});
+  const s=scope.snapshot,p=s.plan,i=p.intent,f=scope.finalization,c=f.collection;
+  if(!unique(pays)||pays.length>40||!unique(invoice.InvoicePayment)||invoice.InvoicePayment.length!==pays.length||!unique(refs.payments)||refs.payments.length!==ex.events.length||!Array.isArray(linked.refunds)||!Array.isArray(linked.credits)||[...linked.refunds,...linked.credits].some(x=>String(x.source_id)===String(s.remoteId)||String(x.subscription_id)===String(s.remoteId)))return fail('LATER_COLLECTION_REVIEW_HOLD');
+  const oldIds=c.payments.map(x=>String(x.remotePayment));if(oldIds.some(x=>!id(x))||new Set(oldIds).size!==oldIds.length)return fail('LATER_COLLECTION_REVIEW_HOLD');
+  const original=pays.filter(x=>oldIds.includes(String(x.id))),later=pays.filter(x=>!oldIds.includes(String(x.id)));
+  if(original.length!==oldIds.length||later.length<1||later.length>20||!original.every(x=>refs.payments.some(y=>samePayment(x,y)))||!pays.every(x=>invoice.InvoicePayment.some(y=>samePayment(x,y))))return fail('LATER_COLLECTION_REVIEW_HOLD');
+  if(!later.every(x=>paymentShape(x,i,s.remoteId)))return fail('LATER_COLLECTION_REVIEW_HOLD');
+  const refsSeen=pays.map(x=>x.transaction_id).filter(x=>typeof x==='string'&&x.length>0);if(new Set(refsSeen).size!==refsSeen.length)return fail('LATER_COLLECTION_REVIEW_HOLD');
+  const extra=later.reduce((n,x)=>n+cents(x.amount),0n),paid=ex.paid+extra;if(paid>ex.gross||cents(invoice.summary_paid)!==paid||cents(invoice.summary_unpaid)!==ex.gross-paid)return fail('LATER_COLLECTION_TOTAL_HOLD');
+  // Projection is only for comparing immutable invoice terms and original receipts.
+  const projected={...invoice,summary_paid:exactMoney(ex.paid),summary_unpaid:exactMoney(ex.outstanding),InvoicePayment:invoice.InvoicePayment.filter(x=>oldIds.includes(String(x.id)))};
+  const originalDoc=verifyCollectionDocuments(s,projected,original),accounts=collectionAccountIdentities(p,groups);
+  if(!originalDoc||!accounts)return fail('LATER_COLLECTION_REVIEW_HOLD');
+  for(const tid of [...new Set(later.map(x=>String(x.treasury_id)))])if(!accounts.treasuries[tid]){
+   const g=await transport.readAccountsByEntity('treasury',tid),x=g?.rows?.[0];if(g?.reason!=='ACCOUNT_NATIVE_MATCH'||g.rows.length!==1||!id(x?.id)||x.entity_type!=='treasury'||String(x.entity_id)!==tid||String(x.type)!=='1'||String(x.journal_cat_id)!=='36'||String(x.branch_id)!=='1'||String(x.is_hidden)!=='0'||x.disabled!=null&&String(x.disabled)!=='0')return fail('LATER_COLLECTION_ACCOUNT_HOLD');
+   accounts.treasuries[tid]=String(x.id);
+  }
+  const accountIds=[accounts.sales,accounts.vat,accounts.client,...Object.values(accounts.treasuries)];if(!accountIds.every(id)||new Set(accountIds).size!==accountIds.length)return fail('LATER_COLLECTION_ACCOUNT_HOLD');
+  const [ijs,...originalJournals]=await Promise.all([transport.readJournalHeaders('invoice',s.remoteId),...originalDoc.payments.map(x=>transport.readJournalHeaders('invoice_payment',x.remotePayment))]);
+  if(ijs.length!==1||originalJournals.some(x=>x.length!==1))return fail('LATER_COLLECTION_JOURNAL_HOLD');
+  const proof=verifyCollectionJournals(p,originalDoc,accounts,ijs[0],originalJournals.map(x=>x[0]));
+  if(!proof||!same(proof.invoiceJournal,f.invoiceJournal)||proof.payments.some((a,n)=>{const b=c.payments[n];return !b||Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>a[k]!==b[k]);}))return fail('LATER_COLLECTION_JOURNAL_HOLD');
+  const journals=[ijs[0],...originalJournals.map(x=>x[0])],check=collectionJournalChecker();
+  for(const row of later){const [detail,js]=await Promise.all([transport.readInvoicePaymentDetail(row.id),transport.readJournalHeaders('invoice_payment',row.id)]);if(!paymentShape(detail,i,s.remoteId)||!samePayment(row,detail)||js.length!==1||!check(js[0],'invoice_payment',row.id,date(row.date),cents(row.amount),[['treasury',accounts.treasuries[String(row.treasury_id)],cents(row.amount),0n],['client',accounts.client,0n,cents(row.amount)]]))return fail('LATER_COLLECTION_JOURNAL_HOLD');journals.push(js[0]);}
+  if(!unique(journals)||!unique(journals.flatMap(j=>j.journal_transaction??j.JournalTransaction)))return fail('LATER_COLLECTION_JOURNAL_HOLD');
+  return {documents,result:{reason:'LATER_COLLECTION_REMOTE_MATCH',writeAttempts:0,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false,invoiceContentMatch:true,paymentContentMatch:false,electronicStatusValid:true,taxDetailMatch:true,journalArithmeticMatch:true,invoiceListMatch:true,paymentListMatch:true,journalHeaderMatch:true,referenceSearchMatch:true,accountMappingVerified:true,accountJournalMatch:true,linkedVisibleComplete:true,linkedCandidateCount:0,transportReviewReason:'TRANSPORT_READBACK_MATCH',extendedReviewReason:'ACCOUNT_JOURNAL_MATCH',accountNativeReason:'ACCOUNT_NATIVE_MATCH',laterCollectionRemoteVerified:true,localReceiptBindingVerified:false,laterPaymentCount:later.length,laterCollected:exactMoney(extra),remoteOutstanding:exactMoney(ex.gross-paid)}};
+ }
 
 export async function auditCollectionScope(scope,transport){
  const fail=reason=>({result:{reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false},documents:null});
@@ -96,7 +135,9 @@ export async function auditCollectionScope(scope,transport){
  if(m(c.gross)!==ex.gross||m(c.collected)!==ex.paid||m(c.outstanding)!==ex.outstanding||c.paymentCount!==ex.events.length||!Array.isArray(c.payments)||c.payments.length!==ex.events.length)return fail('AUDIT_SCOPE_HOLD');
  const [documents,refs,groups,linked]=await Promise.all([transport.readDocuments(i,p.paymentEvents),transport.readReferenceDocuments(p),Promise.all(collectionAccountSpecs(p).map(([k,id])=>transport.readAccountsByEntity(k,id))),transport.readLinkedDocuments(i)]);
  const hits=documents.invoices.filter(x=>same(x.id,s.remoteId)||x.po_number===i.reference||x.notes===i.reference),pays=documents.payments.filter(x=>same(x.invoice_id,s.remoteId));
- if(hits.length!==1||refs.invoices.length!==1||!same(refs.invoices[0].id,s.remoteId)||refs.payments.length!==pays.length||!pays.every(x=>refs.payments.some(r=>same(r.id,x.id))))return fail('LIST_DOCUMENT_SCOPE_HOLD');
+ if(hits.length!==1||refs.invoices.length!==1||!same(refs.invoices[0].id,s.remoteId))return fail('LIST_DOCUMENT_SCOPE_HOLD');
+ if(pays.length>ex.events.length)return await auditLaterCollections(scope,transport,{documents,refs,groups,linked,invoice:hits[0],pays,ex});
+ if(refs.payments.length!==pays.length||!pays.every(x=>refs.payments.some(r=>same(r.id,x.id))))return fail('LIST_DOCUMENT_SCOPE_HOLD');
  const doc=verifyCollectionDocuments(s,hits[0],pays),accounts=collectionAccountIdentities(p,groups);if(!doc||!accounts)return fail('DOCUMENT_SCHEMA_HOLD');
  const [ijs,...pjs]=await Promise.all([transport.readJournalHeaders('invoice',s.remoteId),...doc.payments.map(x=>transport.readJournalHeaders('invoice_payment',x.remotePayment))]);
  if(ijs.length!==1||pjs.some(x=>x.length!==1))return fail('JOURNAL_BINDING_HOLD');

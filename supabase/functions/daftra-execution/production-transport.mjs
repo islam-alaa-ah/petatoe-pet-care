@@ -74,6 +74,11 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   ]);
   return {invoices,payments};
  }
+ async function readInvoicePaymentDetail(value){
+  const n=id(value),x=await request("/api2/invoice_payments/"+n+".json",{},{oauth:true}),r=x.data?.InvoicePayment;
+  if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.invoice_id))throw Error("PAYMENT_DETAIL_SCOPE_HOLD");
+  return r;
+ }
  async function readJournalHeaders(type,remoteId){
   if(!["invoice","invoice_payment","requisition"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
   const n=id(remoteId);
@@ -361,7 +366,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

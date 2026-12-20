@@ -1,15 +1,15 @@
 {
-  "version": "18.56.179",
-  "build": 185779,
+  "version": "18.56.180",
+  "build": 185780,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "تأكيد التحصيل الآجل",
-  "titleEn": "Deferred collection confirmation",
+  "title": "مراجعة التحصيل بعد الإصدار",
+  "titleEn": "Post-issue payment review",
   "notes": [
-    "إتاحة تأكيد مرحلة التحصيل دون قبض عند اختيار آجل صراحةً، دون إنشاء إيصال وهمي أو تغيير حالة التكامل."
+    "فحص مستقل للدفعات الإضافية في دفترة والقيود والرصيد المتبقي دون إعادة إصدار الفاتورة أو إثبات ربط محلي غير مؤكد."
   ],
   "notesEn": [
-    "Explicit deferred confirmation without a fictitious receipt or change to integration mode."
+    "Independent review of additional Daftra payments, journals and outstanding balance without reissuing or asserting unverified local binding."
   ],
-  "cacheToken": "petatoe-pwa-18-56-179-deferred"
+  "cacheToken": "petatoe-pwa-18-56-180-later-payment-review"
 }

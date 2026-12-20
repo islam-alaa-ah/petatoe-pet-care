@@ -104,7 +104,7 @@ const auditHandler=createAuditHandler({
   const transport=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});
   if(collectionMarker(scope.snapshot?.plan?.intent)){
    const audit=await auditCollectionScope(scope,transport),a=audit.result,l=scope.snapshot;
-   if(!a.invoiceContentMatch)return a;
+   if(a.laterCollectionRemoteVerified===true||!a.invoiceContentMatch)return a;
    let localLinkVerified=false,historical={linkedHistoricalCoverageMatch:false,linkedCoverageReason:'LINK_BASELINE_HOLD'};
    try{
     const {service}=config(),rpc=(name,body)=>call("/rest/v1/rpc/"+name,{token:"Bearer "+service,key:service,body});
