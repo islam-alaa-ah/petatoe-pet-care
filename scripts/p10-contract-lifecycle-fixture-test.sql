@@ -1,0 +1,32 @@
+do $$
+declare c uuid;s record;r jsonb;p jsonb;op uuid:=gen_random_uuid();renew uuid:=gen_random_uuid();due uuid:=gen_random_uuid();old_end date;cnt integer;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select id,end_date into c,old_end from public.customer_contracts limit 1;
+ select * into s from public.p10_contract_sessions where contract_id=c order by ordinal limit 1;
+ r:=public.p10_contract_detail(c);
+ if jsonb_array_length(r->'sessions')<>2 or r->>'financial_state'<>'not_verified' or r->'receipt_total'<>'null'::jsonb then raise exception 'DETAIL_WRONG';end if;
+ p:=jsonb_build_object('session_id',s.id,'date','2027-01-04','time','14:00','team_id',s.team_id,'car_id',s.car_id);
+ begin perform public.p10_contract_change(op,c,'reschedule',p);raise exception 'EXPECTED_GATE';exception when others then if sqlerrm<>'P10_BOOKING_RELEASE_HOLD' then raise;end if;end;
+ update public.p10_contract_release_gate set booking_ready=true;
+ r:=public.p10_contract_change(op,c,'reschedule',p);
+ if r->>'state'<>'rescheduled' or (select scheduled_date from public.installation_execution_visits where id=s.initial_visit_id)<>'2027-01-04'::date then raise exception 'RESCHEDULE_WRONG';end if;
+ if public.p10_contract_change(op,c,'reschedule',p)<>r then raise exception 'REPLAY_WRONG';end if;
+ begin perform public.p10_contract_change(op,c,'reschedule',p||jsonb_build_object('date','2027-01-05'));raise exception 'EXPECTED_REPLAY';exception when others then if sqlerrm<>'P10_CHANGE_REPLAY_CONFLICT' then raise;end if;end;
+ update public.installation_execution_visits set selected_for_execution_at=now() where id=s.initial_visit_id;
+ begin perform public.p10_contract_change(gen_random_uuid(),c,'reschedule',p);raise exception 'EXPECTED_STARTED';exception when others then if sqlerrm<>'P10_SESSION_STARTED_OR_COMPLEX' then raise;end if;end;
+ r:=public.p10_contract_change(gen_random_uuid(),c,'extend',jsonb_build_object('end_date',old_end+10));
+ if r->>'state'<>'extended' or (select end_date from public.customer_contracts where id=c)<>old_end+10 then raise exception 'EXTENSION_WRONG';end if;
+ select count(*) into cnt from public.installation_requests;
+ r:=public.p10_contract_change(renew,c,'renewal_draft',jsonb_build_object('start_date',old_end+11));
+ if r->>'state'<>'renewal_draft' or (select count(*) from public.installation_requests)<>cnt or (select payload->'sessions'->0->>'team_id' from public.p10_contract_drafts where id=renew)<>'' then raise exception 'RENEWAL_WRONG';end if;
+ p:=jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('date','2027-02-01','amount','100.00'),jsonb_build_object('date','2027-03-01','amount','130.00')));
+ r:=public.p10_contract_change(due,c,'due_plan',p);
+ if r->>'receipts_created'<>'0' or (select sum(amount) from public.p10_contract_due_plan where contract_id=c)<>230 then raise exception 'DUE_WRONG';end if;
+ begin perform public.p10_contract_change(gen_random_uuid(),c,'due_plan',jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('date','2027-02-01','amount','1.00'))));raise exception 'EXPECTED_TOTAL';exception when others then if sqlerrm<>'P10_DUE_TOTAL_MISMATCH' then raise;end if;end;
+ if (select sum(amount) from public.p10_contract_due_plan where contract_id=c)<>230 then raise exception 'DUE_ROLLBACK_WRONG';end if;
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_contract_detail(c);raise exception 'EXPECTED_DENIAL';exception when insufficient_privilege then null;end;
+ update public.p10_contract_release_gate set booking_ready=false;
+ raise notice 'P10_LIFECYCLE_FIXTURE_PASS';
+end $$;

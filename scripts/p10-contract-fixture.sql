@@ -34,3 +34,18 @@ insert into public.customers values('30000000-0000-4000-8000-000000000001','Fixt
 insert into public.installation_service_types values('40000000-0000-4000-8000-000000000001','Fixture service',100,true);
 insert into public.appointment_cars values('50000000-0000-4000-8000-000000000001','Fixture car',true);
 insert into public.installation_teams values('60000000-0000-4000-8000-000000000001','Fixture team','متاحة','50000000-0000-4000-8000-000000000001');
+
+alter table public.installation_requests add column selected_for_execution_at timestamptz,add column on_route_at timestamptz,add column map_opened_at timestamptz,add column arrived_at timestamptz,add column started_at timestamptz,add column completed_at timestamptz;
+alter table public.installation_execution_visits add column selected_for_execution_at timestamptz,add column on_route_at timestamptz,add column map_opened_at timestamptz,add column arrived_at timestamptz,add column started_at timestamptz,add column completed_at timestamptz;
+alter table public.customer_contracts add column updated_at timestamptz default now();
+create table public.sales_invoices(id uuid primary key default gen_random_uuid(),installation_request_id uuid,invoice_number text,invoice_date date,final_amount numeric,status text);
+create table public.installation_request_collection(installation_request_id uuid primary key,amount_collected numeric,invoice_number text);
+-- Model canonical reschedule reusing an existing visit.
+create or replace function public.schedule_installation_request_visit(p_request_id uuid,p_scheduled_date date,p_scheduled_time time,p_team_id uuid,p_technician_name text,p_assignment_notes text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+ select id into v from public.installation_execution_visits where installation_request_id=p_request_id limit 1;
+ if v is null then v:=gen_random_uuid();insert into public.installation_execution_visits(id,installation_request_id,scheduled_date,scheduled_time,installation_team_id,technician_name) values(v,p_request_id,p_scheduled_date,p_scheduled_time,p_team_id,p_technician_name);
+ else update public.installation_execution_visits set scheduled_date=p_scheduled_date,scheduled_time=p_scheduled_time,installation_team_id=p_team_id,technician_name=p_technician_name where id=v;end if;
+ update public.installation_requests set scheduled_date=p_scheduled_date,scheduled_time=p_scheduled_time,installation_team_id=p_team_id,status='مسند',assigned_technician_name=p_technician_name where id=p_request_id;return v;
+end $$;
