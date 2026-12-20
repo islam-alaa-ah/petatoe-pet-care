@@ -30,7 +30,7 @@ create table public.p10_contract_settlement_reviews(
  snapshot jsonb not null,
  created_at timestamptz not null default now(),
  withdrawn_at timestamptz,withdrawn_by uuid references auth.users(id),
- resolved_at timestamptz,resolved_by uuid references auth.users(id),resolution text check(resolution in ('paused','cancelled')),
+ resolved_at timestamptz,resolved_by uuid references auth.users(id),resolution text check(resolution in ('paused','cancelled','schedule_amended')),
  check((withdrawn_at is null)=(withdrawn_by is null)),
  check((resolved_at is null)=(resolved_by is null) and (resolved_at is null)=(resolution is null)),
  check(withdrawn_at is null or resolved_at is null)

@@ -63,3 +63,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-initial-receipt-approval-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contract_session_credit_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-session-credit-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_protection_alerts_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-protection-alerts-fixture-test.sql

@@ -1,0 +1,11 @@
+begin;
+do $$begin if exists(select 1 from public.p10_contract_schedule_amendments) then raise exception 'P10_AMEND_ROLLBACK_BLOCKED';end if;end$$;
+drop function public.p10_contract_alerts(integer);
+drop function public.p10_contract_schedule_amend(uuid,uuid,jsonb);
+drop table public.p10_contract_schedule_amendments;
+drop trigger p10_guard_later_collection_ledger on petatoe_p0913.later_collection_receipts;
+drop function public.p10_guard_later_collection_ledger();
+drop function public.daftra_p0928_later_collection_port(uuid,uuid,bigint,text,jsonb);
+alter function public.p10_p0928_later_collection_internal(uuid,uuid,bigint,text,jsonb) rename to daftra_p0928_later_collection_port;
+grant execute on function public.daftra_p0928_later_collection_port(uuid,uuid,bigint,text,jsonb) to service_role;
+commit;

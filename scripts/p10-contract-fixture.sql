@@ -62,3 +62,10 @@ alter table public.sales_invoices add column is_without_invoice boolean default 
 create table public.installation_collection_events(event_id bigint generated always as identity primary key,request_id uuid,old_amount numeric,new_amount numeric,new_method text);
 create table public.installation_collection_receipt_evidence(event_id bigint primary key,request_id uuid,amount numeric);
 create table public.daftra_invoice_issue_requests(id uuid primary key default gen_random_uuid(),request_id uuid,anchor_visit_id uuid,visit_ids uuid[],snapshot jsonb,status text default 'awaiting_issue');
+
+-- Synthetic P09 later-collection port and ledger, not production implementation.
+create schema petatoe_p0913;
+create table petatoe_p0913.later_collection_receipts(id uuid primary key default gen_random_uuid(),issue uuid not null references public.daftra_invoice_issue_requests(id),amount numeric);
+create function public.daftra_p0928_later_collection_port(p_actor uuid,p_issue uuid,p_revision bigint,p_action text,p_payload jsonb default null) returns jsonb language plpgsql security definer set search_path='' as $$begin if p_action='claim' then insert into petatoe_p0913.later_collection_receipts(issue,amount) values(p_issue,1);end if;return jsonb_build_object('canSend',true,'action',p_action);end$$;
+revoke all on function public.daftra_p0928_later_collection_port(uuid,uuid,bigint,text,jsonb) from public,anon,authenticated;
+grant execute on function public.daftra_p0928_later_collection_port(uuid,uuid,bigint,text,jsonb) to service_role;
