@@ -24,7 +24,7 @@ patches=(
 )
 # Capture exact schema baseline without non-deterministic pg_dump restriction keys.
 schema_snapshot(){
- pg_dump --schema-only --no-comments | sed -E '/^\\(un)?restrict /d' > "$1"
+ docker exec "${P10_DB_CONTAINER:?CI PostgreSQL service container required}" pg_dump -U postgres -d fixture --schema-only --no-comments | sed -E '/^\\(un)?restrict /d' > "$1"
 }
 data_snapshot(){
  psql -At -v ON_ERROR_STOP=1 -c "select jsonb_build_object('contracts',(select count(*) from public.customer_contracts),'requests',(select count(*) from public.installation_requests),'visits',(select count(*) from public.installation_execution_visits),'invoices',(select count(*) from public.sales_invoices),'users',(select count(*) from public.user_profiles),'screens',(select count(*) from public.app_screens));" > "$1"

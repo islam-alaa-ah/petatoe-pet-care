@@ -25,4 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install and rollback all candidate SQL on a clean isolated database
+        env:
+          P10_DB_CONTAINER: ${{ job.services.postgres.id }}
         run: bash scripts/p10-release-rehearsal.sh
