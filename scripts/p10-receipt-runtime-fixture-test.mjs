@@ -27,4 +27,17 @@ for(const [options,reason] of [[{ready:false},'P10_RECEIPT_PREFLIGHT_REQUIRED'],
 f=flow({fail:true});assert.equal((await f.run()).state,'review');assert.equal(f.state(),'sent_unknown');assert.equal((await f.run('contract_receipt_recover')).state,'verified');assert.deepEqual(f.counts(),[1,2]);
 f=flow({wrong:true});assert.equal((await f.run()).state,'review');assert.equal((await f.run('contract_receipt_recover')).state,'review');assert.deepEqual(f.counts(),[1,2]);
 f=flow();assert.equal((await f.run('contract_receipt_recover')).state,'held');assert.deepEqual(f.counts(),[0,0]);
+// Diagnostic must not touch the durable claim port, POST or release switch.
+for(const [options,reason,passed] of [
+ [{ready:false},'P10_RECEIPT_PREFLIGHT_PASS',true],
+ [{open:true},'P10_RECEIPT_OPEN_INVOICE_REVIEW',false],
+ [{extra:true},'P10_RECEIPT_UNBOUND_CREDIT_REVIEW',false],
+ [{route:false},'P10_RECEIPT_TREASURY_HOLD',false]
+]){
+ f=flow(options);const d=await f.run('contract_receipt_preflight');
+ assert.equal(d.reason,reason);assert.equal(d.diagnostic,true);assert.equal(d.remoteChecksPassed,passed);
+ assert.equal(d.ready,false);assert.equal(d.dispatchAllowed,false);assert.equal(d.financialPostingVerified,false);assert.equal(d.writeAttempts,0);
+ assert.deepEqual(f.counts(),[0,0]);assert.equal(f.state(),'not_dispatched');
+}
+f=flow({fail:true});await f.run();const before=f.counts();const held=await f.run('contract_receipt_preflight');assert.equal(held.remoteChecksPassed,false);assert.deepEqual(f.counts(),before);
 console.log('P10_RECEIPT_RUNTIME_FIXTURE_PASS');

@@ -6,9 +6,9 @@ const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}
 const money=x=>{if(!["number","string"].includes(typeof x)||!/^\d{1,12}(?:\.\d{1,2})?$/.test(String(x)))throw Error("P10_RECEIPT_MONEY_HOLD");const [a,b=""]=String(x).split(".");return BigInt(a)*100n+BigInt(b.padEnd(2,"0"))};
 const samePlan=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
 const matches=(x,p)=>x.notes===p.notes||x.transaction_id===p.transaction_id;
-export async function receiptPreflight(ctx,transport,readRoutes){
+export async function receiptPreflight(ctx,transport,readRoutes,{diagnostic=false}={}){
  const p=ctx.plan;
- if(ctx.ready!==true||!p||!Array.isArray(ctx.known)||ctx.known.length>1000)return "P10_RECEIPT_RELEASE_HOLD";
+ if((!diagnostic&&ctx.ready!==true)||!p||!Array.isArray(ctx.known)||ctx.known.length>1000)return "P10_RECEIPT_RELEASE_HOLD";
  const [invoices,payments,routes]=await Promise.all([transport.readClientInvoicesForReceipt(p.client_id),transport.readClientPaymentsForReceipt(p.client_id),readRoutes()]);
  const g=routes?.gateways,t=routes?.treasuries;
  if(g?.state!=="read_complete"||t?.state!=="read_complete"||!Array.isArray(g.rows)||!Array.isArray(t.rows))return "P10_RECEIPT_ROUTE_READ_HOLD";
@@ -28,12 +28,21 @@ export async function receiptPreflight(ctx,transport,readRoutes){
 export function createReceiptRuntimeHandler({authenticate,context,serviceDb,transportFor,readRoutes}){
  const reply=(state,reason,writeAttempts=0,extra={})=>({http:200,data:{state,reason,writeAttempts,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,...extra}});
  return async(body,token)=>{
-  if(!body||Object.keys(body).sort().join(",")!=="action,receiptId"||!["contract_receipt_status","contract_receipt_send","contract_receipt_recover"].includes(body.action)||!uuid(body.receiptId))return reply("held","P10_RECEIPT_INPUT_HOLD");
+  if(!body||Object.keys(body).sort().join(",")!=="action,receiptId"||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_send","contract_receipt_recover"].includes(body.action)||!uuid(body.receiptId))return reply("held","P10_RECEIPT_INPUT_HOLD");
   let actor;try{actor=await authenticate(token)}catch{return reply("held","P10_RECEIPT_AUTH_HOLD")}
   if(!uuid(actor))return reply("held","P10_RECEIPT_AUTH_HOLD");
   const read=()=>context(actor,body.receiptId);
   let ctx;try{ctx=await read()}catch{return reply("held","P10_RECEIPT_SCOPE_HOLD")}
   if(ctx?.receiptId!==body.receiptId||!["not_dispatched","sent_unknown","verified"].includes(ctx.state))return reply("held","P10_RECEIPT_CONTEXT_HOLD");
+  if(body.action==="contract_receipt_preflight"){
+   // GET-only diagnostic even while release is disabled; never calls claim/verify.
+   const diagnosticReply=(reason,passed=false)=>reply("held",reason,0,{diagnostic:true,remoteChecksPassed:passed,ready:false});
+   if(ctx.state!=="not_dispatched"||!ctx.plan||!["P10_RECEIPT_RELEASE_HOLD","P10_RECEIPT_PREFLIGHT_REQUIRED"].includes(ctx.reason))return diagnosticReply(ctx.reason||"P10_RECEIPT_DIAGNOSTIC_HOLD");
+   try{
+    const reason=await receiptPreflight(ctx,transportFor(),readRoutes,{diagnostic:true});
+    return diagnosticReply(reason,reason==="P10_RECEIPT_PREFLIGHT_PASS");
+   }catch{return diagnosticReply("P10_RECEIPT_REMOTE_READ_HOLD")}
+  }
   if(ctx.state==="verified")return reply("verified","P10_RECEIPT_PREVIOUSLY_MATCHED",0,{remoteId:ctx.remoteId});
   if(body.action==="contract_receipt_status")return reply(ctx.state,ctx.reason,0,{ready:ctx.ready===true});
   if(!ctx.plan||ctx.state==="not_dispatched"&&(body.action!=="contract_receipt_send"||ctx.ready!==true))return reply("held",ctx.reason||"P10_RECEIPT_RELEASE_HOLD");

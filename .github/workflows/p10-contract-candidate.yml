@@ -36,6 +36,7 @@ jobs:
           node scripts/p10-receipt-transport-fixture-test.mjs
           node scripts/p10-receipt-durable-port-fixture-test.mjs
           node scripts/p10-receipt-runtime-fixture-test.mjs
+          node scripts/p10-receipt-workspace-fixture-test.mjs
           node --check supabase/functions/daftra-execution/index.js
           node scripts/p10-client-payment-read-fixture-test.mjs
           node tests/p0928_collection_v4.mjs

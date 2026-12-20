@@ -35,13 +35,14 @@ function init(core){
  async function rpc(name,args={}){if(!allowed()||navigator.onLine===false)throw Error("P10_ACCESS_OR_NETWORK");const id=owner;const {data:d,error}=await window.customerSupabase.rpc(name,args);if(id!==uid()||!allowed())throw Error("P10_SESSION_CHANGED");if(error)throw Error(error.message);return d}
  // Receipt actions never auto-dispatch from a local capture or contract approval.
  async function receiptAction(receiptId,action){
-  if(busy||pendingChange||view!=="contractsReceipts"||!allowed()||navigator.onLine===false||!detail||!finance)return;
+  if(busy||pendingChange||view!=="contractsReceipts"||!allowed()||navigator.onLine===false||!detail||!finance||!data)return;
   const actor=owner,contractId=detail.contract.id,seq=serial,ds=detailSerial;
   const current=()=>actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&view==="contractsReceipts"&&allowed()&&detail?.contract?.id===contractId;
   const local=finance.dispatch.receipts.find(x=>x.id===receiptId);
-  if(!local||!finance.receipts.some(x=>x.id===receiptId)||!["contract_receipt_status","contract_receipt_send","contract_receipt_recover"].includes(action))return;
+  if(!local||!finance.receipts.some(x=>x.id===receiptId)||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_send","contract_receipt_recover"].includes(action))return;
   if(action==="contract_receipt_send"&&(local.state!=="not_dispatched"||finance.dispatch.ready!==true||data.financial_ready!==true))return;
   if(action==="contract_receipt_recover"&&local.state!=="sent_unknown")return;
+  if(action==="contract_receipt_preflight"&&local.state!=="not_dispatched")return;
   const invoke=async a=>{
    if(!current())throw Error("P10_SESSION_CHANGED");
    const {data:r,error}=await window.customerSupabase.functions.invoke("daftra-execution",{body:{action:a,receiptId}});
@@ -57,10 +58,13 @@ function init(core){
    if(action==="contract_receipt_send"&&status.state==="not_dispatched"&&status.ready===true){
     if(!window.confirm(en()?"Send this recorded receipt to the customer's Daftra account once? This is not a tax invoice or settlement.":"إرسال إثبات القبض المحدد مرة واحدة إلى حساب العميل في دفترة؟ هذا ليس فاتورة ضريبية أو تسوية."))return;
     result=await invoke(action);
+   }else if(action==="contract_receipt_preflight"&&status.state==="not_dispatched"){
+    result=await invoke(action);
+    if(result.diagnostic!==true||result.writeAttempts!==0||result.ready!==false||result.dispatchAllowed!==false||typeof result.remoteChecksPassed!=="boolean")throw Error("P10_RECEIPT_DIAGNOSTIC_READBACK");
    }else if(action==="contract_receipt_recover"&&status.state==="sent_unknown"){
     result=await invoke(action);
    }
-   if(current())notice=(en()?"Receipt status: ":"حالة القبض: ")+result.reason+(en()?" — re-reading local evidence.":" — إعادة قراءة سجل الإثبات.");
+   if(current())notice=(en()?"Receipt status: ":"حالة القبض: ")+result.reason+(result.diagnostic===true?(en()?" — read-only diagnostic; not financial approval.":" — فحص للقراءة فقط، وليس اعتمادًا ماليًا."):(en()?" — re-reading local evidence.":" — إعادة قراءة سجل الإثبات."));
   }catch(e){
    if(current())notice=(en()?"Receipt outcome not confirmed. Check status; do not resend.":"لم تتأكد نتيجة القبض. افحص الحالة ولا تعد الإرسال.")+" · "+String(e.message);
   }finally{
@@ -71,7 +75,7 @@ function init(core){
   }
  }
  const go=k=>window.KYUMNavigation?.open?.(k);
- async function loadDetail(id){const requestView=view,actor=owner,seq=serial,ds=++detailSerial;const [result,f,o,dispatch,valueAmend,settlementEvidence]=await Promise.all([rpc("p10_contract_detail",{p_contract:id}),rpc("p10_contract_financial_read",{p_contract:id}),rpc("p10_contract_operational_read",{p_contract:id}),rpc("p10_receipt_dispatch_read",{p_contract:id}),rpc("p10_contract_value_amend_read",{p_contract:id}),requestView==="contractsSettlements"?rpc("p10_contract_settlement_evidence",{p_contract:id}):Promise.resolve(null)]);if(requestView!==view||actor!==owner||seq!==serial||ds!==detailSerial)return;if(result?.contract?.id!==id||!Array.isArray(result.sessions)||!Array.isArray(result.due_plan)||f?.contract_id!==id||!Array.isArray(f.receipts)||!Array.isArray(f.reviews))throw Error("P10_DETAIL_READBACK");if(o?.contract_id!==id)throw Error("P10_OPERATIONAL_READBACK");if(dispatch?.contract_id!==id||!Array.isArray(dispatch.receipts))throw Error("P10_DISPATCH_READBACK");detailId=id;detail=result;if(requestView==="contractsSettlements"&&(settlementEvidence?.contract_id!==id||settlementEvidence.financial_state!=="review_required"||settlementEvidence.refund_allowed!==false))throw Error("P10_SETTLEMENT_EVIDENCE_READBACK");finance={...f,dispatch,settlementEvidence};if(valueAmend?.contract_id!==id)throw Error('P10_VALUE_AMEND_READBACK');operational={...o,valueAmend};dueRows=result.due_plan.map(x=>({date:x.date,amount:String(x.amount)}));render()}
+ async function loadDetail(id){const requestView=view,actor=owner,seq=serial,ds=++detailSerial;detailId=id;detail=null;finance=null;operational=null;dueRows=null;render();const [result,f,o,dispatch,valueAmend,settlementEvidence]=await Promise.all([rpc("p10_contract_detail",{p_contract:id}),rpc("p10_contract_financial_read",{p_contract:id}),rpc("p10_contract_operational_read",{p_contract:id}),rpc("p10_receipt_dispatch_read",{p_contract:id}),rpc("p10_contract_value_amend_read",{p_contract:id}),requestView==="contractsSettlements"?rpc("p10_contract_settlement_evidence",{p_contract:id}):Promise.resolve(null)]);if(requestView!==view||actor!==owner||actor!==uid()||!allowed()||seq!==serial||ds!==detailSerial)return;if(result?.contract?.id!==id||!Array.isArray(result.sessions)||!Array.isArray(result.due_plan)||f?.contract_id!==id||!Array.isArray(f.receipts)||!Array.isArray(f.reviews))throw Error("P10_DETAIL_READBACK");if(o?.contract_id!==id)throw Error("P10_OPERATIONAL_READBACK");if(dispatch?.contract_id!==id||!Array.isArray(dispatch.receipts)||dispatch.receipts.length!==f.receipts.length||new Set(dispatch.receipts.map(x=>x.id)).size!==dispatch.receipts.length||new Set(f.receipts.map(x=>x.id)).size!==f.receipts.length||f.receipts.some(r=>!dispatch.receipts.some(x=>x.id===r.id&&["not_dispatched","sent_unknown","verified"].includes(x.state))))throw Error("P10_DISPATCH_READBACK");detailId=id;detail=result;if(requestView==="contractsSettlements"&&(settlementEvidence?.contract_id!==id||settlementEvidence.financial_state!=="review_required"||settlementEvidence.refund_allowed!==false))throw Error("P10_SETTLEMENT_EVIDENCE_READBACK");finance={...f,dispatch,settlementEvidence};if(valueAmend?.contract_id!==id)throw Error('P10_VALUE_AMEND_READBACK');operational={...o,valueAmend};dueRows=result.due_plan.map(x=>({date:x.date,amount:String(x.amount)}));render()}
  async function change(kind,input,confirmLabel){
   if(busy||!detail) return;
   if(pendingChange)throw Error(t("uncertain"));
@@ -106,6 +110,7 @@ function init(core){
       const status=button(en()?"Check status":"فحص حالة القبض",()=>receiptAction(r.id,"contract_receipt_status"));
       item.append(status);
       if(state==="not_dispatched"){
+       item.append(button(en()?"Check Daftra readiness (read-only)":"فحص جاهزية دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_preflight")));
        const send=button(en()?"Send receipt to Daftra":"إرسال سند القبض إلى دفترة",()=>receiptAction(r.id,"contract_receipt_send"),true);
        send.disabled=f.dispatch.ready!==true||data.financial_ready!==true;
        item.append(send);
