@@ -16,7 +16,7 @@ begin
  if not found then return jsonb_build_object('request_id',p_request,'kind','ordinary');end if;
  ready:=exists(select 1 from public.p10_session_invoice_gate g where g.singleton and g.ready)
  and exists(select 1 from public.p10_contract_release_gate g where g.singleton and g.financial_ready)
- and not exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=s.contract_id)
+ and not exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=s.contract_id and s.request_id=any(h.request_ids))
  and exists(select 1 from public.customer_contracts c where c.id=s.contract_id and c.status='نشط');
  return jsonb_build_object('request_id',p_request,'kind','contract_credit','invoice_ready',ready,'agreed_value',to_char(s.agreed_value,'FM999999999999990.00'),'contract_number',(select c.contract_number from public.customer_contracts c where c.id=s.contract_id),'ordinal',s.ordinal);
 end $$;
@@ -58,7 +58,7 @@ begin
  if not found then return new;end if;
  if not exists(select 1 from public.p10_session_invoice_gate g where g.singleton and g.ready)
  or not exists(select 1 from public.p10_contract_release_gate g where g.singleton and g.financial_ready)
- or exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=s.contract_id)
+ or exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=s.contract_id and s.request_id=any(h.request_ids))
  or not exists(select 1 from public.customer_contracts c where c.id=s.contract_id and c.status='نشط')
  then raise exception 'P10_SESSION_INVOICE_RELEASE_HOLD' using errcode='23514';end if;
  if new.anchor_visit_id is distinct from s.initial_visit_id or new.visit_ids is distinct from array[s.initial_visit_id]

@@ -34,7 +34,7 @@ begin
  left join public.appointment_cars ca on ca.id=a.appointment_car_id
  left join public.p10_contract_sessions s on s.request_id=r.id
  left join public.customer_contracts c on c.id=s.contract_id
- left join public.p10_contract_operational_holds oh on oh.contract_id=s.contract_id
+ left join public.p10_contract_operational_holds oh on oh.contract_id=s.contract_id and s.request_id=any(oh.request_ids)
  where v.scheduled_date between p_from and p_to and v.scheduled_time is not null
  and public.can_access_installation_request_scope(r.representative_id,v.installation_team_id) is true
  and (s.id is not null or (p_screen='contractsNew' and v.status in ('بانتظار الجدولة','مجدولة','قيد التنفيذ','بانتظار التأكيد')))

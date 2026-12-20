@@ -94,7 +94,7 @@ begin
   union all
   select c.id,c.contract_number,(r.created_at at time zone 'Asia/Riyadh')::date,'open_review',r.id::text from public.p10_contract_settlement_reviews r join public.customer_contracts c on c.id=r.contract_id where r.withdrawn_at is null and r.resolved_at is null
   union all
-  select c.id,c.contract_number,r.scheduled_date,'missed_unstarted',s.id::text from public.p10_contract_sessions s join public.customer_contracts c on c.id=s.contract_id join public.installation_requests r on r.id=s.request_id where c.status='نشط' and r.scheduled_date<today and not exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=c.id) and public.p10_session_unstarted(r.id)
+  select c.id,c.contract_number,r.scheduled_date,'missed_unstarted',s.id::text from public.p10_contract_sessions s join public.customer_contracts c on c.id=s.contract_id join public.installation_requests r on r.id=s.request_id where c.status='نشط' and r.scheduled_date<today and not exists(select 1 from public.p10_contract_operational_holds h where h.contract_id=c.id and s.request_id=any(h.request_ids)) and public.p10_session_unstarted(r.id)
  ), limited as (select * from candidates order by alert_date,kind,id,ref limit 200)
  select jsonb_build_object('as_of',today,'horizon_days',p_days,'total',(select count(*) from candidates),
  'alerts',coalesce((select jsonb_agg(to_jsonb(l) order by l.alert_date,l.kind,l.id,l.ref) from limited l),'[]'::jsonb)) into result;
