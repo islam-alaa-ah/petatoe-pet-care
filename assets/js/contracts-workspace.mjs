@@ -95,7 +95,15 @@ function init(core){
    c.append(row(field(t("start"),p.start_date,v=>set("start_date",v),"date"),field(t("end"),p.end_date,v=>set("end_date",v),"date")));
    c.append(field(t("map"),p.map_url,v=>set("map_url",v),"url"),field(t("notes"),p.notes,v=>set("notes",v)));h.append(c);
   }
-  if(step===1)h.append(card(t("step2"),el("p",t("noReceipt")),el("strong",t("total")+": "+calc())));
+  if(step===1){
+   const rows=p.initial_receipts??(p.initial_receipts=[]);
+   const a=card(t("step2"),el("p",en()?"Leave empty for unpaid contracts. Only actual receipts are recorded locally; no Daftra dispatch in this candidate.":"اترك القائمة فارغة للعقد غير المسدد. أضف المبالغ المستلمة فعليًا فقط؛ تُحفظ كإثبات قبض محلي دون إرسال لدفترة في هذه النسخة."),el("strong",t("total")+": "+calc()));
+   for(const r of rows){
+    const ck=el("input");ck.type="checkbox";ck.checked=r.actual_received===true;ck.addEventListener("change",()=>{r.actual_received=ck.checked;changed()});const ack=el("label");ack.append(ck,el("span",t("actual")));
+    a.append(card(t("receiptEvidence"),row(field(t("amount"),r.amount,v=>{r.amount=v;changed()},"number"),field(t("receiptDate"),r.received_date,v=>{r.received_date=v;changed()},"date"),sel(t("method"),r.method,["cash","bank","card","online","cheque"].map(v=>({value:v,label:t(v)})),v=>{r.method=v;changed()},false)),row(field(t("reference"),r.reference,v=>{r.reference=v;changed()}),field(t("treasury"),r.treasury_label,v=>{r.treasury_label=v;changed()})),ack,button(t("remove"),()=>{p.initial_receipts=rows.filter(x=>x!==r);changed();render()})));
+   }
+   const add=button(en()?"Add actual receipt":"إضافة دفعة مستلمة",()=>{rows.push({id:crypto.randomUUID(),amount:"",received_date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),method:"",reference:"",treasury_label:"",actual_received:false});changed();render()},true);add.disabled=rows.length>=20;a.append(add);h.append(a);
+  }
   if(step===2){
    const c=card(t("step3"),button(t("add"),()=>{p.sessions.push({date:p.start_date,time:"12:00",team_id:"",car_id:"",duration:60,discount:"0.00",services:[],animals:[]});changed();render()},true));
    for(const [i,s] of p.sessions.entries()){
@@ -123,9 +131,13 @@ function init(core){
    }
    h.append(c);
   }
-  if(step===4){let msg=t("notVerified");try{calc();core.validate(p)}catch(e){msg=e.message}const a=card(t("review"),el("p",p.name),el("p",p.start_date+" — "+p.end_date),el("p",t("sessions")+": "+p.sessions.length),el("strong",t("total")+": "+calc()),el("p",msg));const b=button(t("approve"),()=>{throw Error("P10_BOOKING_RELEASE_HOLD")},true);b.disabled=true;a.append(b);h.append(a)}
-  if(step===5)h.append(card(t("step6"),el("p",draft.revision&&!draft.dirty?t("saved"):t("savedFirst")),el("p",draft.id),button(t("contractsList"),()=>go("contractsList"))));
-  const back=button(t("back"),()=>{step--;render()}),next=button(t("next"),()=>{if(step===4){if(!draft.revision||draft.dirty)throw Error(t("savedFirst"));core.validate(p)}step++;render()},true),saveBtn=button(t("save"),save,true);back.disabled=step===0||busy;next.disabled=step===5||busy;saveBtn.disabled=busy;h.append(row(back,saveBtn,next));
+  if(step===4){let msg=t("notVerified"),valid=false,received=0;try{calc();core.validate(p);for(const r of p.initial_receipts??[]){if(!r.actual_received||!r.method||!r.reference.trim()||!r.treasury_label.trim()||core.minor(r.amount)<=0)throw Error("P10_ACTUAL_RECEIPT_REQUIRED");core.date(r.received_date);received+=core.minor(r.amount)}if(received>core.minor(p.expected_total))throw Error("P10_RECEIPT_EXCEEDS_CONTRACT");valid=true}catch(e){msg=e.message}
+   const a=card(t("review"),el("p",p.name),el("p",p.start_date+" — "+p.end_date),el("p",t("sessions")+": "+p.sessions.length),el("strong",t("total")+": "+calc()),el("p",t("declared")+": "+core.decimal(received)),el("p",msg),el("p",en()?"No remote payments are created by this approval.":"هذا الاعتماد لا ينشئ دفعات في دفترة."));
+   const b=button(t("approve"),async()=>{if(busy||!data.booking_ready||draft.dirty||!draft.revision||!valid)return;if(!window.confirm(en()?"Approve contract and create bookings?":"اعتماد العقد وإنشاء المواعيد وحفظ إثباتات القبض إن وجدت؟"))return;const d=draft;busy=true;render();try{const r=await rpc("p10_contract_approve",{p_id:d.id,p_revision:d.revision});if(draft!==d||r?.state!=="approved"||!r.contract_id)throw Error("P10_APPROVAL_READBACK");d.approval=r;step=5;notice=en()?"Contract approved; remote receipts not dispatched.":"تم اعتماد العقد؛ لم ترسل الدفعات إلى دفترة."}catch(e){notice=e.message}finally{busy=false;render()}},true);
+   b.disabled=!data.booking_ready||!valid||!draft.revision||draft.dirty||busy;a.append(b);h.append(a)
+  }
+  if(step===5)h.append(card(t("step6"),el("p",draft.approval?(en()?"Approved locally — no remote receipts":"تم اعتماد العقد محليًا — لم ترسل دفعات"):draft.revision&&!draft.dirty?t("saved"):t("savedFirst")),el("p",draft.approval?.contract_id??draft.id),button(t("contractsList"),()=>go("contractsList"))));
+  const back=button(t("back"),()=>{step--;render()}),next=button(t("next"),()=>{if(step===4){if(!draft.revision||draft.dirty)throw Error(t("savedFirst"));core.validate(p)}step++;render()},true),saveBtn=button(t("save"),save,true);back.disabled=step===0||busy||Boolean(draft.approval);next.disabled=step===5||busy;saveBtn.disabled=busy||Boolean(draft.approval);h.append(row(back,saveBtn,next));
  }
  function render(){
   const h=root();if(!h)return;h.replaceChildren();

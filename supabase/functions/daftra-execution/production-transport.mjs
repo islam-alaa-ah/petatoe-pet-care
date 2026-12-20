@@ -96,6 +96,18 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const x=await request("/api2/invoice_payments.json",{},{oauth:true,postBody:{InvoicePayment:{invoice_id:Number(remoteInvoice),amount:Number(claim.amount),payment_method:claim.method,date:when,transaction_id:claim.reference}},expected:202});
   return id(x.id);
  }
+ // Documented Daftra client-payment endpoints. Read only; auto-allocation and treasury selection
+ // must be verified independently before enabling a POST.
+ async function readClientPaymentDetail(value){
+  const n=id(value),x=await request("/api2/client_payments/"+n+".json",{},{oauth:true}),r=x.data?.ClientPayment;
+  if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.client_id))throw Error("CLIENT_PAYMENT_DETAIL_SCOPE_HOLD");
+  return r;
+ }
+ async function readClientPaymentReference(clientId,reference){
+  const client=id(clientId);
+  if(typeof reference!=="string"||!reference.trim()||reference.length>160)throw Error("CLIENT_PAYMENT_REFERENCE_HOLD");
+  return list("/api2/client_payments.json","ClientPayment",{client_id:client,transaction_id:reference,include_starting_balance:1},true,r=>same(r.client_id,client)&&r.transaction_id===reference,10);
+ }
  async function readInvoicePaymentDetail(value){
   const n=id(value),x=await request("/api2/invoice_payments/"+n+".json",{},{oauth:true}),r=x.data?.InvoicePayment;
   if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.invoice_id))throw Error("PAYMENT_DETAIL_SCOPE_HOLD");
@@ -405,7 +417,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readClientPaymentDetail,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
