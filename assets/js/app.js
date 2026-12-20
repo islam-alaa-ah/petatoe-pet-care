@@ -170,6 +170,10 @@ let editingFollowupId = null;
 let editingQuotationId = null;
 
 const views = {
+  contractsTemplates:document.getElementById('contractsTemplatesView'),
+  contractsSessions:document.getElementById('contractsSessionsView'),
+  contractsReports:document.getElementById('contractsReportsView'),
+  contractsSettings:document.getElementById('contractsSettingsView'),
   contractsDashboard:document.getElementById('contractsDashboardView'),
   contractsNew:document.getElementById('contractsNewView'),
   contractsList:document.getElementById('contractsListView'),
@@ -258,6 +262,10 @@ const SEA_VIBE_PAYROLL_VIEWS = Object.freeze([
 ]);
 
 const pageMeta = {
+  contractsTemplates:["قوالب العقود والباقات","العقود والاشتراكات"],
+  contractsSessions:["متابعة الجلسات","العقود والاشتراكات"],
+  contractsReports:["تقارير العقود","العقود والاشتراكات"],
+  contractsSettings:["إعدادات العقود","العقود والاشتراكات"],
   contractsDashboard:["لوحة تحكم العقود","العقود والاشتراكات"],
   contractsNew:["إنشاء عقد جديد","العقود والاشتراكات"],
   contractsList:["إدارة العقود","العقود والاشتراكات"],
