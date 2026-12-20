@@ -554,3 +554,15 @@ html[data-theme="dark"] .installation-completion-dialog .installation-invoice-no
 @keyframes p0931-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.p0931-live .p0931-running .p0931-dot{animation:none}}
 @media(max-width:700px){.p0931-live .p0931-grid{grid-template-columns:1fr}.p0931-live .p0931-step small{font-size:.72rem}.p0931-live .dialog-actions .p0931-nav{flex:1 1 auto}.p0931-live .p0931-stepper{gap:4px}}
+
+/* P09.31B — shared service/quantity table and real financial progress. */
+.p0931-live .installation-confirmation-service-table{min-width:780px}
+.p0931-live .p0931-executed-input{min-width:68px;max-width:110px;width:100%;text-align:center}
+.p0931-live .p0931-gross-output{font-weight:700;white-space:nowrap}
+.p0931-live .p0931-discount-wrap{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.p0931-live .p0931-discount-wrap label{display:grid;gap:6px}
+.p0931-live .p0931-discount-wrap input[hidden]{display:none!important}
+.p0931-live .p0931-card ul:not(.p0931-timeline){margin:0;padding-inline-start:22px;display:grid;gap:8px}
+.p0931-live .p0931-card .field-hint{overflow-wrap:anywhere}
+.p0931-live .p0931-stepper{position:sticky;top:0;z-index:3;background:var(--surface,var(--surface-soft,#fff));padding-block:10px}
+@media(max-width:700px){.p0931-live .installation-confirmation-service-table-wrap{overflow:auto;max-width:100%}.p0931-live .p0931-discount-wrap{display:grid;grid-template-columns:1fr}.p0931-live .p0931-stepper{padding-block:6px}}
