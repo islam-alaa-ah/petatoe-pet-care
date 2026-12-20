@@ -170,12 +170,12 @@
   // P09.27C: financial completion creates independent warehouse work. This
   // workspace reads verified invoice links only; it cannot post stock.
   const warehouseScreen='daftraInventory', warehouseLimit=50;
-  const warehouseDetailCache=new Map();let warehouseDetailBusy=null,warehouseDetailSerial=0;
+  const warehouseDetailCache=new Map(),warehouseWorkflowCache=new Map();let warehouseDetailBusy=null,warehouseDetailSerial=0,warehouseWorkflowBusy=false,warehouseWorkflowSerial=0;
   let warehouseActive=false,warehouseOwner=null,warehouseSeq=0,warehouseRows=null,warehouseBusy=false,warehouseOffset=0,warehouseError=false;
   const warehouseAuth=()=>window.CustomerAuth?.getState?.();
   const warehouseCan=()=>Boolean(identity()&&warehouseAuth()?.profile?.role==='super_admin'&&window.PermissionEngine?.can?.(warehouseScreen,'view')&&!warehouseAuth()?.offline);
   const warehouseCurrent=(seq,owner)=>warehouseActive&&warehouseSeq===seq&&warehouseOwner===owner&&identity()===owner&&warehouseCan();
-  const warehouseClear=()=>{warehouseSeq++;warehouseDetailSerial++;warehouseDetailCache.clear();warehouseDetailBusy=null;warehouseRows=null;warehouseBusy=false;warehouseError=false;warehouseOffset=0;};
+  const warehouseClear=()=>{warehouseSeq++;warehouseDetailSerial++;warehouseWorkflowSerial++;warehouseDetailCache.clear();warehouseWorkflowCache.clear();warehouseDetailBusy=null;warehouseWorkflowBusy=false;warehouseRows=null;warehouseBusy=false;warehouseError=false;warehouseOffset=0;};
   const warehouseValidRow=r=>r&&typeof r.invoiceNumber==='string'&&/^[A-Za-z0-9/_-]{1,64}$/.test(r.invoiceNumber)&&typeof r.remoteInvoice==='string'&&/^[1-9][0-9]{0,14}$/.test(r.remoteInvoice)&&['2','3'].includes(r.storeId)&&['pending','review_required','posted_verified'].includes(r.dispatchState)&&Array.isArray(r.lines)&&r.lines.length>=1&&r.lines.length<=100&&r.lines.every(l=>l&&typeof l.name==='string'&&/^[1-9][0-9]{0,14}$/.test(l.productId)&&Number.isSafeInteger(l.quantity)&&l.quantity>0);
   const warehouseIssueId=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
   const warehouseDetailNumber=v=>v===null||typeof v==='number'&&Number.isFinite(v);
@@ -187,7 +187,7 @@
     return d.balances.every(b=>ids.has(b.productId)&&Number.isSafeInteger(b.required)&&b.required>0&&warehouseDetailNumber(b.onHand)&&warehouseDetailNumber(b.shortage)&&Array.isArray(b.stores)&&b.stores.length===3&&new Set(b.stores.map(s=>s.storeId)).size===3&&b.stores.every(s=>['1','2','3'].includes(s.storeId)&&warehouseDetailNumber(s.onHand)&&s.available===null));
   }
   async function warehouseDetailLoad(r){
-    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy||warehouseDetailBusy||!warehouseIssueId(r.issueId)||!warehouseRows?.includes(r))return;
+    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy||warehouseDetailBusy||warehouseWorkflowBusy||!warehouseIssueId(r.issueId)||!warehouseRows?.includes(r))return;
     const seq=warehouseSeq,owner=warehouseOwner,serial=++warehouseDetailSerial;warehouseDetailBusy=r.issueId;warehouseDetailCache.delete(r.issueId);warehouseRender();
     try{const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'warehouse_detail',issueId:r.issueId}});
       if(!warehouseCurrent(seq,owner)||serial!==warehouseDetailSerial)return;
@@ -198,7 +198,7 @@
   }
   function warehouseDetailRender(card,r){
     if(!warehouseIssueId(r.issueId))return;
-    const btn=node('button',warehouseDetailBusy===r.issueId?tr('جارٍ الفحص…','Checking…'):tr('فحص إذن الصرف والأرصدة','Check requisition and balances'),'secondary-btn');btn.type='button';btn.disabled=!!warehouseDetailBusy;btn.addEventListener('click',()=>warehouseDetailLoad(r));card.append(btn);
+    const btn=node('button',warehouseDetailBusy===r.issueId?tr('جارٍ الفحص…','Checking…'):tr('فحص إذن الصرف والأرصدة','Check requisition and balances'),'secondary-btn');btn.type='button';btn.disabled=!!warehouseDetailBusy||warehouseWorkflowBusy;btn.addEventListener('click',()=>warehouseDetailLoad(r));card.append(btn);
     const result=warehouseDetailCache.get(r.issueId);if(!result)return;
     if(result.error){card.append(node('p',tr('تعذر الفحص؛ لم يتم تغيير الفاتورة أو المخزون.','Check failed; invoice and inventory were not changed.'),'daftra-settings-status'));return;}
     const d=result.data,states={review_required:tr('تحتاج مراجعة الإذن','Requisition requires review'),posted_verified:tr('الصرف والقيد مطابقان وقت القراءة','Dispatch and journal matched at read time'),posted_review:tr('الإذن معتمد؛ القيد يحتاج تحققًا','Requisition accepted; posting needs verification'),balance_unknown:tr('لم يتم الصرف — الرصيد غير مثبت','Not dispatched — balance unverified'),insufficient_on_hand:tr('لم يتم الصرف — عجز بالرصيد الفعلي','Not dispatched — on-hand shortage'),pending_review:tr('لم يتم الصرف — راجع الرصيد المتاح قبل الاعتماد','Not dispatched — verify available stock before approval')};
@@ -212,6 +212,64 @@
       item.append(node('p',tr('المتاح بعد الحجوزات غير مثبت؛ لا يُعتمد تحويل أو صرف من هذه الأرقام وحدها.','Available after reservations is unverified; these figures alone cannot authorize transfer or dispatch.')));card.append(item);
     }
   }
+  const warehouseEdit=()=>warehouseCan()&&window.PermissionEngine?.can?.(warehouseScreen,'edit')===true;
+  const warehouseActionValid=(a,r)=>a&&warehouseIssueId(a.id)&&['transfer','dispatch'].includes(a.kind)&&['requested','approved','verified','cancelled'].includes(a.state)&&a.plan?.destinationStore===r.storeId&&/^\d{1,15}$/.test(a.plan.requisitionId??'')&&(a.kind==='dispatch'||(['1','2','3'].includes(a.plan.sourceStore)&&a.plan.sourceStore!==r.storeId&&a.reference==='PETATOE-TRANSFER-'+a.id&&Array.isArray(a.plan.lines)&&a.plan.lines.length>=1&&a.plan.lines.length<=100&&a.plan.lines.every(l=>r.lines.some(x=>x.productId===l.productId&&l.quantity<=x.quantity)&&Number.isSafeInteger(l.quantity)&&l.quantity>0)));
+  async function warehouseWorkflowRun(r,action,extra={}){
+    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy||warehouseDetailBusy||warehouseWorkflowBusy||!warehouseIssueId(r.issueId)||!warehouseRows?.includes(r)||action!=='warehouse_workflow'&&!warehouseEdit())return;
+    const seq=warehouseSeq,owner=warehouseOwner,serial=++warehouseWorkflowSerial;warehouseWorkflowBusy=true;warehouseRender();
+    const current=()=>warehouseCurrent(seq,owner)&&serial===warehouseWorkflowSerial&&(action==='warehouse_workflow'||warehouseEdit());
+    try{
+      if(action==='warehouse_approve_action'){
+        const approve=window.DaftraInvoiceWorkspace?.confirm;
+        if(typeof approve!=='function'||!await approve(tr('اعتماد الخطة المحلية فقط؟ يلزم تنفيذ العملية الأصلية في دفترة والتحقق بعدها. لن يتم إرسال أي حركة مخزنية من بيتاتو.','Approve the local plan only? Execute the original action in Daftra and verify afterwards. PETATOE will not send a stock movement.'))||!current())return;
+      }
+      const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action,issueId:r.issueId,...extra}});
+      if(!current())return;
+      if(error||data?.code!=='P0927_WAREHOUSE_WORKFLOW'||data.remoteWriteAllowed!==false||data.writeAttempts!==0)throw Error('warehouse workflow');
+      if(data.state==='review_required'){
+        const prev=warehouseWorkflowCache.get(r.issueId);warehouseWorkflowCache.set(r.issueId,{data:prev?.data??null,error:true});return;
+      }
+      if(!['pending','posted_verified'].includes(data.state)||!Array.isArray(data.actions)||data.actions.length>100||!data.actions.every(a=>warehouseActionValid(a,r)))throw Error('warehouse workflow response');
+      warehouseWorkflowCache.set(r.issueId,{data,error:false});
+      if(data.state==='posted_verified'&&r.dispatchState!=='posted_verified'){warehouseWorkflowBusy=false;await warehouseLoad(warehouseOffset);return;}
+      if(action==='warehouse_verify_transfer'){warehouseDetailCache.delete(r.issueId);}
+    }catch{if(current()){const prev=warehouseWorkflowCache.get(r.issueId);warehouseWorkflowCache.set(r.issueId,{data:prev?.data??null,error:true});}}
+    finally{if(warehouseCurrent(seq,owner)&&serial===warehouseWorkflowSerial){warehouseWorkflowBusy=false;warehouseRender();}}
+  }
+  function warehouseWorkflowRender(card,r){
+    if(!warehouseIssueId(r.issueId))return;
+    const wrap=node('div',undefined,'daftra-settings-actions'),busy=warehouseWorkflowBusy||!!warehouseDetailBusy;
+    const button=(label,action,extra={},disabled=false)=>{const b=node('button',label,'secondary-btn');b.type='button';b.disabled=busy||disabled;b.addEventListener('click',()=>warehouseWorkflowRun(r,action,extra));return b;};
+    wrap.append(button(tr('إجراءات الصرف والتحويل','Dispatch and transfer workflow'),'warehouse_workflow'));card.append(wrap);
+    const result=warehouseWorkflowCache.get(r.issueId);if(!result)return;
+    if(result.error)card.append(node('p',tr('لم يكتمل الإجراء المحلي أو التحقق. أعد قراءة الحالة؛ لا تكرر أي حركة في دفترة.','Local action or verification did not complete. Refresh state; do not repeat a Daftra movement.'),'daftra-settings-status'));
+    const data=result.data;if(!data)return;
+    const active=data.actions.find(a=>['requested','approved'].includes(a.state));
+    const d=warehouseDetailCache.get(r.issueId)?.data,edit=warehouseEdit();
+    const states={requested:tr('بانتظار الموافقة المحلية','Awaiting local approval'),approved:tr('خطة معتمدة — بانتظار التنفيذ في دفترة','Approved plan — awaiting Daftra execution'),verified:tr('تم التحقق من الحركة والقيد','Movement and journal verified'),cancelled:tr('ملغى قبل الاعتماد','Cancelled before approval')};
+    const names={'1':tr('الرئيسي','Main'),'2':'VAN A','3':'VAN B'};
+    card.append(node('p',tr('اعتماد الخطة داخل بيتاتو لا ينفذ أي حركة في دفترة. التنفيذ المباشر غير مفعّل؛ نفذ الإجراء الأصلي من دفترة بعد التحقق من المتاح، ثم تحقق من النتيجة هنا.','Local plan approval does not move stock in Daftra. Direct execution is disabled; use the original Daftra action after checking available stock, then verify here.'),'section-note'));
+    if(active){
+      const item=node('article',undefined,'daftra-foundation-card');item.append(node('h4',active.kind==='transfer'?tr('طلب تحويل مخزني','Transfer request'):tr('طلب اعتماد إذن الصرف الأصلي','Original dispatch request')),stateRow(tr('الحالة','Status'),states[active.state],'warn'),stateRow(tr('إذن الصرف الأصلي','Original requisition'),active.plan.requisitionId,'unknown'));
+      if(active.kind==='transfer'){item.append(stateRow(tr('من مخزن','From'),names[active.plan.sourceStore],'unknown'),stateRow(tr('إلى مخزن','To'),names[active.plan.destinationStore],'unknown'));
+        const list=node('ul');for(const l of active.plan.lines)list.append(node('li',(r.lines.find(x=>x.productId===l.productId)?.name||l.productId)+' × '+String(l.quantity)));item.append(list);}
+      if(active.state==='requested'&&edit){item.append(button(tr('اعتماد الخطة المحلية','Approve local plan'),'warehouse_approve_action',{actionId:active.id}),button(tr('إلغاء الطلب قبل الاعتماد','Cancel unapproved request'),'warehouse_cancel_action',{actionId:active.id}));}
+      if(active.state==='approved'){
+        if(active.kind==='transfer'){const ref=node('p',tr('استخدم هذا المرجع كاملاً في ملاحظات إذن التحويل مرة واحدة فقط: ','Use this exact reference once in the transfer requisition notes: ')+active.reference);item.append(ref);}
+        const link=node('a',tr('فتح حساب دفترة','Open Daftra account'),'secondary-btn');link.href='https://petatoecare.daftra.com/';link.target='_blank';link.rel='noopener noreferrer';item.append(link);
+        if(edit)item.append(button(active.kind==='transfer'?tr('تحقق من التحويل والقيد','Verify transfer and journal'):tr('تحقق من الصرف والقيد','Verify dispatch and journal'),active.kind==='transfer'?'warehouse_verify_transfer':'warehouse_verify_dispatch',active.kind==='transfer'?{actionId:active.id}:{}));
+      }card.append(item);
+    }else if(data.state!=='posted_verified'&&edit){
+      if(d?.state==='insufficient_on_hand'){
+        for(const source of ['1','2','3'].filter(s=>s!==r.storeId&&d.balances.some(b=>b.shortage>0&&Number.isSafeInteger(b.stores.find(x=>x.storeId===s)?.onHand)&&b.stores.find(x=>x.storeId===s).onHand>0))){
+          card.append(button(tr('طلب تحويل من ','Request transfer from ')+names[source],'warehouse_request_transfer',{sourceStore:source}));
+        }
+      }else if(d?.state==='pending_review')card.append(button(tr('طلب اعتماد إذن الصرف الأصلي','Request original requisition approval'),'warehouse_request_dispatch'));
+      else card.append(node('p',tr('أعد فحص الإذن والأرصدة لتحديد الإجراء المناسب.','Check the requisition and balances again before choosing an action.')));
+      card.append(button(tr('تحقق من صرف تم في دفترة','Verify dispatch already done in Daftra'),'warehouse_verify_dispatch'));
+    }
+    const history=data.actions.filter(a=>['verified','cancelled'].includes(a.state));if(history.length){const list=node('ul');for(const a of history)list.append(node('li',(a.kind==='transfer'?tr('تحويل','Transfer'):tr('صرف','Dispatch'))+' — '+states[a.state]+(a.remoteRequisition?' — '+a.remoteRequisition:'')));card.append(list);}
+  }
   function warehouseRender(){
     const host=$('daftraInventoryWorkspace');if(!host)return;
     host.replaceChildren();host.hidden=!warehouseActive||warehouseOwner!==identity()||!warehouseCan();if(host.hidden)return;
@@ -220,7 +278,7 @@
     const button=(label,fn,disabled=false)=>{const b=node('button',label,'secondary-btn');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;};
     actions.append(button(tr('تحديث','Refresh'),()=>warehouseLoad(warehouseOffset),warehouseBusy));
     host.append(title,node('p',tr('إصدار الفاتورة مستقل عن الصرف. تظهر هنا الفواتير المرتبطة التي تحتوي أصنافًا مخزنية فقط. حالة القائمة كما رُصدت عند الربط؛ استخدم فحص إذن الصرف والأرصدة لقراءة دفترة مباشرة.','Invoicing is independent of warehouse dispatch. Only linked invoices containing stock items appear here. The list shows status observed at linking; check requisition and balances to read Daftra directly.'),'section-note'),actions);
-    const status=node('p',warehouseBusy?tr('جارٍ تحميل الفواتير…','Loading invoices…'):warehouseError?tr('تعذر قراءة الفواتير. أعد المحاولة.','Could not read invoices. Try again.'):warehouseRows?.length===0?tr('لا توجد فواتير مخزنية مرتبطة في هذه الصفحة.','No linked stock invoices on this page.'):tr('الصرف والتحويل من هذه الشاشة غير مفعّلين بعد.','Dispatch and transfer actions are not enabled yet.'),'daftra-settings-status');status.setAttribute('role','status');host.append(status);
+    const status=node('p',warehouseBusy?tr('جارٍ تحميل الفواتير…','Loading invoices…'):warehouseError?tr('تعذر قراءة الفواتير. أعد المحاولة.','Could not read invoices. Try again.'):warehouseRows?.length===0?tr('لا توجد فواتير مخزنية مرتبطة في هذه الصفحة.','No linked stock invoices on this page.'):tr('طلبات واعتمادات محلية والتحقق من دفترة؛ الإرسال المباشر غير مفعّل.','Local requests, approvals and Daftra verification; direct dispatch disabled.'),'daftra-settings-status');status.setAttribute('role','status');host.append(status);
     if(warehouseBusy||warehouseError||!warehouseRows)return;
     const grid=node('div',undefined,'daftra-foundation-grid');
     const labels={pending:tr('لم يتم الصرف','Not dispatched'),review_required:tr('حالة الصرف تحتاج مراجعة','Dispatch needs review'),posted_verified:tr('تم الصرف — متحقق','Dispatched — verified')};
@@ -235,6 +293,7 @@
       if(r.requisitionId)card.append(stateRow(tr('إذن الصرف','Requisition'),String(r.requisitionId),'unknown'));
       if(r.stockJournalId)card.append(stateRow(tr('قيد المخزون','Stock journal'),String(r.stockJournalId),'unknown'));
       warehouseDetailRender(card,r);
+      warehouseWorkflowRender(card,r);
       grid.append(card);
     }
     host.append(grid);
@@ -243,7 +302,7 @@
   }
   async function warehouseLoad(offset=0){
     if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy)return;
-    const seq=++warehouseSeq,owner=warehouseOwner;warehouseDetailSerial++;warehouseDetailCache.clear();warehouseDetailBusy=null;warehouseRows=null;warehouseError=false;warehouseBusy=true;warehouseOffset=offset;warehouseRender();
+    const seq=++warehouseSeq,owner=warehouseOwner;warehouseDetailSerial++;warehouseWorkflowSerial++;warehouseDetailCache.clear();warehouseWorkflowCache.clear();warehouseDetailBusy=null;warehouseWorkflowBusy=false;warehouseRows=null;warehouseError=false;warehouseBusy=true;warehouseOffset=offset;warehouseRender();
     try{const {data,error}=await window.customerSupabase.rpc('daftra_p0927_inventory_workspace',{p_limit:warehouseLimit,p_offset:offset});
       if(!warehouseCurrent(seq,owner))return;
       if(error||data?.code!=='P0927_INVENTORY_WORKSPACE'||data.writeAllowed!==false||data.limit!==warehouseLimit||data.offset!==offset||!Array.isArray(data.rows)||data.rows.length>warehouseLimit||!data.rows.every(warehouseValidRow))throw Error('warehouse read');

@@ -34,6 +34,15 @@ const accounts={cost:account('911','sales_cost',0,70),store:account('912','store
 const j={id:'901',entity_type:'requisition',entity_id:'501',branch_id:1,is_automatic:1,draft:0,date:day,currency_code:'SAR',currency_rate:1,total_debit:10,total_credit:10,currency_debit:10,currency_credit:10,JournalTransaction:[{id:'921',subkey:'account',journal_id:'901',journal_account_id:'911',currency_code:'SAR',currency_rate:1,debit:10,credit:0,currency_debit:10,currency_credit:0},{id:'922',subkey:'store',journal_id:'901',journal_account_id:'912',currency_code:'SAR',currency_rate:1,debit:0,credit:10,currency_debit:0,currency_credit:10}]};
 const readback={expected:{branchId:'1',invoiceId:'401',storeId:'2',executionDate:day,lines},invoice,requisitions:{complete:true,storeId:'2',rows:[req]},movements:{complete:true,storeId:'2',rows:[move]},journals:{complete:true,rows:[j]},accounts};
 const chain=verifyStockReadback(readback);check(chain.stockEvidenceMatched,true,'stock chain');check(chain.cost,'10.00','stock cost');
+// Independent posting date must agree across the accepted requisition, every
+// movement and the stock journal; the invoice date is never rewritten.
+const delayed=clone(readback);delayed.expected.invoiceDate=day;delayed.expected.postingDate='2026-12-21';
+delayed.requisitions.rows[0].date='2026-12-21';delayed.movements.rows[0].received_date='2026-12-21';delayed.journals.rows[0].date='2026-12-21';
+check(verifyStockReadback(delayed).stockEvidenceMatched,true,'deferred dispatch independent posting date');
+check(verifyStockReadback(delayed).postingDate,'2026-12-21','actual recorded posting day');
+const wrongDay=clone(delayed);wrongDay.journals.rows[0].date=day;check(verifyStockReadback(wrongDay).stockEvidenceMatched,false,'deferred journal day mismatch');
+const wrongMoveDay=clone(delayed);wrongMoveDay.movements.rows[0].received_date=day;check(verifyStockReadback(wrongMoveDay).stockEvidenceMatched,false,'deferred movement day mismatch');
+const beforeInvoice=clone(delayed);beforeInvoice.expected.postingDate='2026-12-19';check(verifyStockReadback(beforeInvoice).stockEvidenceMatched,false,'posting cannot precede invoice');
 for(const [label,mutate] of [
  ['duplicate requisition',x=>x.requisitions.rows.push({...req,id:'502'})],
  ['duplicate movement',x=>x.movements.rows.push({...move,id:'702'})],

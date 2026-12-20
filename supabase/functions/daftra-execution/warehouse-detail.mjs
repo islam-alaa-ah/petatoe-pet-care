@@ -11,7 +11,7 @@ const uniq=a=>Array.isArray(a)&&a.every(x=>id(String(x?.id)))&&new Set(a.map(x=>
 const agg=(a,key,quantity)=>{const m=new Map();for(const x of a){const k=String(key(x)),n=Number(quantity(x));m.set(k,(m.get(k)||0)+n);}return m;};
 const same=(a,b)=>a.size===b.size&&[...a].every(([k,v])=>b.get(k)===v);
 const stop=reason=>({code:'P0927_WAREHOUSE_DETAIL',state:'review_required',reason,writeAllowed:false,writeAttempts:0});
-export async function readWarehouseDetail(scope,ports){
+export async function readWarehouseDetail(scope,ports,{internal=false}={}){
  try{
   const i=scope?.intent,ls=i?.lines;
   if(scope?.code!=='P0927_INVENTORY_SCOPE'||scope.writeAllowed!==false||!uuid(scope.issueId)||!id(scope.remoteInvoice)||!day(scope.invoiceDate)||typeof scope.invoiceNumber!=='string'||!['2','3'].includes(scope.storeId)||i?.branchId!=='1'||i.storeId!==scope.storeId||!['1:2','2:3'].includes(i.sourceId+':'+i.storeId)||!/^PETATOE-[a-f0-9]{64}$/.test(i.reference??'')||!Array.isArray(ls)||!ls.length||ls.length>100||ls.some(l=>!id(l.productId)||!qty(l.quantity)||typeof l.stock!=='boolean'||!Object.hasOwn(l,'approvedUnitBasis')))return stop('WAREHOUSE_SCOPE_HOLD');
@@ -29,10 +29,11 @@ export async function readWarehouseDetail(scope,ports){
   const delivery=String(inv.requisition_delivery_status),status=String(r.status);
   const base={code:'P0927_WAREHOUSE_DETAIL',issueId:scope.issueId,remoteInvoice:scope.remoteInvoice,storeId:scope.storeId,requisitionId:String(r.id),deliveryStatus:delivery,requisitionStatus:status,writeAllowed:false,writeAttempts:0};
   if(status==='3'&&delivery==='1'){
-   // Preserve the existing strict same-date verifier; a different dispatch date
-   // requires separate date evidence, not a guessed COGS posting.
-   let chain=null;try{const evidence=await ports.chain(scope.remoteInvoice,scope.storeId);chain=verifyStockReadback({expected:{branchId:'1',invoiceId:scope.remoteInvoice,storeId:scope.storeId,executionDate:scope.invoiceDate,lines:ls},invoice:inv,...evidence});}catch{}
-   return {...base,state:chain?.stockEvidenceMatched===true&&chain.requisitionId===String(r.id)?'posted_verified':'posted_review',reason:chain?.reason??'STOCK_CHAIN_UNVERIFIED',stockJournalId:chain?.stockEvidenceMatched===true?chain.journalId:null,balances:[]};
+   // The accounting posting day is read from the accepted requisition, then
+   // independently matched against every stock movement and the stock journal.
+   let chain=null;try{const evidence=await ports.chain(scope.remoteInvoice,scope.storeId);const postingDate=date(r.date);if(day(postingDate)&&postingDate>=scope.invoiceDate)chain=verifyStockReadback({expected:{branchId:'1',invoiceId:scope.remoteInvoice,storeId:scope.storeId,executionDate:scope.invoiceDate,invoiceDate:scope.invoiceDate,postingDate,lines:ls},invoice:inv,...evidence});}catch{}
+   const matched=chain?.stockEvidenceMatched===true&&chain.requisitionId===String(r.id);
+   return {...base,state:matched?'posted_verified':'posted_review',reason:chain?.reason??'STOCK_CHAIN_UNVERIFIED',stockJournalId:matched?chain.journalId:null,postingDate:matched?chain.postingDate:null,balances:[],...(internal&&matched?{proof:{remoteInvoice:scope.remoteInvoice,storeId:scope.storeId,requisitionId:chain.requisitionId,stockJournalId:chain.journalId,postingDate:chain.postingDate,stockCost:chain.cost,movementIds:chain.movementIds,stockLines:chain.stockLines}}:{})};
   }
   if(status!=='1'||delivery!=='3')return {...base,state:'review_required',reason:'WAREHOUSE_DELIVERY_CONFLICT',balances:[]};
   const ids=[...stock.keys()],stores=['1','2','3'];

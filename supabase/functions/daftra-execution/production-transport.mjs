@@ -242,8 +242,10 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  async function readInvoiceRequisitions(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId);
   if(!["2","3"].includes(store))throw Error("WAREHOUSE_STORE_SCOPE");
-  const rows=await readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>String(r.store_id)===store||String(r.type)==="3"&&String(r.to_store_id)===store);
-  const candidates=rows.filter(r=>String(r.order_id)===inv&&String(r.order_type)==="3");
+  const scanned=await Promise.all(["1","2","3"].map(s=>readStockPages("/api2/requisitions","Requisition",{store_id:s,summary:1},20,r=>String(r.store_id)===s||String(r.type)==="3"&&String(r.to_store_id)===s)));
+  const rows=scanned[Number(store)-1];
+  const candidates=scanned.flatMap(a=>a.filter(r=>String(r.order_id)===inv&&String(r.order_type)==="3"));
+  if(candidates.some(r=>String(r.store_id)!==store)||candidates.length>1)throw Error("WAREHOUSE_CROSS_STORE_CONFLICT");
   if(candidates.length===1){
    const n=id(candidates[0].id),detail=await request("/api2/requisitions/"+n+".json",{},{oauth:true}),r=detail.data?.Requisition;
    if(!r||!same(r.id,n)||!same(r.order_id,inv)||!same(r.store_id,store)||!same(r.branch_id,1)||String(r.order_type)!=="3"||String(r.status)!==String(candidates[0].status)||String(r.type)!==String(candidates[0].type))throw Error("WAREHOUSE_REQUISITION_CHANGED");
@@ -251,6 +253,19 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    rows[rows.findIndex(x=>same(x.id,n))]=r;
   }
   return {complete:true,storeId:store,rows};
+ }
+ async function readWarehouseTransfer(reference,sourceId,destinationId){
+  const source=id(sourceId),destination=id(destinationId);
+  if(source===destination||!["1","2","3"].includes(source)||!["2","3"].includes(destination)||!/^PETATOE-TRANSFER-[a-f0-9-]{36}$/.test(reference))throw Error("TRANSFER_SCOPE");
+  const cover=await Promise.all(["1","2","3"].map(s=>readStockCoverage(s)));
+  const byId=new Map();for(const c of cover)for(const r of c.requisitions.rows){if(String(r.notes??"").trim()!==reference)continue;const key=id(r.id);if(byId.has(key)){const old=byId.get(key);if(["id","branch_id","store_id","to_store_id","type","order_type","status","date","notes"].some(k=>String(old[k])!==String(r[k])))throw Error("TRANSFER_READ_CHANGED");}else byId.set(key,r);}
+  if(byId.size!==1)return {complete:true,count:byId.size};
+  const header=[...byId.values()][0],n=id(header.id);
+  const detail=await request("/api2/requisitions/"+n+".json",{},{oauth:true}),r=detail.data?.Requisition;
+  if(!r||["id","branch_id","store_id","to_store_id","type","order_type","status","date","notes"].some(k=>String(r[k])!==String(header[k])))throw Error("TRANSFER_READ_CHANGED");
+  if(Object.hasOwn(detail.data,"RequisitionItem")){if(Object.hasOwn(r,"RequisitionItem"))throw Error("TRANSFER_ASSOCIATION");r.RequisitionItem=detail.data.RequisitionItem;}
+  const [journals,sa,da]=await Promise.all([readJournalHeaders("requisition",n),readAccountsByEntity("store",source),readAccountsByEntity("store",destination)]);
+  return {complete:true,count:1,requisition:r,movements:cover.flatMap(c=>c.movements.rows),journals,accounts:{source:sa.rows?.length===1?sa.rows[0]:null,destination:da.rows?.length===1?da.rows[0]:null}};
  }
  async function readStockChain(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId),coverage=await readStockCoverage(store);
@@ -310,7 +325,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

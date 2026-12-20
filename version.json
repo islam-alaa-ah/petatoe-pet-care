@@ -1,15 +1,15 @@
 {
-  "version": "18.56.175",
-  "build": 185775,
+  "version": "18.56.176",
+  "build": 185776,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "فحص إذن الصرف والأرصدة",
-  "titleEn": "Warehouse requisition and balance review",
+  "title": "اعتماد ومطابقة الصرف والتحويل",
+  "titleEn": "Warehouse approval and reconciliation",
   "notes": [
-    "قراءة الإذن الأصلي والرصيد الفعلي بالمخازن من شاشة الصرف. اعتماد الصرف والتحويل غير مفعّلين بعد."
+    "طلبات تحويل وصرف واعتماد محلي ومطابقة مستقلة للإذن والحركة والقيد. التنفيذ المباشر في دفترة غير مفعّل."
   ],
   "notesEn": [
-    "Read the original requisition and on-hand balances from the warehouse screen. Dispatch and transfer approval are not enabled yet."
+    "Local warehouse requests and approvals, independent requisition, movement and journal reconciliation. Direct Daftra execution remains disabled."
   ],
-  "cacheToken": "petatoe-pwa-18-56-175-warehouse-detail"
+  "cacheToken": "petatoe-pwa-18-56-176-warehouse-workflow"
 }
