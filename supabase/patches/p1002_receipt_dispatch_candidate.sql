@@ -25,7 +25,7 @@ revoke all on public.p10_receipt_dispatch_gate,public.p10_receipt_routes,public.
 create function public.p10_receipt_dispatch_claim(p_receipt uuid,p_plan jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare e public.p10_contract_receipt_evidence%rowtype; d public.p10_receipt_dispatch%rowtype;
- r public.p10_receipt_routes%rowtype; client_id bigint; expected jsonb; token uuid;
+ r public.p10_receipt_routes%rowtype; client_id bigint; expected jsonb; token uuid; contract_no text;
 begin
  if p_receipt is null or p_plan is null or jsonb_typeof(p_plan)<>'object' then raise exception 'P10_DISPATCH_INVALID';end if;
  perform pg_advisory_xact_lock(hashtextextended('P10_DISPATCH:'||p_receipt::text,0));
@@ -37,12 +37,13 @@ begin
   return jsonb_build_object('kind',case when d.state='verified' then 'verified' else 'unknown' end,'remoteId',d.remote_id,'claimToken',d.claim_token);
  end if;
  if not exists(select 1 from public.p10_receipt_dispatch_gate where singleton and ready) or not exists(select 1 from public.p10_contract_release_gate where singleton and financial_ready) then return jsonb_build_object('kind','held');end if;
- if not exists(select 1 from public.customer_contracts c where c.id=e.contract_id and c.customer_id=e.customer_id and c.status in ('نشط','منتهي')) then raise exception 'P10_DISPATCH_CONTRACT_HOLD';end if;
+ select c.contract_number into contract_no from public.customer_contracts c where c.id=e.contract_id and c.customer_id=e.customer_id and c.status in ('نشط','منتهي') for share;
+ if not found or coalesce(contract_no,'') !~ '^[A-Za-z0-9/_-]{1,64}$' then raise exception 'P10_DISPATCH_CONTRACT_HOLD';end if;
  select * into r from public.p10_receipt_routes x where x.method=e.method and x.treasury_label=e.treasury_label and x.approved for share;
  if not found then raise exception 'P10_DISPATCH_ROUTE_HOLD';end if;
  select l.daftra_id into strict client_id from public.daftra_customer_links l where l.crm_id=e.customer_id and l.branch_id=r.branch_id for share;
  if client_id is null or client_id<=0 then raise exception 'P10_DISPATCH_CLIENT_HOLD';end if;
- expected:=jsonb_build_object('branch_id',r.branch_id,'client_id',client_id,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method',r.remote_method,'treasury_id',r.treasury_id,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','PETATOE-P10:'||e.id::text);
+ expected:=jsonb_build_object('branch_id',r.branch_id,'client_id',client_id,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method',r.remote_method,'treasury_id',r.treasury_id,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','دفعة على حساب العقد رقم '||contract_no||' | PETATOE-P10:'||e.id::text);
  if expected is distinct from p_plan then raise exception 'P10_DISPATCH_PLAN_MISMATCH';end if;
  token:=gen_random_uuid();
  insert into public.p10_receipt_dispatch(receipt_id,route_id,route_revision,plan,state,claim_token) values(e.id,r.id,r.revision,expected,'sent_unknown',token);

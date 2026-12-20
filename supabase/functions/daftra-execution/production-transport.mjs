@@ -1,3 +1,4 @@
+import {collectionReferenceMatches} from './p10-document-notes.mjs';
 import {normalizeAdvanceReport} from './p10-advance-report.mjs';
 import {validateCorrectionClaim} from './correction-refund.mjs';
 import {parseCustomerCoveragePage} from './appointment-preflight.mjs';
@@ -141,7 +142,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    if(!Array.isArray(plan.paymentEvents)||plan.paymentEvents.length>20||new Set(plan.paymentEvents.map(e=>e.reference)).size!==plan.paymentEvents.length||plan.paymentEvents.some(e=>!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(e.reference??'')))throw Error("REFERENCE_HOLD");
    const invoices=await list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes"),10);
    const payments=[];for(let n=0;n<plan.paymentEvents.length;n+=4){const rows=await Promise.all(plan.paymentEvents.slice(n,n+4).map(e=>list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:e.reference},true,r=>r.transaction_id===e.reference&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))));payments.push(...rows.flat());}
-   return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
+   return {invoices:invoices.filter(r=>collectionReferenceMatches(r,i.reference)),payments};
   }
   if(!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(p?.reference??""))throw Error("REFERENCE_HOLD");
   const [invoices,payments]=await Promise.all([

@@ -191,4 +191,31 @@ for(const mod of [x=>x.amount='300.00',x=>x.amount='0.00',x=>x.date='2026-12-19'
  const z=laterFlow({conflict:true});eq((await z.run()).data.reason,'LATER_RECONCILE_ONLY');eq(z.counts(),'1,0,0');
 }
 
+// Contract invoice descriptions keep the canonical reference and zero receipts.
+{
+ const z=fixture([]),meta={contractNumber:'CTR-2026-EXAMPLE',ordinal:2,sessionCount:6};
+ const oldPayload=buildDynamicPayload(z.snap,issue).body;
+ z.plan.intent.contractSession=meta;
+ const body=buildDynamicPayload(z.snap,issue).body;
+ eq(body.Invoice.notes,z.plan.intent.reference+' | جلسة 2 من 6 — من العقد رقم CTR-2026-EXAMPLE');
+ eq(body.Invoice.po_number,oldPayload.Invoice.po_number);
+ eq(JSON.stringify(body.InvoiceItem),JSON.stringify(oldPayload.InvoiceItem));
+ eq(Object.hasOwn(body,'Payment'),false);
+ eq(JSON.stringify({...body.Invoice,notes:oldPayload.Invoice.notes}),JSON.stringify(oldPayload.Invoice));
+ eq(verifyCollectionDocuments(z.snap,z.inv,[]),null);
+ z.inv.notes=body.Invoice.notes;
+ eq(!!verifyCollectionDocuments(z.snap,z.inv,[]),true);
+ eq((await makeOperationEvidence(z.snap,ports(z,true),{remoteId:'401'})).reason,'REMOTE_PROOF_MATCH');
+ eq(verifyCollectionDocuments(z.snap,{...z.inv,notes:body.Invoice.notes.replace('EXAMPLE','OTHER')},[]),null);
+ for(const invalid of [{...meta,ordinal:0},{...meta,sessionCount:1},{...meta,contractNumber:'BAD | REF'},{...meta,extra:1},null]){const q=clone(z.snap);q.plan.intent.contractSession=invalid;throws(()=>buildDynamicPayload(q,issue));}
+ const paid=fixture([100]);paid.plan.intent.contractSession=meta;throws(()=>buildDynamicPayload(paid.snap,issue));
+ // A prior known contract invoice must match its immutable stored description.
+ const prev={...z.inv,id:'399',po_number:'PETATOE-'+'b'.repeat(64),notes:'PETATOE-'+'b'.repeat(64)+' | جلسة 1 من 6 — من العقد رقم CTR-2026-EXAMPLE'};
+ const k={id:'399',reference:prev.po_number,day:issueDate,gross:'287.50',contractSession:{...meta,ordinal:1}};
+ const pre=patch=>makeOperationEvidence(z.snap,{...ports(z),knownCustomerDocuments:()=>({invoices:[k],payments:[]}),documents:()=>({invoices:[prev],payments:[]}),...patch},{absence:true});
+ eq((await pre({})).reason,'PRE_SEND_MATCH');
+ eq((await pre({documents:()=>({invoices:[{...prev,notes:prev.po_number}],payments:[]})})).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+ eq((await pre({documents:()=>({invoices:[{...prev,notes:prev.notes.replace('EXAMPLE','OTHER')}],payments:[]})})).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+}
+console.log('P10_CONTRACT_DOCUMENT_NOTES_JS_FIXTURE_PASS');
 console.log('P0928 collection '+count+' PASS');

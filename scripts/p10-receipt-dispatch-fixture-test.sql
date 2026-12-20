@@ -7,7 +7,7 @@ begin
  select * into strict e from public.p10_contract_receipt_evidence order by recorded_at,id limit 1;
  insert into public.daftra_customer_links values(e.customer_id,123,1);
  insert into public.p10_receipt_routes(method,treasury_label,branch_id,treasury_id,remote_method,revision,approved) values(e.method,e.treasury_label,1,77,'bank',1,true);
- plan:=jsonb_build_object('branch_id',1,'client_id',123,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method','bank','treasury_id',77,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','PETATOE-P10:'||e.id::text);
+ plan:=jsonb_build_object('branch_id',1,'client_id',123,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method','bank','treasury_id',77,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','دفعة على حساب العقد رقم '||(select c.contract_number from public.customer_contracts c where c.id=e.contract_id)||' | PETATOE-P10:'||e.id::text);
  if has_function_privilege('authenticated','public.p10_receipt_dispatch_claim(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.p10_receipt_dispatch_verify(uuid,uuid,jsonb)','EXECUTE') or not has_function_privilege('service_role','public.p10_receipt_dispatch_claim(uuid,jsonb)','EXECUTE') then raise exception 'P10_DISPATCH_GRANT_WRONG';end if;
  got:=public.p10_receipt_dispatch_claim(e.id,plan);
  if got->>'kind'<>'held' or exists(select 1 from public.p10_receipt_dispatch) then raise exception 'P10_DISPATCH_GATE_WRONG';end if;
@@ -18,6 +18,7 @@ begin
  execute format('alter table public.p10_contract_release_gate drop constraint %I',ck);
  update public.p10_contract_release_gate set financial_ready=true;
  begin perform public.p10_receipt_dispatch_claim(e.id,plan||jsonb_build_object('client_id',999));raise exception 'EXPECTED_MISMATCH';exception when others then if sqlerrm<>'P10_DISPATCH_PLAN_MISMATCH' then raise;end if;end;
+ begin perform public.p10_receipt_dispatch_claim(e.id,plan||jsonb_build_object('notes','دفعة على حساب العقد رقم WRONG | PETATOE-P10:'||e.id::text));raise exception 'EXPECTED_CONTRACT_NOTE';exception when others then if sqlerrm<>'P10_DISPATCH_PLAN_MISMATCH' then raise;end if;end;
  got:=public.p10_receipt_dispatch_claim(e.id,plan);token:=(got->>'claimToken')::uuid;
  if got->>'kind'<>'fresh' or token is null then raise exception 'P10_DISPATCH_FRESH_WRONG';end if;
  got:=public.p10_receipt_dispatch_claim(e.id,plan);

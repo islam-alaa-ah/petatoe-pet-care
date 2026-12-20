@@ -99,3 +99,18 @@ begin
  insert into public.installation_execution_visit_services(visit_id,request_service_id,scheduled_quantity) select v.id,s.id,s.quantity from public.installation_execution_visits v join public.installation_request_services s on s.installation_request_id=v.installation_request_id where v.installation_request_id=p_request_id;
  return query select p_request_id,'FIXTURE-'||p_request_id::text;
 end $$;
+
+-- Synthetic P09 builder and proven-known-doc port for description regression; not production functions.
+create table public.daftra_p0906_operation_ledger(id uuid primary key default gen_random_uuid(),remote_id bigint,state text,plan jsonb);
+create function petatoe_p0913.build_collection_plan(p_issue uuid,p_request uuid,p_visit uuid,p_visits uuid[],s jsonb,p_hash text) returns jsonb language plpgsql stable set search_path='' as $$
+begin
+ return jsonb_build_object('requestId',p_request,'anchorVisitId',p_visit,'issueRequestId',p_issue,'snapshotSha256',p_hash,'intent',jsonb_build_object('roundingContract','EXPANDED_COLLECTION_V4','reference','PETATOE-'||repeat('a',64),'gross',s->>'gross','collected',s->>'collected','outstanding',s->>'outstanding'),'paymentEvents',s->'paymentEvents');
+end $$;
+revoke all on function petatoe_p0913.build_collection_plan(uuid,uuid,uuid,uuid[],jsonb,text) from public,anon,authenticated,service_role;
+create function public.daftra_p0930_known_customer_documents(p_actor uuid,p_issue uuid,p_revision bigint) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if not exists(select 1 from public.user_profiles x where x.id=p_actor and x.is_active and x.role='super_admin') then raise exception 'P0930_DENIED' using errcode='42501';end if;
+ return jsonb_build_object('invoices',coalesce((select jsonb_agg(jsonb_build_object('id',l.remote_id::text,'reference',l.plan#>>'{intent,reference}')) from public.daftra_p0906_operation_ledger l where l.state='complete'),'[]'::jsonb),'payments','[]'::jsonb);
+end $$;
+revoke all on function public.daftra_p0930_known_customer_documents(uuid,uuid,bigint) from public,anon,authenticated,service_role;
+grant execute on function public.daftra_p0930_known_customer_documents(uuid,uuid,bigint) to service_role;
