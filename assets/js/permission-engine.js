@@ -109,6 +109,11 @@
       if (!key) return false;
       const source = legacyPermissions();
       if (!source) return false;
+      // P10: only scoped read-only session calendar is released to non-admin roles.
+      if (["contractsDashboard","contractsNew","contractsList","contractsTemplates","contractsSessions","contractsReceipts","contractsRenewals","contractsSettlements","contractsReports","contractsSettings"].includes(key) && this.currentRole() !== "super_admin") {
+        if (key !== "contractsSessions" || normalizedAction !== "view") return false;
+        if (source.canScreen?.("installationSchedule","view") !== true && source.canScreen?.("installationExecution","view") !== true) return false;
+      }
       return source.canScreen?.(key, normalizedAction) === true;
     },
 

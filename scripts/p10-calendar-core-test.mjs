@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {calendarRange,moveCalendar,calendarEntries,observedConflict} from '../assets/js/contracts-calendar.mjs';
+assert.deepEqual(calendarRange('2027-01-03','day').days,['2027-01-03']);
+assert.deepEqual(calendarRange('2027-01-06','week'),{from:'2027-01-03',to:'2027-01-09',days:['2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09']});
+assert.equal(calendarRange('2027-01-15','month').days.length,42);
+assert.equal(calendarRange('2028-02-15','month').days.includes('2028-02-29'),true);
+assert.equal(moveCalendar('2027-01-31','month',1),'2027-02-01');
+assert.equal(moveCalendar('2027-01-01','day',-1),'2026-12-31');
+const d={id:'draft-1',kind:'draft',day:'2027-01-03',slot:'12:00',team_id:'t',car_id:'c'};
+const r={id:'visit',kind:'ordinary',day:d.day,slot:'12:00:00',team_id:'t',status:'مجدولة'};
+assert.equal(observedConflict(d,[r],[d]),true);
+assert.equal(observedConflict(d,[{...r,status:'ملغاة'}],[d]),false);
+assert.equal(observedConflict(d,[{...r,team_id:'other',car_id:'c'}],[d]),true);
+assert.equal(observedConflict(d,[],[d,{...d,id:'draft-2'}]),true);
+assert.equal(calendarEntries([r],[d],'other').size,0);
+assert.equal(calendarEntries([r],[d],'t').get(d.day).length,2);
+console.log('P10_CALENDAR_CORE_FIXTURE_PASS');
