@@ -33,7 +33,7 @@ CREATE FUNCTION public.daftra_p0931_confirmation_receipts(p_request uuid,p_visit
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
 DECLARE mode jsonb; ids uuid[]; co public.installation_request_collection%ROWTYPE;
- rows jsonb; observed bigint; receipts bigint; bad bigint; total numeric; last_amount numeric; last_method text;
+ rows jsonb; observed bigint; receipts bigint; bad bigint; total numeric; last_amount numeric; last_method text; genesis bigint;
 BEGIN
  mode:=public.daftra_p0931_confirmation_mode(p_request);
  IF mode->>'selected_mode' IS DISTINCT FROM 'controlled'
@@ -44,18 +44,24 @@ BEGIN
  OR (SELECT count(*) FROM public.installation_execution_visits WHERE installation_request_id=p_request)<>1
  THEN RETURN jsonb_build_object('code','P0931_CONFIRMATION_RECEIPTS','state','review_required','rows','[]'::jsonb,'dispatchAllowed',false); END IF;
  SELECT * INTO co FROM public.installation_request_collection WHERE installation_request_id=p_request;
- SELECT count(*) INTO observed FROM (SELECT 1 FROM public.installation_collection_events WHERE request_id=p_request LIMIT 1001) x;
+ -- Only the earliest pristine zero INSERT is initialization, not a receipt.
+ SELECT e.event_id INTO genesis FROM public.installation_collection_events e
+ WHERE e.request_id=p_request AND e.event_id=(SELECT min(z.event_id) FROM public.installation_collection_events z WHERE z.request_id=p_request)
+ AND e.change_kind='INSERT' AND e.old_amount IS NULL AND e.new_amount=0
+ AND e.new_method IS NULL AND e.new_reference IS NULL AND e.new_collected_at IS NULL AND e.new_collected_by IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.installation_collection_receipt_evidence z WHERE z.event_id=e.event_id);
+ SELECT count(*) INTO observed FROM (SELECT 1 FROM public.installation_collection_events WHERE request_id=p_request AND event_id IS DISTINCT FROM genesis LIMIT 1001) x;
  SELECT count(*) INTO receipts FROM (SELECT 1 FROM public.installation_collection_receipt_evidence WHERE request_id=p_request LIMIT 21) x;
- IF observed=0 AND receipts=0 AND coalesce(co.amount_collected,0)=0 THEN
+ IF observed=0 AND receipts=0 AND coalesce(co.amount_collected,0)=0 AND co.payment_method IS NULL AND co.collection_reference IS NULL AND co.collected_at IS NULL AND co.collected_by IS NULL THEN
  RETURN jsonb_build_object('code','P0931_CONFIRMATION_RECEIPTS','state','uncollected','rows','[]'::jsonb,'total','0.00','dispatchAllowed',false); END IF;
  IF observed<>receipts OR receipts NOT BETWEEN 1 AND 20 THEN
  RETURN jsonb_build_object('code','P0931_CONFIRMATION_RECEIPTS','state','review_required','rows','[]'::jsonb,'dispatchAllowed',false); END IF;
  WITH chain AS (
  SELECT e.*,lag(e.new_amount,1,0::numeric) OVER(ORDER BY e.event_id) prior
- FROM public.installation_collection_events e WHERE e.request_id=p_request
+ FROM public.installation_collection_events e WHERE e.request_id=p_request AND e.event_id IS DISTINCT FROM genesis
  )
  SELECT count(*) INTO bad FROM chain e LEFT JOIN public.installation_collection_receipt_evidence r ON r.event_id=e.event_id
- WHERE r.event_id IS NULL OR e.change_kind NOT IN ('INSERT','UPDATE')
+ WHERE r.event_id IS NULL OR e.change_kind NOT IN ('INSERT','UPDATE') OR (e.change_kind='UPDATE' AND e.old_amount IS NULL)
  OR coalesce(e.old_amount,0) IS DISTINCT FROM e.prior OR e.new_amount IS NULL
  OR e.new_amount-coalesce(e.old_amount,0) IS DISTINCT FROM r.amount OR r.amount<=0 OR r.amount<>round(r.amount,2)
  OR r.request_id IS DISTINCT FROM p_request OR r.anchor_visit_id IS DISTINCT FROM p_visit
@@ -73,7 +79,7 @@ BEGIN
  WHERE r.request_id=p_request;
  SELECT new_amount,new_method INTO last_amount,last_method FROM public.installation_collection_events
  WHERE request_id=p_request ORDER BY event_id DESC LIMIT 1;
- IF bad<>0 OR total IS DISTINCT FROM co.amount_collected OR total IS DISTINCT FROM last_amount OR co.payment_method IS DISTINCT FROM last_method THEN
+ IF bad<>0 OR jsonb_array_length(rows) IS DISTINCT FROM receipts OR total IS DISTINCT FROM co.amount_collected OR total IS DISTINCT FROM last_amount OR co.payment_method IS DISTINCT FROM last_method THEN
  RETURN jsonb_build_object('code','P0931_CONFIRMATION_RECEIPTS','state','review_required','rows','[]'::jsonb,'dispatchAllowed',false); END IF;
  RETURN jsonb_build_object('code','P0931_CONFIRMATION_RECEIPTS','state','verified','rows',rows,
  'total',to_char(total,'FM999999999999990.00'),'dispatchAllowed',false);
