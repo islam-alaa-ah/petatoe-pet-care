@@ -36,3 +36,49 @@ export function verifyLinkedCustomerUpdate(before,after,plan){
  }
  return true;
 }
+
+export function createLinkedCustomerUpdateHandler({authenticate,isAdmin,readScope,readMode,readCustomers,readClient,putClientOnce,reviewIdentity}){
+ const out=(status,reason,extra={})=>({http:200,data:{buildTag:"P0931_LINKED_CUSTOMER_UPDATE",status,reason,dispatchAllowed:false,financialApproved:false,...extra}});
+ const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
+ const modeOK=(m,b)=>m?.code==="P0931_CONFIRMATION_MODE"&&m.selected_mode==="controlled"&&m.controlled_enabled===true&&m.dispatchAllowed===false&&m.revision===b.revision&&m.controlled_generation===b.generation;
+ return async(body,token)=>{
+  let attempted=false;
+  try{
+   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token)||!body||Object.keys(body).sort().join(",")!=="action,generation,requestNumber,revision"||body.action!=="customer_update_linked"||!/^INS-\d{4}-\d{6}$/.test(body.requestNumber)||![body.revision,body.generation].every(x=>Number.isSafeInteger(x)&&x>=0))return out("HOLD","INPUT_HOLD",{remoteWrites:0});
+   const actor=await authenticate(token);if(!uuid(actor)||await isAdmin(actor)!==true)return out("HOLD","DENIED",{remoteWrites:0});
+   const a=await readScope(body.requestNumber,actor);
+   if(a?.scopeReady!==true||a.requestNumber!==body.requestNumber||!uuid(a.request?.id)||!uuid(a.request?.customer_id)||!uuid(a.visit?.id)||!/^[1-9]\d{0,14}$/.test(String(a.linkedId)))return out("HOLD","CUSTOMER_SCOPE_HOLD",{remoteWrites:0});
+   if(!modeOK(await readMode(token,a.request.id),body))return out("HOLD","MODE_CHANGED",{remoteWrites:0});
+   const coverage=await readCustomers(),identity=reviewIdentity(a.customer,a.linkedId,coverage);
+   if(identity?.reason!=="LINK_IDENTITY_MATCH"||identity.searchComplete!==true)return out("HOLD","CUSTOMER_IDENTITY_HOLD",{remoteWrites:0});
+   const before=await readClient(a.linkedId),plan=planLinkedCustomerUpdate({client:before,local:a.customer,linkedId:a.linkedId});
+   if(plan.status==="HOLD")return out("HOLD",plan.reason,{remoteWrites:0});
+   const b=await readScope(body.requestNumber,actor);
+   if(!sameLinkedClient(a,b)||await isAdmin(actor)!==true||!modeOK(await readMode(token,a.request.id),body))return out("HOLD","CUSTOMER_SCOPE_CHANGED",{remoteWrites:0});
+   if(!sameLinkedClient(before,await readClient(a.linkedId)))return out("HOLD","CUSTOMER_REMOTE_CHANGED",{remoteWrites:0});
+   if(plan.status==="UNCHANGED")return out("VERIFIED","CUSTOMER_UNCHANGED",{remoteWrites:0,changedFields:[]});
+   // PUT is permitted only after two equal complete reads and a fresh scoped mode check.
+   // Never automatically retry a failed or ambiguous PUT; compare the resulting record instead.
+   if(!modeOK(await readMode(token,a.request.id),body))return out("HOLD","MODE_CHANGED",{remoteWrites:0});
+   attempted=true;try{await putClientOnce(a.linkedId,plan.body)}catch{}
+   const after=await readClient(a.linkedId);
+   if(!verifyLinkedCustomerUpdate(before,after,plan))return out("RECOVERY_REQUIRED","CUSTOMER_UPDATE_RESULT_UNCONFIRMED",{remoteWrites:1});
+   return out("VERIFIED","CUSTOMER_UPDATED",{remoteWrites:1,changedFields:plan.changedFields});
+  }catch{return out(attempted?"RECOVERY_REQUIRED":"HOLD",attempted?"CUSTOMER_UPDATE_RESULT_UNCONFIRMED":"CUSTOMER_UPDATE_READ_HOLD",{remoteWrites:attempted?1:0})}
+ };
+}
+export function createLinkedCustomerTransport({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms)}){
+ let used=false;
+ async function request(id,body){
+  if(!/^[1-9]\d{0,14}$/.test(String(id)))throw Error("CUSTOMER_ID_HOLD");
+  const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))throw Error("CUSTOMER_OAUTH_HOLD");
+  const r=await fetcher("https://petatoecare.daftra.com/api2/clients/"+id+".json?request_branch_id=1",{method:body===undefined?"GET":"PUT",headers:{Accept:"application/json",Authorization:"Bearer "+t.token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
+  if(!r.ok||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("CUSTOMER_HTTP_HOLD")}
+  return readJson(r,1048576);
+ }
+ return {readClient:async id=>{
+  const r=await request(id);if(r?.result==="failed"||Number(r?.code)>=400||!validClient(r?.data?.Client,id))throw Error("CUSTOMER_FULL_READ_HOLD");return r.data.Client;
+ },putClientOnce:async(id,body)=>{
+  if(used||!validClient(body?.Client,id))throw Error("CUSTOMER_PUT_HOLD");used=true;return request(id,body);
+ }};
+}
