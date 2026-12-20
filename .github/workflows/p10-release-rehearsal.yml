@@ -1,0 +1,28 @@
+name: P10 release install and rollback rehearsal
+on:
+  push:
+    branches: [p10-02-contracts]
+    paths: ['scripts/p10-release-rehearsal.sh', 'supabase/patches/p1002_*.sql', '.github/workflows/p10-release-rehearsal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and rollback all candidate SQL on a clean isolated database
+        run: bash scripts/p10-release-rehearsal.sh
