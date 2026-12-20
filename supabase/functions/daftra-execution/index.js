@@ -25,6 +25,7 @@ import {warehouseWorkflowHandler} from './warehouse-workflow.mjs';
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
 import {collectionMarker,collectionAccountSpecs,auditCollectionScope} from './collection-v4.mjs';
 import {createLaterCollectionHandler} from './later-collection.mjs';
+import {createRefundReviewHandler} from './refund-review.mjs';
 const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
 function createExecutionHandler({authenticate,readStatus,recover,readPreview,buildPayload}) {
  const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
@@ -254,7 +255,13 @@ const laterCollectionHandler=createLaterCollectionHandler({
   return g.state==='read_complete'&&t.state==='read_complete'&&hits.length===1&&ts.length===1&&String(hits[0].active)==='1'&&String(hits[0].treasury_id)===treasury&&String(hits[0].branch_id)==='1'&&String(ts[0].active)==='1'&&String(ts[0].branch_id)==='1';
  }
 });
-const handler=(body,token)=>["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const refundReviewHandler=createRefundReviewHandler({
+ authenticate:authenticateGeneral,
+ readScope:(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
+ transportFor:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}),
+ auditOriginal:async(body,token)=>(await auditHandler({action:"audit",issueId:body.issueId,revision:body.revision},token)).data
+});
+const handler=(body,token)=>body?.action==="refund_review"?refundReviewHandler(body,token):["later_status","later_collect","later_recover"].includes(body?.action)?laterCollectionHandler(body,token):typeof body?.action==="string"&&body.action.startsWith("warehouse_")&&body.action!=="warehouse_detail"?warehouseWorkflowHandler(body,token,warehouseWorkflowPorts):body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});

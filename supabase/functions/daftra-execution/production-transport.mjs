@@ -271,6 +271,12 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(Object.hasOwn(detail.data,"InvoiceItem")){if(Object.hasOwn(r,"InvoiceItem"))throw Error("WAREHOUSE_ASSOCIATION");r.InvoiceItem=detail.data.InvoiceItem;}
   return r;
  }
+ async function readRefundReceiptDetail(value){
+  const n=id(value),x=await request("/api2/refund_receipts/"+n+".json",{},{oauth:true}),r=x.data?.RefundReceipt;
+  if(!r||!same(r.id,n)||!same(r.branch_id,1)||String(r.type)!=="6")throw Error("REFUND_DETAIL_HOLD");
+  const out={...r};for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment"]){if(Object.hasOwn(x.data,k)&&Object.hasOwn(r,k))throw Error("REFUND_DETAIL_HOLD");if(Object.hasOwn(x.data,k))out[k]=x.data[k];}
+  return out;
+ }
  async function readInvoiceRequisitions(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId);
   if(!["2","3"].includes(store))throw Error("WAREHOUSE_STORE_SCOPE");
@@ -378,7 +384,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

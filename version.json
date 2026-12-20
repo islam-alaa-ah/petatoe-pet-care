@@ -1,15 +1,15 @@
 {
-  "version": "18.56.181",
-  "build": 185781,
+  "version": "18.56.182",
+  "build": 185782,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "مسار التحصيل اللاحق",
-  "titleEn": "Post-issue collection workflow",
+  "title": "مراجعة المرتجعات المرتبطة",
+  "titleEn": "Linked return review",
   "notes": [
-    "سجل مستقل للدفعات اللاحقة وربطها بالفاتورة الأصلية مع منع إعادة الإرسال؛ الإرسال الموسع يخضع لاعتماد الخادم."
+    "معاينة المرتجع الكامل من الفاتورة الأصلية والتحصيل المثبت، ومراجعة المستندات المرتبطة دون إرسال."
   ],
   "notesEn": [
-    "Independent later receipt ledger and original invoice binding with no automatic resend; expanded dispatch remains server-gated."
+    "Review a full return against its original invoice and verified receipts, and inspect linked documents without dispatch."
   ],
-  "cacheToken": "petatoe-pwa-18-56-181-later-collection"
+  "cacheToken": "petatoe-pwa-18-56-182-refund-review"
 }
