@@ -685,7 +685,7 @@
     let d;try{d=p0931Draft()}catch(e){status($('installationQuantityConfirmationStatus'),e.message,'error');return}
     const tr=p09ReviewText,service=window.InstallationsServiceSafe;
     if(w.route==='invoice'&&typeof window.DaftraInvoiceWorkspace?.runInline!=='function'){status($('installationQuantityConfirmationStatus'),tr('يلزم تحديث البرنامج قبل الإصدار.','Update the application before issuance.'),'error');return}
-    if(!await window.DaftraInvoiceWorkspace?.confirm?.(w.route==='invoice'?tr('حفظ القيم النهائية وإثبات الدفعات الجديدة المستلمة فعليًا وإصدار فاتورة حقيقية مرة واحدة؟','Save final values, record the newly received funds, and issue a real invoice once?'):tr('حفظ البيانات وإثبات الدفعات الجديدة المستلمة فعليًا وتأكيد الموعد بدون فاتورة دفترة؟','Save data, record newly received funds, and confirm without a Daftra invoice?')))return;
+    if(!await window.DaftraInvoiceWorkspace?.confirm?.(w.route==='invoice'?tr('حفظ القيم النهائية وتحديث بيانات العميل عند الحاجة وإثبات الدفعات المستلمة فعليًا وإصدار فاتورة حقيقية مرة واحدة؟','Save final values, update customer contact if needed, record funds actually received, and issue a real invoice once?'):tr('حفظ البيانات وإثبات الدفعات الجديدة المستلمة فعليًا وتأكيد الموعد بدون فاتورة دفترة؟','Save data, record newly received funds, and confirm without a Daftra invoice?')))return;
     if(!p0931Same(w)||w.busy||w.execution)return;
     w.busy=true;w.execution={state:'running',stage:0};p0931Paint(w);
     const paint=(stage,state='running',extra={})=>{if(p0931Same(w)){w.execution={...w.execution,...extra,stage,state};p0931Paint(w)}};
@@ -694,6 +694,12 @@
       // Save the exact approved draft, then read back using existing workspace service.
       if(quantityWorkspaceDirty)await saveWorkspace();
       if(!p0931Same(w)||!p0931SavedMatches(d))throw Error('P0931_FINAL_DATA_READBACK_HOLD');
+      if(w.route==='invoice'){
+        // Contact update follows explicit final confirmation, never runs on the no-invoice path.
+        await p0931CheckMode(w);
+        const {data:updated,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'customer_update_linked',requestNumber:w.record.requestNumber,revision:w.mode.revision,generation:w.mode.generation}});
+        if(error||!p0931Same(w)||updated?.status!=='VERIFIED'||updated.dispatchAllowed!==false||![0,1].includes(updated.remoteWrites))throw Error('P0931_CUSTOMER_UPDATE_HOLD');
+      }
       if(d.batch.receipts.length)await p0931AppendReceipts(w,d);
       $('installationQuantityNoInvoice').checked=w.route==='no';syncNoInvoiceOption();
       const lines=p0931ExecutionLines(d),groupVisitIds=w.record.groupVisitIds?.length?w.record.groupVisitIds:[w.record.visitId];
