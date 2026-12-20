@@ -22,7 +22,7 @@ function fixture(paid='115.00'){
   if(action==='claim'){if(state.operation)throw Error('duplicate');claims++;state.operation={id:claimId,state:'sent_unknown',reference,date:payload.date,gross:payload.gross,retained:payload.retained,reason:payload.reason,plan:clone(payload.plan),remoteRefund:null,refundJournal:null};return {...clone(state.operation),claimed:true};}
   if(action==='finalize'){finalizes++;state.operation={...state.operation,state:'verified',remoteRefund:payload.remoteRefund,refundJournal:payload.refundJournal};return {verified:true};}throw Error('bad action');
  },transportFor:()=>({readWarehouseInvoice:()=>clone(row),readBranchLinkedDocuments:()=>clone(branch),readLinkedDocuments:()=>clone(client),readJournalHeaders:k=>clone(journals[k]),readProductUnitIdentity:id=>({id:String(id),branch_id:'1',type:'2',track_stock:null,unit_template_id:null,tax1:'1',tax2:null}),readRefundReceiptDetail:()=>clone(refund),sendRefundOnce:(_claim,_op,body)=>{sends++;eq(body.Invoice.subscription_id,401);eq(body.Invoice.po_number,reference);eq(Object.hasOwn(body,'Payment'),false);eq(body.Invoice.date,now);branch.refunds.push(refund);client.refunds.push(refund);row.summary_refund=115;if(fault==='timeout')throw Error('lost');return '402';}})};
- return {state,row,refund,journals,branch,client,policy,ports,fail:f=>fault=f,run:(b=req,t='Bearer valid')=>createRefundExecutionHandler(ports)(b,t),counts:()=>[claims,sends,finalizes].join(',')};
+ return {state,row,refund,journals,branch,client,policy,ports,fail:f=>fault=f,run:(b=req,t='Bearer valid')=>createRefundExecutionHandler({...ports,allowRetainedCredit:true})(b,t),counts:()=>[claims,sends,finalizes].join(',')};
 }
 for(const paid of ['115.00','50.00','0.00']){
  const f=fixture(paid),preview=(await f.run({...statusReq,action:'refund_prepare'})).data;
@@ -53,4 +53,18 @@ for(const mut of [f=>f.state.active=false,f=>f.state.coverageFresh=false,f=>f.po
  f.branch.refunds=[api];f.client.refunds=[api];f.policy.refunds=canonicalLinkedRows(f.branch.refunds,6);
  eq(await operationCoverage({policy:f.policy,branch:f.branch,client:f.client,clientId:'901',usernameDigest:()=>f.policy.usernameSha256,canonical:canonicalLinkedRows}),null);
 }
-console.log('P0929B full return '+n+' PASS');
+{
+ const f=fixture();
+ const handler=createRefundExecutionHandler(f.ports);
+ const p=(await handler({...statusReq,action:'refund_prepare'},'Bearer valid')).data;
+ eq(p.reason,'REFUND_FULL_PAYMENT_REVERSAL_REQUIRED');eq(p.writeAttempts,0);eq(p.canPrepare,false);
+ const x=(await handler(req,'Bearer valid')).data;
+ eq(x.reason,'REFUND_FULL_PAYMENT_REVERSAL_REQUIRED');eq(x.writeAttempts,0);eq(x.unlockAllowed,false);eq(f.counts(),'0,0,0');
+ eq((await handler(statusReq,'Bearer valid')).data.canPrepare,false);
+ eq((await handler({...statusReq,action:'refund_recover'},'Bearer valid')).data.reason,'REFUND_NO_OPERATION');
+ eq(f.counts(),'0,0,0');
+ // Existing uncertain legacy operations remain recoverable without another POST.
+ f.fail('timeout');await f.run();const rec=(await handler({...statusReq,action:'refund_recover'},'Bearer valid')).data;
+ eq(rec.status,'COMPLETE');eq(rec.writeAttempts,0);eq(f.counts(),'1,1,1');
+}
+console.log('P0929B full return and owner policy fence '+n+' PASS');

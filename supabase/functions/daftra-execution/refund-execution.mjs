@@ -76,7 +76,7 @@ export function verifyRefund(op,original,remote,journals){
  need(j.id!==p.journal.id&&j.lines.every(t=>p.journal.lines.some(o=>o.key===t.key&&o.account===t.account&&close(o.debit,t.credit)&&close(o.credit,t.debit))),'REFUND_JOURNAL_HOLD');
  return {id:op.id,reference:op.reference,remoteRefund:String(remote.id),refundJournal:j.id};
 }
-export function createRefundExecutionHandler({authenticate,port,transportFor,auditOriginal,coverage,usernameDigest,now=today}){
+export function createRefundExecutionHandler({authenticate,port,transportFor,auditOriginal,coverage,usernameDigest,now=today,allowRetainedCredit=false}){
  return async(body,token)=>{
   let writes=0,claimed=false;
   const reply=(reason,status='HOLD',extra={},http=200)=>({http,data:{buildTag:'P0929_REFUND_EXECUTION',status,reason,writeAttempts:writes,dispatchAllowed:false,retryAllowed:false,unlockAllowed:false,localConfirmationAllowed:false,...extra}});
@@ -88,9 +88,10 @@ export function createRefundExecutionHandler({authenticate,port,transportFor,aud
    const rpc=(action,payload=null)=>port(actor,body.issueId,body.revision,action,payload);
    const read=async()=>{const s=await rpc('status');need(validScope(s?.scope,body.issueId,body.revision)&&typeof s.active==='boolean','REFUND_SCOPE_HOLD');return s;};
    let s=await read(),op=s.operation;
-   const info=()=>({pending:op?.state==='sent_unknown',verified:op?.state==='verified',retained:op?.retained??null,gross:op?.gross??null,remoteRefund:op?.remoteRefund??null,canPrepare:s.active&&!op,coverageFresh:s.coverageFresh===true});
+   const info=()=>({pending:op?.state==='sent_unknown',verified:op?.state==='verified',retained:op?.retained??null,gross:op?.gross??null,remoteRefund:op?.remoteRefund??null,canPrepare:allowRetainedCredit&&s.active&&!op,coverageFresh:s.coverageFresh===true});
    if(status)return reply('REFUND_LOCAL_STATUS','READ_ONLY',info());
    if(op?.state==='verified')return reply('REFUND_ALREADY_VERIFIED','COMPLETE',info());
+   if((send||prepare)&&allowRetainedCredit!==true)return reply('REFUND_FULL_PAYMENT_REVERSAL_REQUIRED','HOLD',info());
    const tr=transportFor(),sc=s.scope,i=sc.snapshot.plan.intent,remoteId=sc.snapshot.remoteId;
    async function scan(){const [original,branch,client]=await Promise.all([tr.readWarehouseInvoice(remoteId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i)]);return {original,branch,client,links:linked(sc,branch,client)};}
    async function finish(scanResult,expectedId=null){

@@ -1,15 +1,15 @@
 {
-  "version": "18.56.183",
-  "build": 185783,
+  "version": "18.56.184",
+  "build": 185784,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "المرتجع الكامل الخدمي",
-  "titleEn": "Full service return",
+  "title": "سياسة معالجة التحصيل عند المرتجع",
+  "titleEn": "Return collection reversal policy",
   "notes": [
-    "إصدار مرتجع كامل للخدمات بعد تأكيد إبقاء التحصيل في حساب العميل، مع حجز واسترداد مستقل دون إعادة إرسال."
+    "إيقاف المرتجع دون عكس التحصيل؛ استمرار مراجعة المرتجعات والفوترة العادية."
   ],
   "notesEn": [
-    "Full service return after explicit retention of customer credit, with a separate claim and no automatic resend."
+    "Disable retained-credit return dispatch; preserve return review and ordinary invoicing."
   ],
-  "cacheToken": "petatoe-pwa-18-56-183-refund-execution"
+  "cacheToken": "petatoe-pwa-18-56-184-refund-policy"
 }
