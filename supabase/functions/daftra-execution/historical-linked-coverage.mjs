@@ -5,7 +5,7 @@ export function canonicalLinkedRows(rows,type){
  const link=x=>x===null?null:x===0||x==="0"?"0":id(x)?String(x):(()=>{throw Error("LINK_ID")})();
  const seen=new Set();
  return rows.map(r=>{
-  if(!r||!id(r.id)||seen.has(String(r.id))||!id(r.client_id)||!id(r.staff_id)||String(r.branch_id)!=="1"||String(r.type)!==String(type)||!["0","1"].includes(String(r.draft))||!(r.source_type===null||typeof r.source_type==="string"&&r.source_type.length<=80)||!Object.hasOwn(r,"source_id")||!Object.hasOwn(r,"subscription_id"))throw Error("LINK_ROW");
+  if(!r||!id(r.id)||seen.has(String(r.id))||!id(r.client_id)||(!id(r.staff_id)&&String(r.staff_id)!=='-3')||String(r.branch_id)!=="1"||String(r.type)!==String(type)||!["0","1"].includes(String(r.draft))||!(r.source_type===null||typeof r.source_type==="string"&&r.source_type.length<=80)||!Object.hasOwn(r,"source_id")||!Object.hasOwn(r,"subscription_id"))throw Error("LINK_ROW");
   seen.add(String(r.id));
   return [String(r.id),String(r.client_id),String(r.staff_id),String(r.branch_id),String(r.type),String(r.draft),r.source_type,link(r.source_id),link(r.subscription_id)];
  }).sort((a,b)=>a[0].length-b[0].length||a[0].localeCompare(b[0]));
@@ -25,7 +25,7 @@ export async function verifyHistoricalLinkedCoverage({scope,baseline,documents,v
   if(!zero(inv.summary_refund)||!zero(inv.summary_credit_note)||String(inv.client_id)!==String(i.clientId))return fail("LINK_INVOICE_SUMMARY_HOLD");
   const live=await readBranch();
   const refunds=canonicalLinkedRows(live.refunds,6),credits=canonicalLinkedRows(live.credits,5);
-  if(refunds.length===0||credits.length===0||![refunds,credits].every(a=>a.some(r=>r[2]!==String(baseline.staffId))))return fail("LINK_POSITIVE_CONTROL_HOLD");
+  if(refunds.length===0||credits.length===0||![refunds,credits].every(a=>a.some(r=>/^[1-9]\d{0,14}$/.test(r[2])&&r[2]!==String(baseline.staffId))))return fail("LINK_POSITIVE_CONTROL_HOLD");
   if(JSON.stringify(refunds)!==JSON.stringify(baseline.refunds)||JSON.stringify(credits)!==JSON.stringify(baseline.credits))return fail("LINK_BRANCH_BASELINE_CHANGED",{branchRefundCount:refunds.length,branchCreditCount:credits.length});
   if([...refunds,...credits].some(r=>r[7]===String(f.remoteInvoice)||r[8]===String(f.remoteInvoice)))return fail("LINK_CANDIDATE_HOLD");
   // This establishes a historical, bounded snapshot cross-check, not perpetual role coverage.

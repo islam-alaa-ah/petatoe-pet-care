@@ -92,7 +92,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   return r;
  }
  async function readJournalHeaders(type,remoteId){
-  if(!["invoice","invoice_payment","requisition"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
+  if(!["invoice","invoice_payment","requisition","refund_receipt"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
   const n=id(remoteId);
   return list("/api2/journals.json","Journal",{entity_type:type,entity_id:n},true,r=>r.entity_type===type&&same(r.entity_id,n));
  }
@@ -124,7 +124,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
  }
  async function readBranchLinkedDocuments(){
-  const valid=r=>Object.hasOwn(r,"source_id")&&Object.hasOwn(r,"source_type")&&Object.hasOwn(r,"subscription_id")&&/^[1-9]\d{0,14}$/.test(String(r.client_id))&&/^[1-9]\d{0,14}$/.test(String(r.staff_id));
+  const valid=r=>Object.hasOwn(r,"source_id")&&Object.hasOwn(r,"source_type")&&Object.hasOwn(r,"subscription_id")&&/^[1-9]\d{0,14}$/.test(String(r.client_id))&&(/^[1-9]\d{0,14}$/.test(String(r.staff_id))||String(r.staff_id)==="-3");
   const [refunds,credits]=await Promise.all([
    list("/api2/refund_receipts.json","RefundReceipt",{},true,r=>String(r.type)==="6"&&valid(r)),
    list("/api2/credit_notes.json","CreditNote",{},true,r=>String(r.type)==="5"&&valid(r))
@@ -268,7 +268,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  async function readWarehouseInvoice(invoiceId){
   const n=id(invoiceId),detail=await request("/api2/invoices/"+n+".json",{},{}),r=detail.data?.Invoice;
   if(!r||!same(r.id,n)||!same(r.branch_id,1))throw Error("WAREHOUSE_INVOICE_SCOPE");
-  if(Object.hasOwn(detail.data,"InvoiceItem")){if(Object.hasOwn(r,"InvoiceItem"))throw Error("WAREHOUSE_ASSOCIATION");r.InvoiceItem=detail.data.InvoiceItem;}
+  for(const k of ["InvoiceItem","InvoicePayment","InvoiceTax"]){if(Object.hasOwn(detail.data,k)){if(Object.hasOwn(r,k))throw Error("WAREHOUSE_ASSOCIATION");r[k]=detail.data[k];}}
   return r;
  }
  async function readRefundReceiptDetail(value){
@@ -276,6 +276,11 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(!r||!same(r.id,n)||!same(r.branch_id,1)||String(r.type)!=="6")throw Error("REFUND_DETAIL_HOLD");
   const out={...r};for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment"]){if(Object.hasOwn(x.data,k)&&Object.hasOwn(r,k))throw Error("REFUND_DETAIL_HOLD");if(Object.hasOwn(x.data,k))out[k]=x.data[k];}
   return out;
+ }
+ // Only a freshly committed return claim may reach the documented refund endpoint.
+ async function sendRefundOnce(claim,committed,body){
+  if(sent||claim?.claimed!==true||claim.state!=='sent_unknown'||committed?.state!=='sent_unknown'||claim.id!==committed.id||claim.reference!==committed.reference||claim.reference!=='PETATOE-RET-'+claim.id||claim.date!==new Date(Date.now()+10800000).toISOString().slice(0,10)||body?.Invoice?.po_number!==claim.reference||body?.Invoice?.notes!==claim.reference+' | '+claim.reason||body?.Invoice?.date!==claim.date||body?.Invoice?.issue_date!==claim.date||Object.hasOwn(body,'Payment')||!Array.isArray(body.InvoiceItem)||!body.InvoiceItem.length||!same(body.Invoice.subscription_id,committed.plan?.remoteInvoice))throw Error("REFUND_CLAIM_HOLD");
+  sent=true;const x=await request("/api2/refund_receipts.json",{},{oauth:true,postBody:body,expected:202});return id(x.id);
  }
  async function readInvoiceRequisitions(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId);
@@ -384,7 +389,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

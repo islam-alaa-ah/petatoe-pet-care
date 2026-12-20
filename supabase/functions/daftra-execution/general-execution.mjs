@@ -20,12 +20,12 @@ function accountIdentities(plan,groups){
  for(let k=0;k<4;k++){const [entity,entityId,type,cat]=rules[k],r=groups[k];if(r?.reason!=="ACCOUNT_NATIVE_MATCH"||!Array.isArray(r.rows)||r.rows.length!==1)return null;const x=r.rows[0];if(!id(x.id)||x.entity_type!==entity||String(x.entity_id)!==String(entityId)||String(x.type)!==String(type)||String(x.journal_cat_id)!==String(cat)||String(x.branch_id)!=="1"||String(x.is_hidden)!=="0"||(x.disabled!=null&&String(x.disabled)!=="0"))return null;out[["sales","vat","treasury","client"][k]]=String(x.id);}
  return new Set(Object.values(out)).size===4?out:null;
 }
-async function operationCoverage({policy,branch,client,clientId,usernameDigest,canonical,now=()=>Date.now()}){
+export async function operationCoverage({policy,branch,client,clientId,usernameDigest,canonical,now=()=>Date.now()}){
  try{
   const observed=Date.parse(policy?.observedAt),expires=Date.parse(policy?.expiresAt),t=now();
   if(policy?.adminVerified!==true||policy.branchId!==1||policy.staffId!==3||policy.roleId!==4||!Array.isArray(policy.permissions)||![24,2109,2118,4,25,131].every(x=>policy.permissions.includes(x))||!Number.isFinite(observed)||!Number.isFinite(expires)||observed>t+60000||t>=expires||expires-observed>900000||await usernameDigest()!==policy.usernameSha256)return null;
   const refunds=canonical(branch.refunds,6),credits=canonical(branch.credits,5),cr=canonical(client.refunds,6),cc=canonical(client.credits,5);
-  if(!refunds.some(x=>x[2]!==String(policy.staffId))||!credits.some(x=>x[2]!==String(policy.staffId))||JSON.stringify(refunds)!==JSON.stringify(policy.refunds)||JSON.stringify(credits)!==JSON.stringify(policy.credits)||JSON.stringify(refunds.filter(x=>x[1]===String(clientId)))!==JSON.stringify(cr)||JSON.stringify(credits.filter(x=>x[1]===String(clientId)))!==JSON.stringify(cc))return null;
+  if(!refunds.some(x=>/^[1-9]\d{0,14}$/.test(x[2])&&x[2]!==String(policy.staffId))||!credits.some(x=>/^[1-9]\d{0,14}$/.test(x[2])&&x[2]!==String(policy.staffId))||JSON.stringify(refunds)!==JSON.stringify(policy.refunds)||JSON.stringify(credits)!==JSON.stringify(policy.credits)||JSON.stringify(refunds.filter(x=>x[1]===String(clientId)))!==JSON.stringify(cr)||JSON.stringify(credits.filter(x=>x[1]===String(clientId)))!==JSON.stringify(cc))return null;
   return [...refunds,...credits];
  }catch{return null;}
 }

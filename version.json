@@ -1,15 +1,15 @@
 {
-  "version": "18.56.182",
-  "build": 185782,
+  "version": "18.56.183",
+  "build": 185783,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "مراجعة المرتجعات المرتبطة",
-  "titleEn": "Linked return review",
+  "title": "المرتجع الكامل الخدمي",
+  "titleEn": "Full service return",
   "notes": [
-    "معاينة المرتجع الكامل من الفاتورة الأصلية والتحصيل المثبت، ومراجعة المستندات المرتبطة دون إرسال."
+    "إصدار مرتجع كامل للخدمات بعد تأكيد إبقاء التحصيل في حساب العميل، مع حجز واسترداد مستقل دون إعادة إرسال."
   ],
   "notesEn": [
-    "Review a full return against its original invoice and verified receipts, and inspect linked documents without dispatch."
+    "Full service return after explicit retention of customer credit, with a separate claim and no automatic resend."
   ],
-  "cacheToken": "petatoe-pwa-18-56-182-refund-review"
+  "cacheToken": "petatoe-pwa-18-56-183-refund-execution"
 }

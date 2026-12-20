@@ -6,7 +6,7 @@ const id=x=>['string','number'].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(Strin
 const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
-function cents(v){
+export function cents(v){
  if(!['string','number'].includes(typeof v)||!/^\d{1,12}(?:\.\d{1,14})?$/.test(String(v)))throw Error('REFUND_AMOUNT_HOLD');
  const [a,b='']=String(v).split('.'),n=BigInt(a)*100000000000000n+BigInt(b.padEnd(14,'0'));
  const c=(n+500000000000n)/1000000000000n,delta=n-c*1000000000000n;
@@ -14,19 +14,20 @@ function cents(v){
  return c;
 }
 const fmt=n=>{if(n<0n)throw Error('REFUND_AMOUNT_HOLD');return (n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0');};
-function validScope(s,i,rev){
+export function validScope(s,i,rev){
  const l=s?.snapshot,p=l?.plan,f=s?.finalization;
  return s?.reason==='AUDIT_SCOPE_READY'&&s.revision===rev&&s.dispatchAllowed===false&&l?.reason==='STORED_PLAN_INTEGRITY_PASS'&&l.ledgerState==='complete'&&uuid(p?.issueRequestId)&&p.issueRequestId===i&&same(l.remoteId,f?.remoteInvoice)&&id(p?.intent?.clientId)&&p.intent.branchId==='1'&&Array.isArray(p.intent.lines)&&p.intent.lines.length>0&&p.intent.lines.length<=20&&Array.isArray(p.paymentEvents)&&p.paymentEvents.length<=20;
 }
 function original(scope,row,now){
  const l=scope.snapshot,p=l.plan,i=p.intent;
  const date=i.invoiceDate??i.executionDate;
- if(!row||!same(row.id,l.remoteId)||!same(row.client_id,i.clientId)||String(row.branch_id)!=='1'||String(row.type)!=='0'||String(row.draft)!=='0'||row.currency_code!=='SAR'||row.e_invoice_status!=='Valid'||!day(date)||row.date!==date||!day(now)||now<date||!Array.isArray(row.InvoiceItem)||row.InvoiceItem.length!==i.lines.length)throw Error('REFUND_ORIGINAL_HOLD');
+ const displayedDate=row?.date===date||row?.original_date===date&&row?.date===date.split('-').reverse().join('/');
+ if(!row||!same(row.id,l.remoteId)||!same(row.client_id,i.clientId)||String(row.branch_id)!=='1'||String(row.type)!=='0'||String(row.draft)!=='0'||row.currency_code!=='SAR'||row.e_invoice_status!=='Valid'||!day(date)||!displayedDate||!day(now)||now<date||!Array.isArray(row.InvoiceItem)||row.InvoiceItem.length!==i.lines.length)throw Error('REFUND_ORIGINAL_HOLD');
  const gross=cents(i.gross),net=cents(i.net),vat=cents(i.vat);
  if(gross<=0n||net+vat!==gross||cents(row.summary_total)!==gross)throw Error('REFUND_TOTAL_HOLD');
  return {gross,net,vat,date};
 }
-function linked(scope,branch,client){
+export function linked(scope,branch,client){
  const l=scope.snapshot,i=l.plan.intent,inv=String(l.remoteId),customer=String(i.clientId);
  const select=(b,c,type)=>{
   const all=canonicalLinkedRows(b,type),local=canonicalLinkedRows(c,type);
