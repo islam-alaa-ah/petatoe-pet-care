@@ -10,14 +10,15 @@ const inverse=v=>(v*100n+57n)/115n;
 const equivalent=(actual,exact)=>close(actual,exact)||actual===rounded(exact,STEP)||actual===rounded(exact,CENT);
 const day=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const id=x=>/^[1-9]\d{0,14}$/.test(String(x));
-export const multiMarker=i=>i?.roundingContract==="MULTI_SERVICE_EXACT_4DP";
+export const generalPaidMarker=i=>i?.roundingContract==="EXPANDED_PAID_EXACT_4DP";
+export const multiMarker=i=>i?.roundingContract==="MULTI_SERVICE_EXACT_4DP"||generalPaidMarker(i);
 function multiMath(i){
- if(!multiMarker(i)||!Array.isArray(i.lines)||i.lines.length<2||i.lines.length>20||new Set(i.lines.map(l=>String(l.productId))).size!==i.lines.length)throw Error("MULTI_SCOPE");
+ if(!multiMarker(i)||!Array.isArray(i.lines)||i.lines.length<(generalPaidMarker(i)?1:2)||i.lines.length>20||new Set(i.lines.map(l=>String(l.productId))).size!==i.lines.length)throw Error("MULTI_SCOPE");
  const net=amount(i.net),vat=amount(i.vat),gross=amount(i.gross);
  if([net,vat,gross].some(v=>v<=0n||v%CENT!==0n)||net+vat!==gross||rounded(net*15n/100n,CENT)!==vat||rounded(inverse(gross),CENT)!==net)throw Error("MULTI_TOTAL");
  let exact=0n,sum=0n,sumNet=0n,sumRounded=0n,changed=0;
  const lines=i.lines.map(l=>{
-  if(!id(l.productId)||String(l.taxId)!=="1"||l.stock!==false||l.expectedType!=="2"||l.approvedUnitBasis!==null||!/^[1-9]\d{0,5}$/.test(String(l.quantity)))throw Error("MULTI_LINE");
+  if(!id(l.productId)||String(l.taxId)!=="1"||(generalPaidMarker(i)?(typeof l.stock!=="boolean"||!["1","2"].includes(l.expectedType)||l.stock&&l.expectedType!=="1"||!Object.hasOwn(l,"approvedUnitBasis")||(l.approvedUnitBasis!==null&&(!l.stock||!["189","270","275"].includes(String(l.productId))||l.approvedUnitBasis.templateId!==1||l.approvedUnitBasis.baseFactor!==1||l.approvedUnitBasis.retailFactorId!==0||l.approvedUnitBasis.buyFactorId!==0||l.approvedUnitBasis.priceBasis!=="crm_quantity_one_base_pack_gross_price_from_appointment"))):(l.stock!==false||l.expectedType!=="2"||l.approvedUnitBasis!==null))||!/^[1-9]\d{0,5}$/.test(String(l.quantity)))throw Error("MULTI_LINE");
   const q=BigInt(l.quantity),n=amount(l.netUnit),u=amount(l.grossUnit),original=n*115n/100n;
   if(n<=0n||n%CENT!==0n||u<=0n||u%STEP!==0n||rounded(inverse(u),CENT)!==n||rounded(inverse(u*q),CENT)!==n*q)throw Error("MULTI_PRICE");
   if(original!==u)changed++;
@@ -30,7 +31,7 @@ function multiMath(i){
 export function verifyMultiMath(i){try{multiMath(i);return true;}catch{return false;}}
 function expected(plan){
  const i=plan?.intent,e=plan?.paymentEvents?.[0];
- if(plan?.schemaVersion!==2||i?.branchId!=="1"||i.headerDiscount!=null||!day(i.executionDate)||!day(i.issueDate)||i.invoiceDate!==i.issueDate||i.issueDate<i.executionDate||i.issueDate.slice(0,7)!==i.executionDate.slice(0,7)||plan.paymentEvents?.length!==1||e?.date!==i.executionDate||e?.treasuryId!=="2"||e.method!=="bank")throw Error("MULTI_PLAN");
+ if(plan?.schemaVersion!==2||i?.branchId!=="1"||i.headerDiscount!=null||!day(i.executionDate)||!day(i.issueDate)||i.invoiceDate!==i.issueDate||i.issueDate<i.executionDate||i.issueDate.slice(0,7)!==i.executionDate.slice(0,7)||plan.paymentEvents?.length!==1||e?.date!==i.executionDate||e?.treasuryId!=="2"||(generalPaidMarker(i)?!["bank","manual_payment_20"].includes(e.method):e.method!=="bank"))throw Error("MULTI_PLAN");
  const ex=multiMath(i);if(amount(e.amount)!==ex.gross)throw Error("MULTI_PAYMENT");return ex;
 }
 export function isMultiServiceV2(plan){try{expected(plan);return true;}catch{return false;}}

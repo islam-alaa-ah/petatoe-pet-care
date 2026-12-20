@@ -45,10 +45,10 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
   if(!linked)return {reason:"FRESH_LINK_COVERAGE_HOLD"};
   // Invoice identity/unit checks stay mandatory. Stock availability and dispatch evidence
   // belong to the warehouse workflow, never to issuing or recovering a stock invoice.
-  const inventoryDeferred=expanded&&i.lines.some(l=>l.stock===true);
-  if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence:absence&&!inventoryDeferred})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
+  const inventoryDeferred=expanded&&i.lines.some(l=>l.stock===true),generalPaid=i.roundingContract==='EXPANDED_PAID_EXACT_4DP'&&multi;
+  if((expanded||fixed)&&!(await verifyExpandedInputs(mappingPlan,ports,{absence:absence&&!inventoryDeferred&&!generalPaid})))return {reason:"EXPANDED_DIRECT_MAPPING_OR_BALANCE_HOLD"};
   if(absence){
-   if(expanded&&!inventoryDeferred){
+   if(expanded&&!inventoryDeferred&&!generalPaid){
     const stockPolicy=await ports.stockPolicy();if(stockPolicy?.adminVerified!==true)return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
     const scan=await ports.stockScans(i);
     const proof=await verifyExpandedCoverage(stockPolicy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now});
@@ -86,6 +86,8 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
    const remoteDeliveryStatus=["string","number"].includes(typeof raw)&&["1","2","3","4","5"].includes(String(raw))?String(raw):null;
    // No claim that stock posted. Store the observed delivery status for independent review.
    inventory={stockNotRequired:false,inventoryDispatchPending:true,inventoryPostingVerified:false,inventoryStoreId:i.storeId,remoteDeliveryStatus};
+  }else if(generalPaid){
+   inventory={stockNotRequired:true,inventoryClassificationVerified:true};
   }else if(expanded){
    const policy=await ports.stockPolicy();if(policy?.adminVerified!==true||!/^[a-f0-9]{64}$/.test(policy.evidenceSha256??""))return {reason:"STOCK_ADMIN_EVIDENCE_HOLD"};
    const scan=await ports.stockScans(i,inv),proof=await verifyExpandedCoverage(policy,scan.stores,{plan,usernameDigest:ports.usernameDigest,now:ports.now,invoice:inv,chain:scan.chain});
