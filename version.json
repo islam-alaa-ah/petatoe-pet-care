@@ -1,15 +1,15 @@
 {
-  "version": "18.56.176",
-  "build": 185776,
+  "version": "18.56.177",
+  "build": 185777,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "اعتماد ومطابقة الصرف والتحويل",
-  "titleEn": "Warehouse approval and reconciliation",
+  "title": "الرصيد المتاح وإنشاء إذن التحويل",
+  "titleEn": "Available stock and transfer requisition creation",
   "notes": [
-    "طلبات تحويل وصرف واعتماد محلي ومطابقة مستقلة للإذن والحركة والقيد. التنفيذ المباشر في دفترة غير مفعّل."
+    "قراءة الرصيد الفعلي والمعلق والمتاح من تقرير دفترة عند نجاح التحقق، وإنشاء إذن تحويل معتمد بمحاولة واحدة فقط. تأكيد الإذن الأصلي يحتاج عقد API مثبت."
   ],
   "notesEn": [
-    "Local warehouse requests and approvals, independent requisition, movement and journal reconciliation. Direct Daftra execution remains disabled."
+    "Verified on-hand, pending and available balances from Daftra's report; one-shot approved transfer requisition creation. Native requisition confirmation still needs a proven API contract."
   ],
-  "cacheToken": "petatoe-pwa-18-56-176-warehouse-workflow"
+  "cacheToken": "petatoe-pwa-18-56-177-transfer-claim"
 }

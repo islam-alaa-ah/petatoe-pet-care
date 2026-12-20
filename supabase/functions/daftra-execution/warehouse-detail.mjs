@@ -38,11 +38,19 @@ export async function readWarehouseDetail(scope,ports,{internal=false}={}){
   if(status!=='1'||delivery!=='3')return {...base,state:'review_required',reason:'WAREHOUSE_DELIVERY_CONFLICT',balances:[]};
   const ids=[...stock.keys()],stores=['1','2','3'];
   const reads=await Promise.all(stores.map(store=>Promise.resolve().then(()=>ports.balances(store,ids)).catch(()=>null)));
+  // Read the report on demand, not in invoice preflight. Bound the number of
+  // requests and retain unknowns on access/shape/unit failures.
+  const reports=new Map();
+  if(typeof ports.availability==='function'&&ids.length<=20){
+   const jobs=ids.filter(productId=>ls.filter(l=>l.productId===productId).every(l=>l.approvedUnitBasis===null)).flatMap(productId=>stores.map(store=>({productId,store})));
+   for(let n=0;n<jobs.length;n+=6)await Promise.all(jobs.slice(n,n+6).map(async({productId,store})=>{try{const r=await ports.availability(store,productId);if(r)reports.set(store+':'+productId,r);}catch{}}));
+  }
   const balances=ids.map(productId=>{
    const required=stock.get(productId),rows=stores.map((store,n)=>{
     const b=reads[n],r=b?.readComplete===true&&b.storeId===store&&Array.isArray(b.rows)?b.rows.filter(x=>x.productId===productId&&x.storeId===store):[];
     const value=r.length===1&&['number','string'].includes(typeof r[0].balance)&&/^-?\d{1,12}(?:\.\d{1,12})?$/.test(String(r[0].balance))?Number(r[0].balance):null;
-    return {storeId:store,onHand:value,available:null};
+    const report=reports.get(store+':'+productId),match=report?.storeId===store&&report.productId===productId&&value!==null&&Math.abs(value-report.on_hand)<1e-7&&Number.isFinite(report.pending)&&Number.isFinite(report.available);
+    return {storeId:store,onHand:value,available:match?report.available:null,pending:match?report.pending:null};
    });
    const onHand=rows.find(x=>x.storeId===scope.storeId).onHand;
    return {productId,required,onHand,shortage:onHand===null?null:Math.max(0,required-onHand),stores:rows};

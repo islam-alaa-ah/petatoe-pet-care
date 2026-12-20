@@ -1,5 +1,6 @@
 import {parseCustomerCoveragePage} from './appointment-preflight.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
+import {parseWarehouseAvailability} from './warehouse-availability.mjs';
 // P09.15 production network transport. No external write route; single POST only after consumed DB claim.
 export function parseAccountIdentityPage(body,entity,entityId){
  const bad=()=>{throw Error("ACCOUNT_NATIVE_SHAPE_HOLD");};
@@ -303,6 +304,27 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(rows.length!==first.total||new Set(rows.map(r=>r.id)).size!==rows.length||new Set(rows.map(r=>r.productId)).size!==rows.length)throw Error("BALANCE_COUNT_HOLD");
   return {rows:rows.filter(r=>ids.has(r.productId)),storeId:store,readComplete:true,dispatchAllowed:false};
  }
+ async function readWarehouseAvailability(storeId,productId){
+  const store=id(storeId),product=id(productId);if(!["1","2","3"].includes(store))throw Error("AVAILABILITY_SCOPE");
+  const b=await request("/api2/reports/warehouse_stock_balance",{product_id:product,warehouse_id:store,status:1},{oauth:true});
+  return parseWarehouseAvailability(b,store,product);
+ }
+ // No confirmation endpoint is guessed. This is the documented create-only
+ // route for an approved transfer, never a second sales requisition.
+ let transferSent=false;
+ async function createTransferOnce(action,claim,body){
+  if(transferSent||claim?.code!=="P0927_TRANSFER_CLAIM"||claim.consumed!==true||claim.actionId!==action?.id||claim.issueId!==action?.issueId||claim.reference!==action.reference||JSON.stringify(claim.plan)!==JSON.stringify(action.plan)||body?.Requisition?.notes!==claim.reference)throw Error("TRANSFER_CLAIM_HOLD");
+  const p=claim.plan,header=body?.Requisition;
+  if(!p||!header||!Array.isArray(p.lines)||!Array.isArray(body.RequisitionItem)||Object.keys(body).sort().join(",")!=="Requisition,RequisitionItem"||Object.keys(header).sort().join(",")!=="currency_code,date,notes,order_type,store_id,to_store_id,type"||header.currency_code!=="SAR"||header.type!==3||header.order_type!==8||String(header.store_id)!==p.sourceStore||String(header.to_store_id)!==p.destinationStore||header.store_id===header.to_store_id||!["1","2","3"].includes(p.sourceStore)||!["2","3"].includes(p.destinationStore)||day(header.date)!==header.date||body.RequisitionItem.length!==p.lines.length||!p.lines.length||p.lines.length>20||!body.RequisitionItem.every((x,n)=>Object.keys(x).sort().join(",")==="product_id,quantity"&&String(x.product_id)===p.lines[n].productId&&x.quantity===p.lines[n].quantity&&Number.isSafeInteger(x.quantity)&&x.quantity>0))throw Error("TRANSFER_BODY_HOLD");
+  const u=makeURL("/api2/requisitions",origin);
+  if(u.origin!==origin)throw Error("TRANSFER_ROUTE_HOLD");u.searchParams.set("request_branch_id","1");
+  transferSent=true;
+  const response=await fetcher(u.href,{method:"POST",headers:{...await headers(true),"Content-Type":"application/json"},redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs),body:JSON.stringify(body)});
+  if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("TRANSFER_RESPONSE_HOLD");}
+  const v=await readJson(response,262144);
+  if(v?.status!==true)throw Error("TRANSFER_RESPONSE_UNCONFIRMED");
+  return id(v.id);
+ }
  async function readProductUnitIdentity(productId){
   const n=id(productId),fields=["id","branch_id","type","status","deactivate","track_stock","tax1","tax2","tracking_type","unit_template_id","default_retail_factor_id","default_buy_factor_id"];
   const u=makeURL("/v2/api/entity/product/list/1",origin);if(u.origin!==origin)throw Error("PRODUCT_UNIT_ROUTE_HOLD");
@@ -325,7 +347,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

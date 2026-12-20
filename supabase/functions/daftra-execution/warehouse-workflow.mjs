@@ -12,7 +12,7 @@ export function transferPlan(scope,detail,source){
  if(!['1','2','3'].includes(source)||source===scope?.storeId||detail?.issueId!==scope?.issueId||detail.state!=='insufficient_on_hand'||!id(detail.requisitionId)||!Array.isArray(detail.balances)||detail.balances.some(b=>b.onHand===null||b.onHand<0||!Number.isSafeInteger(b.shortage)))return null;
  // One source at a time. If it covers only part of the deficit, a new
  // request is possible only after the previous transfer is verified.
- const lines=detail.balances.filter(b=>b.shortage>0).map(b=>{const s=b.stores?.find(x=>x.storeId===source);return {productId:b.productId,quantity:Number.isSafeInteger(s?.onHand)&&s.onHand>0?Math.min(b.shortage,s.onHand):0};}).filter(l=>l.quantity>0);
+ const lines=detail.balances.filter(b=>b.shortage>0).map(b=>{const s=b.stores?.find(x=>x.storeId===source);const stock=Number.isFinite(s?.available)?Math.min(s.onHand,s.available):s?.onHand;return {productId:b.productId,quantity:Number.isFinite(stock)&&stock>0?Math.min(b.shortage,Math.floor(stock)):0};}).filter(l=>l.quantity>0);
  if(!lines.length||lines.some(l=>!id(l.productId)||!Number.isSafeInteger(l.quantity)))return null;
  return {sourceStore:source,destinationStore:scope.storeId,requisitionId:detail.requisitionId,lines:lines.sort((a,b)=>a.productId.localeCompare(b.productId,'en'))};
 }
@@ -32,24 +32,69 @@ export function verifyTransferReadback(scope,action,e){
   return {requisitionId:String(r.id),stockJournalId:String(j.id),postingDate:day(r.date),stockCost:total.toFixed(2),movementIds:moves.map(x=>String(x.id)).sort((a,b)=>Number(a)-Number(b)),sourceStore:source,destinationStore:dest,stockLines:p.lines};
  }catch{return null;}
 }
+// The transfer claim can be consumed once only. Unknown outcomes remain
+// locked; recovery is by reading the same exact reference, never resending.
+export function buildDirectTransfer(scope,action,detail,now=new Date()){
+ try{
+  const p=action?.plan,ls=scope?.intent?.lines;
+  if(action?.kind!=='transfer'||action.state!=='approved'||!uuid(action.id)||action.reference!=='PETATOE-TRANSFER-'+action.id||scope.issueId!==detail?.issueId||!p||detail.state!=='insufficient_on_hand'||p.requisitionId!==detail.requisitionId||p.destinationStore!==scope.storeId||!['1','2','3'].includes(p.sourceStore)||p.sourceStore===p.destinationStore||!Array.isArray(p.lines)||!p.lines.length||p.lines.length>20||!Array.isArray(ls))return null;
+  if(new Set(p.lines.map(l=>l.productId)).size!==p.lines.length)return null;
+  for(const l of p.lines){
+   const b=detail.balances.find(x=>x.productId===l.productId),s=b?.stores.find(x=>x.storeId===p.sourceStore),matches=ls.filter(x=>x.productId===l.productId);
+   if(!id(l.productId)||!Number.isSafeInteger(l.quantity)||l.quantity<=0||!b||!Number.isFinite(b.shortage)||b.shortage<l.quantity||!s||!Number.isFinite(s.onHand)||!Number.isFinite(s.available)||Math.min(s.onHand,s.available)<l.quantity||!matches.length||!matches.every(x=>x.stock===true&&x.approvedUnitBasis===null))return null;
+  }
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const part=k=>date.find(x=>x.type===k)?.value,day=part('year')+'-'+part('month')+'-'+part('day');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<scope.invoiceDate)return null;
+  return {Requisition:{store_id:Number(p.sourceStore),to_store_id:Number(p.destinationStore),type:3,order_type:8,date:day,currency_code:'SAR',notes:action.reference},RequisitionItem:p.lines.map(l=>({product_id:Number(l.productId),quantity:l.quantity}))};
+ }catch{return null;}
+}
 const samePlan=(a,b)=>!!a&&!!b&&a.sourceStore===b.sourceStore&&a.destinationStore===b.destinationStore&&a.requisitionId===b.requisitionId&&Array.isArray(a.lines)&&Array.isArray(b.lines)&&a.lines.length===b.lines.length&&a.lines.every(x=>b.lines.some(y=>x.productId===y.productId&&x.quantity===y.quantity));
 export async function warehouseWorkflowHandler(body,token,ports){
- const actions=['warehouse_workflow','warehouse_request_transfer','warehouse_request_dispatch','warehouse_approve_action','warehouse_cancel_action','warehouse_verify_transfer','warehouse_verify_dispatch'];
- if(!body||!actions.includes(body.action)||!uuid(body.issueId)||Object.keys(body).sort().join(',')!==(['warehouse_request_transfer'].includes(body.action)?'action,issueId,sourceStore':['warehouse_approve_action','warehouse_cancel_action','warehouse_verify_transfer'].includes(body.action)?'action,actionId,issueId':'action,issueId')||('actionId'in body&&!uuid(body.actionId))||('sourceStore'in body&&!['1','2','3'].includes(body.sourceStore)))return {http:400,data:stop('INPUT_HOLD')};
+ const actions=['warehouse_workflow','warehouse_request_transfer','warehouse_request_dispatch','warehouse_approve_action','warehouse_cancel_action','warehouse_verify_transfer','warehouse_verify_dispatch','warehouse_create_transfer'];
+ if(!body||!actions.includes(body.action)||!uuid(body.issueId)||Object.keys(body).sort().join(',')!==(['warehouse_request_transfer'].includes(body.action)?'action,issueId,sourceStore':['warehouse_approve_action','warehouse_cancel_action','warehouse_verify_transfer','warehouse_create_transfer'].includes(body.action)?'action,actionId,issueId':'action,issueId')||('actionId'in body&&!uuid(body.actionId))||('sourceStore'in body&&!['1','2','3'].includes(body.sourceStore)))return {http:400,data:stop('INPUT_HOLD')};
  if(typeof token!=='string'||!/^Bearer [^\s]+$/.test(token))return {http:401,data:stop('AUTH_REQUIRED')};
  try{
   const actor=await ports.authenticate(token);if(!uuid(actor))return {http:403,data:stop('AUTH_REQUIRED')};
   const scope=await ports.scope(token,body.issueId);if(scope?.code!=='P0927_INVENTORY_SCOPE'||scope.issueId!==body.issueId)return {http:403,data:stop('WAREHOUSE_SCOPE_HOLD')};
-  const rpc=(action,payload={})=>ports.local(actor,body.issueId,action,payload),response=x=>({http:200,data:{...x,code:'P0927_WAREHOUSE_WORKFLOW',remoteWriteAllowed:false,writeAttempts:0}});
+  const rpc=(action,payload={})=>ports.local(actor,body.issueId,action,payload),response=(x,attempts=0)=>({http:200,data:{...x,code:'P0927_WAREHOUSE_WORKFLOW',remoteWriteAllowed:false,writeAttempts:attempts}});
   const state=await rpc('read');if(state?.code!=='P0927_WORKFLOW_LOCAL')return {http:403,data:stop('WORKFLOW_SCOPE_HOLD')};
   if(body.action==='warehouse_workflow')return response(state);
   const t=ports.transport(),row=state.actions?.find(x=>x.id===body.actionId);
-  if(body.action==='warehouse_cancel_action')return response(await rpc('cancel',{actionId:body.actionId}));
+  if(body.action==='warehouse_cancel_action'){
+   if(row?.state==='approved'&&row.kind==='transfer'&&!row.remoteClaim){
+    const prior=await t.transfer(row.reference,row.plan.sourceStore,row.plan.destinationStore);
+    if(prior?.complete!==true||prior.count!==0)return response(stop('TRANSFER_REFERENCE_EXISTS_OR_UNVERIFIED'));
+   }else if(row?.state!=='requested')return response(stop('CANCEL_STATE_HOLD'));
+   return response(await rpc('cancel',{actionId:body.actionId}));
+  }
   if(body.action==='warehouse_verify_transfer'){
    if(row?.kind!=='transfer'||row.state!=='approved')return response(stop('TRANSFER_NOT_APPROVED'));
    const proof=verifyTransferReadback(scope,row,await t.transfer(row.reference,row.plan.sourceStore,row.plan.destinationStore));
    if(!proof)return response(stop('TRANSFER_READBACK_HOLD'));
    return response(await rpc('verify_transfer',{actionId:row.id,proof}));
+  }
+  if(body.action==='warehouse_create_transfer'){
+   if(row?.kind!=='transfer'||row.state!=='approved'||row.remoteClaim)return response(stop('TRANSFER_ALREADY_CLAIMED_OR_NOT_APPROVED'));
+   // Before a claim, prove no existing transfer with this reference in any
+   // visible warehouse. After a claim, no retry regardless of HTTP result.
+   const previous=await t.transfer(row.reference,row.plan.sourceStore,row.plan.destinationStore);
+   if(previous?.complete!==true||previous.count!==0)return response(stop('TRANSFER_REFERENCE_EXISTS_OR_UNVERIFIED'));
+   const fresh=await readWarehouseDetail(scope,t,{internal:true});
+   const candidate=buildDirectTransfer(scope,row,fresh);
+   if(!candidate)return response(stop('TRANSFER_AVAILABLE_OR_UNIT_HOLD'));
+   const action={...row,issueId:body.issueId};
+   const claim=await ports.claim(actor,body.issueId,row.id,row.plan);
+   if(claim?.code!=='P0927_TRANSFER_CLAIM'||claim.consumed!==true||claim.actionId!==row.id)return response(stop('TRANSFER_CLAIM_HOLD'));
+   try{await t.createTransfer(action,claim,candidate);}catch{}
+   // Always attempt readback once, including a transport error. Never accept
+   // an HTTP success as posting evidence and never resubmit on timeout.
+   try{
+    const remote=await t.transfer(row.reference,row.plan.sourceStore,row.plan.destinationStore);
+    const proof=verifyTransferReadback(scope,row,remote);
+    if(proof)return response(await rpc('verify_transfer',{actionId:row.id,proof}),1);
+   }catch{}
+   try{return response(await rpc('read'),1);}catch{return response(stop('TRANSFER_OUTCOME_UNKNOWN'),1);}
   }
   const d=await readWarehouseDetail(scope,t,{internal:true});
   if(body.action==='warehouse_verify_dispatch'){
