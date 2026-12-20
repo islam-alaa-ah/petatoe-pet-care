@@ -14,11 +14,12 @@ export function verifyReceiptReadback(plan,observed){
 export async function runReceiptCandidate({plan,operationId,port,adapter,dispatchApproved=false}){
  if(!dispatchApproved)return {state:"held",writeAttempts:0};
  const state=await port.claim(operationId,plan);
+ if(state.kind==="held")return {state:"held",writeAttempts:0};
  if(state.kind==="verified")return {state:"verified",id:state.remoteId,writeAttempts:0};
  if(state.kind!=="fresh"){
   const found=await adapter.findByMarker(plan.notes,plan.branch_id);
   if(found.complete===true&&Array.isArray(found.rows)&&found.rows.length===1&&verifyReceiptReadback(plan,found.rows[0])){
-   await port.verify(operationId,found.rows[0].id);return {state:"verified",id:found.rows[0].id,writeAttempts:0};
+   await port.verify(operationId,found.rows[0]);return {state:"verified",id:found.rows[0].id,writeAttempts:0};
   }return {state:"review",writeAttempts:0};
  }
  try{
@@ -26,6 +27,6 @@ export async function runReceiptCandidate({plan,operationId,port,adapter,dispatc
   if(!id(response?.created_id)){await port.unknown(operationId);return {state:"review",writeAttempts:1}}
   const observed=await adapter.getClientPayment(response.created_id,plan.branch_id);
   if(observed?.id!==response.created_id||!verifyReceiptReadback(plan,observed)){await port.unknown(operationId);return {state:"review",writeAttempts:1}}
-  await port.verify(operationId,observed.id);return {state:"verified",id:observed.id,writeAttempts:1};
+  await port.verify(operationId,observed);return {state:"verified",id:observed.id,writeAttempts:1};
  }catch{await port.unknown(operationId);return {state:"review",writeAttempts:1}}
 }

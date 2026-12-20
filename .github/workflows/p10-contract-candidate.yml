@@ -34,6 +34,7 @@ jobs:
           for f in installations-service installations-module installation-scheduling installation-execution installation-completion; do node --check "assets/js/$f.js"; done
           node scripts/p10-contract-core-test.mjs
           node scripts/p10-receipt-transport-fixture-test.mjs
+          node scripts/p10-receipt-durable-port-fixture-test.mjs
       - name: Candidate SQL on isolated synthetic schema
         env:
           PGPASSWORD: fixture
@@ -53,3 +54,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-finance-evidence-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_operational_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-operational-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_receipt_dispatch_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-receipt-dispatch-fixture-test.sql

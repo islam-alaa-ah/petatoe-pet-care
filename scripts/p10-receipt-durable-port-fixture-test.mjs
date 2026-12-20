@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createReceiptDispatchPort} from '../supabase/functions/daftra-execution/p10-receipt-dispatch-port.mjs';
+import {runReceiptCandidate} from '../supabase/functions/daftra-execution/p10-receipt-candidate.mjs';
+const plan={notes:'PETATOE-P10:fixture',branch_id:1,client_id:123,amount:'100.00',currency_code:'SAR',payment_method:'bank',treasury_id:77,status:1,date:'2026-12-21',transaction_id:'FIXTURE'};
+let state='held',calls=[],writes=0;
+const db={rpc:async(name,args)=>{calls.push({name,args});if(name.endsWith('_claim'))return {data:state==='held'?{kind:'held'}:{kind:state,claimToken:'token',remoteId:state==='verified'?77:null}};assert.equal(args.p_token,'token');assert.deepEqual(args.p_observed,{...plan,id:77});state='verified';return {data:{state:'verified',remoteId:77}}}};
+const adapter={recordClientPayment:async()=>{writes++;return {created_id:77}},getClientPayment:async()=>({...plan,id:77}),findByMarker:async()=>({complete:true,rows:[{...plan,id:77}]})};
+const run=()=>runReceiptCandidate({plan,operationId:'fixture',port:createReceiptDispatchPort(db),adapter,dispatchApproved:true});
+assert.equal((await run()).state,'held');assert.equal(writes,0);
+state='unknown';assert.equal((await run()).state,'verified');assert.equal(writes,0);
+assert.equal((await run()).state,'verified');assert.equal(writes,0);
+state='fresh';assert.equal((await run()).state,'verified');assert.equal(writes,1);
+console.log('P10_RECEIPT_DURABLE_PORT_FIXTURE_PASS');

@@ -51,3 +51,7 @@ begin
 end $$;
 
 create function public.can_access_installation_request_scope(uuid,uuid) returns boolean language sql stable as $$select public.current_user_role()='super_admin' or ($2 is not null and $2::text=current_setting('p10.allowed_team',true))$$;
+
+-- P10 isolated fixture, not production data.
+create role service_role nologin;
+create table public.daftra_customer_links(crm_id uuid primary key references public.customers(id),daftra_id bigint not null unique,branch_id integer not null);

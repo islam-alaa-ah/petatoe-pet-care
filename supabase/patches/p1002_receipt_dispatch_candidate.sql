@@ -1,0 +1,84 @@
+-- Candidate only; no external calls. Default disabled, no browser write grants.
+begin;
+create table public.p10_receipt_dispatch_gate(singleton boolean primary key default true check(singleton),ready boolean not null default false);
+insert into public.p10_receipt_dispatch_gate values(true,false);
+create table public.p10_receipt_routes(
+ id uuid primary key default gen_random_uuid(),method text not null check(method in ('cash','bank','card','online','cheque')),
+ treasury_label text not null,branch_id integer not null check(branch_id=1),treasury_id bigint not null check(treasury_id>0),
+ remote_method text not null check(length(trim(remote_method)) between 1 and 120),revision integer not null check(revision>0),
+ approved boolean not null default false,unique(method,treasury_label)
+);
+create table public.p10_receipt_dispatch(
+ receipt_id uuid primary key references public.p10_contract_receipt_evidence(id) on delete restrict,
+ route_id uuid not null references public.p10_receipt_routes(id) on delete restrict,
+ route_revision integer not null,plan jsonb not null,
+ state text not null check(state in ('sent_unknown','verified')),
+ claim_token uuid not null unique,claimed_at timestamptz not null default now(),
+ remote_id bigint unique,observed jsonb,verified_at timestamptz,
+ check((state='verified')=(remote_id is not null and observed is not null and verified_at is not null)),
+ check(remote_id is null or remote_id>0)
+);
+alter table public.p10_receipt_dispatch_gate enable row level security;
+alter table public.p10_receipt_routes enable row level security;
+alter table public.p10_receipt_dispatch enable row level security;
+revoke all on public.p10_receipt_dispatch_gate,public.p10_receipt_routes,public.p10_receipt_dispatch from public,anon,authenticated,service_role;
+create function public.p10_receipt_dispatch_claim(p_receipt uuid,p_plan jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare e public.p10_contract_receipt_evidence%rowtype; d public.p10_receipt_dispatch%rowtype;
+ r public.p10_receipt_routes%rowtype; client_id bigint; expected jsonb; token uuid;
+begin
+ if p_receipt is null or p_plan is null or jsonb_typeof(p_plan)<>'object' then raise exception 'P10_DISPATCH_INVALID';end if;
+ perform pg_advisory_xact_lock(hashtextextended('P10_DISPATCH:'||p_receipt::text,0));
+ select * into e from public.p10_contract_receipt_evidence where id=p_receipt for update;
+ if not found then raise exception 'P10_RECEIPT_NOT_FOUND';end if;
+ select * into d from public.p10_receipt_dispatch where receipt_id=e.id;
+ if found then
+  if d.plan is distinct from p_plan then raise exception 'P10_DISPATCH_PLAN_CHANGED';end if;
+  return jsonb_build_object('kind',case when d.state='verified' then 'verified' else 'unknown' end,'remoteId',d.remote_id,'claimToken',d.claim_token);
+ end if;
+ if not exists(select 1 from public.p10_receipt_dispatch_gate where singleton and ready) or not exists(select 1 from public.p10_contract_release_gate where singleton and financial_ready) then return jsonb_build_object('kind','held');end if;
+ if not exists(select 1 from public.customer_contracts c where c.id=e.contract_id and c.customer_id=e.customer_id and c.status in ('نشط','منتهي')) then raise exception 'P10_DISPATCH_CONTRACT_HOLD';end if;
+ select * into r from public.p10_receipt_routes x where x.method=e.method and x.treasury_label=e.treasury_label and x.approved for share;
+ if not found then raise exception 'P10_DISPATCH_ROUTE_HOLD';end if;
+ select l.daftra_id into strict client_id from public.daftra_customer_links l where l.crm_id=e.customer_id and l.branch_id=r.branch_id for share;
+ if client_id is null or client_id<=0 then raise exception 'P10_DISPATCH_CLIENT_HOLD';end if;
+ expected:=jsonb_build_object('branch_id',r.branch_id,'client_id',client_id,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method',r.remote_method,'treasury_id',r.treasury_id,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','PETATOE-P10:'||e.id::text);
+ if expected is distinct from p_plan then raise exception 'P10_DISPATCH_PLAN_MISMATCH';end if;
+ token:=gen_random_uuid();
+ insert into public.p10_receipt_dispatch(receipt_id,route_id,route_revision,plan,state,claim_token) values(e.id,r.id,r.revision,expected,'sent_unknown',token);
+ return jsonb_build_object('kind','fresh','claimToken',token);
+end $$;
+revoke all on function public.p10_receipt_dispatch_claim(uuid,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.p10_receipt_dispatch_claim(uuid,jsonb) to service_role;
+create function public.p10_receipt_dispatch_verify(p_receipt uuid,p_token uuid,p_observed jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare d public.p10_receipt_dispatch%rowtype; rid bigint;
+begin
+ if p_observed is null or jsonb_typeof(p_observed)<>'object' or coalesce(p_observed->>'id','') !~ '^[1-9][0-9]{0,14}$' then raise exception 'P10_DISPATCH_INVALID_PROOF';end if;
+ rid:=(p_observed->>'id')::bigint;
+ select * into d from public.p10_receipt_dispatch where receipt_id=p_receipt for update;
+ if not found or d.claim_token is distinct from p_token then raise exception 'P10_DISPATCH_CLAIM_REQUIRED';end if;
+ if p_observed-'id' is distinct from d.plan then raise exception 'P10_DISPATCH_READBACK_MISMATCH';end if;
+ if d.state='verified' then
+  if d.remote_id<>rid or d.observed<>p_observed then raise exception 'P10_DISPATCH_VERIFIED_CONFLICT';end if;
+ else
+  update public.p10_receipt_dispatch set state='verified',remote_id=rid,observed=p_observed,verified_at=now() where receipt_id=p_receipt;
+ end if;
+ return jsonb_build_object('state','verified','remoteId',rid);
+end $$;
+revoke all on function public.p10_receipt_dispatch_verify(uuid,uuid,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.p10_receipt_dispatch_verify(uuid,uuid,jsonb) to service_role;
+create function public.p10_receipt_dispatch_read(p_contract uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ perform public.p10_assert_admin();
+ if not exists(select 1 from public.p10_contract_sessions s where s.contract_id=p_contract) then raise exception 'P10_CONTRACT_NOT_FOUND';end if;
+ select jsonb_build_object('contract_id',p_contract,'ready',false,
+ 'verified_total',coalesce(sum(e.amount) filter(where d.state='verified'),0),
+ 'receipts',coalesce(jsonb_agg(jsonb_build_object('id',e.id,'state',coalesce(d.state,'not_dispatched'),'remote_id',d.remote_id) order by e.id),'[]'::jsonb))
+ into result from public.p10_contract_receipt_evidence e left join public.p10_receipt_dispatch d on d.receipt_id=e.id where e.contract_id=p_contract;
+ return result;
+end $$;
+revoke all on function public.p10_receipt_dispatch_read(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.p10_receipt_dispatch_read(uuid) to authenticated;
+commit;

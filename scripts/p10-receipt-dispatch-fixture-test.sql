@@ -1,0 +1,40 @@
+-- All gate changes below occur ONLY on disposable fixture database, rolled back at end.
+begin;
+do $$
+declare e public.p10_contract_receipt_evidence%rowtype; plan jsonb; got jsonb; token uuid; proof jsonb; ck text;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select * into strict e from public.p10_contract_receipt_evidence order by recorded_at,id limit 1;
+ insert into public.daftra_customer_links values(e.customer_id,123,1);
+ insert into public.p10_receipt_routes(method,treasury_label,branch_id,treasury_id,remote_method,revision,approved) values(e.method,e.treasury_label,1,77,'bank',1,true);
+ plan:=jsonb_build_object('branch_id',1,'client_id',123,'amount',to_char(e.amount,'FM999999999999990.00'),'currency_code','SAR','payment_method','bank','treasury_id',77,'status',1,'date',e.received_date,'transaction_id',e.reference,'notes','PETATOE-P10:'||e.id::text);
+ if has_function_privilege('authenticated','public.p10_receipt_dispatch_claim(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.p10_receipt_dispatch_verify(uuid,uuid,jsonb)','EXECUTE') or not has_function_privilege('service_role','public.p10_receipt_dispatch_claim(uuid,jsonb)','EXECUTE') then raise exception 'P10_DISPATCH_GRANT_WRONG';end if;
+ got:=public.p10_receipt_dispatch_claim(e.id,plan);
+ if got->>'kind'<>'held' or exists(select 1 from public.p10_receipt_dispatch) then raise exception 'P10_DISPATCH_GATE_WRONG';end if;
+ update public.p10_receipt_dispatch_gate set ready=true;
+ got:=public.p10_receipt_dispatch_claim(e.id,plan);
+ if got->>'kind'<>'held' then raise exception 'P10_FINANCIAL_GATE_WRONG';end if;
+ select conname into strict ck from pg_constraint where conrelid='public.p10_contract_release_gate'::regclass and contype='c' and pg_get_constraintdef(oid) like '%NOT financial_ready%';
+ execute format('alter table public.p10_contract_release_gate drop constraint %I',ck);
+ update public.p10_contract_release_gate set financial_ready=true;
+ begin perform public.p10_receipt_dispatch_claim(e.id,plan||jsonb_build_object('client_id',999));raise exception 'EXPECTED_MISMATCH';exception when others then if sqlerrm<>'P10_DISPATCH_PLAN_MISMATCH' then raise;end if;end;
+ got:=public.p10_receipt_dispatch_claim(e.id,plan);token:=(got->>'claimToken')::uuid;
+ if got->>'kind'<>'fresh' or token is null then raise exception 'P10_DISPATCH_FRESH_WRONG';end if;
+ got:=public.p10_receipt_dispatch_claim(e.id,plan);
+ if got->>'kind'<>'unknown' or (got->>'claimToken')::uuid<>token then raise exception 'P10_DISPATCH_REPLAY_WRONG';end if;
+ begin perform public.p10_receipt_dispatch_claim(e.id,plan||jsonb_build_object('treasury_id',88));raise exception 'EXPECTED_PLAN';exception when others then if sqlerrm<>'P10_DISPATCH_PLAN_CHANGED' then raise;end if;end;
+ proof:=plan||jsonb_build_object('id',1234);
+ begin perform public.p10_receipt_dispatch_verify(e.id,gen_random_uuid(),proof);raise exception 'EXPECTED_TOKEN';exception when others then if sqlerrm<>'P10_DISPATCH_CLAIM_REQUIRED' then raise;end if;end;
+ begin perform public.p10_receipt_dispatch_verify(e.id,token,proof||jsonb_build_object('amount','0.01'));raise exception 'EXPECTED_PROOF';exception when others then if sqlerrm<>'P10_DISPATCH_READBACK_MISMATCH' then raise;end if;end;
+ got:=public.p10_receipt_dispatch_verify(e.id,token,proof);
+ if got->>'state'<>'verified' or public.p10_receipt_dispatch_verify(e.id,token,proof)<>got then raise exception 'P10_DISPATCH_VERIFY_WRONG';end if;
+ update public.p10_receipt_dispatch_gate set ready=false;
+ got:=public.p10_receipt_dispatch_claim(e.id,plan);
+ if got->>'kind'<>'verified' or got->>'remoteId'<>'1234' then raise exception 'P10_DISPATCH_RECOVERY_WRONG';end if;
+ got:=public.p10_receipt_dispatch_read(e.contract_id);
+ if (got->>'verified_total')::numeric<>e.amount or jsonb_array_length(got->'receipts')<>2 then raise exception 'P10_DISPATCH_SUMMARY_WRONG';end if;
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_receipt_dispatch_read(e.contract_id);raise exception 'EXPECTED_DENIAL';exception when insufficient_privilege then null;end;
+ raise notice 'P10_DURABLE_RECEIPT_DISPATCH_FIXTURE_PASS';
+end $$;
+rollback;
