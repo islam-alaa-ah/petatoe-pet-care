@@ -24,7 +24,7 @@ globalThis.window={CustomerAuth:{getState:()=>({user:uid?{id:uid}:null})},Permis
  rpc:async(name,args)=>{
   const d={
    p10_contract_workspace:{drafts:[],contracts:[{id:contractId,contract_number:'CTR-FIXTURE',contract_type:'A'}],booking_ready:false,financial_ready:ready},
-   p10_contract_catalog:{services:[],teams:[]},p10_contract_admin_read:{templates:[],sessions:[],counts:{}},
+   p10_contract_catalog:{services:[],teams:[],customers:[],neighborhoods:[]},p10_contract_admin_read:{templates:[],sessions:[],counts:{}},
    p10_contract_detail:detail(),p10_contract_financial_read:finance(),p10_contract_operational_read:{contract_id:contractId},
    p10_receipt_dispatch_read:dispatch(),p10_contract_value_amend_read:{contract_id:contractId}
   }[name];
