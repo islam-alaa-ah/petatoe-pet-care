@@ -1,0 +1,83 @@
+// Isolated browser fixture: repository HTML, CSS and JS; all network is blocked.
+// Run with Playwright installed: node scripts/p0931-confirmation-browser.mjs
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+const html=fs.readFileSync('index.html','utf8');
+const dialog=html.match(/<dialog id="installationQuantityConfirmationDialog"[\s\S]*?<\/dialog>/)?.[0];
+assert.ok(dialog,'missing confirmation dialog');
+const css=[...html.matchAll(/<link\b[^>]*href="(assets\/css\/[^"?]+)(?:\?[^"]*)?"[^>]*>/g)].map(m=>fs.readFileSync(m[1],'utf8')).join('\n');
+const path='assets/js/installation-completion.js';
+const source=fs.readFileSync(path,'utf8');
+assert.match(source,/\}\)\(\);\s*$/);
+const testSource=source.replace(/\}\)\(\);\s*$/, 'window.__fixture={open:openQuantityConfirmation,reset:p0931Reset,paint:()=>p0931&&p0931Paint(p0931),get:()=>p0931};})();');
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+let checks=0;
+try{
+ for(const [lang,theme,width] of [['ar','light',1440],['en','dark',1440],['ar','dark',390],['en','light',390]]){
+  const context=await browser.newContext({viewport:{width,height:900},colorScheme:theme});
+  await context.route('**/*',r=>r.abort());
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setContent('<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body data-theme="'+theme+'">'+dialog+'</body></html>');
+  await page.addStyleTag({content:css});
+  await page.evaluate(({lang})=>{
+   const id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',visit='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',service='cccccccc-cccc-cccc-cccc-cccccccccccc';
+   window.__mode='controlled';window.__calls=[];window.__actor=id;
+   window.__record={id,visitId:visit,requestNumber:'INS-2026-000750',customerName:'Test customer',customerPhone:'0500000000',teamName:'Test',completedAt:'2026-12-20T12:00:00+03:00',executionFiles:[],groupVisitIds:[visit]};
+   const detail={customerId:id,services:[{requestServiceId:service,serviceTypeId:service,quantity:1,unitPrice:100}],discountAmount:0,finalAmount:115,collection:{amountCollected:0,paymentMethod:'',notes:''}};
+   window.PetatoeLocalization={effectiveLanguage:()=>lang};
+   window.CustomerAuth={getState:()=>({user:{id:window.__actor},profile:{id:window.__actor,role:'super_admin'}})};
+   window.CustomerPermissions={canAction:()=>true,currentRole:()=> 'super_admin'};
+   window.InstallationsServiceSafe={
+    requestEditDetail:async()=>structuredClone(detail),requestEditOptions:async()=>({serviceTypes:[{id:service,name:'Test service'}]}),
+    completionQuantitySummary:async()=>[{requestServiceId:service,serviceName:'Test service',requestedQuantity:1,remainingQuantity:1,scheduledCurrentQuantity:1,executedQuantity:0,unitPrice:100}],
+    completionCollectionRecoveryState:async()=>({eligible:false,confirmed:true}),
+    saveCompletionWorkspace:async()=>{window.__calls.push('save')},
+    confirmActualQuantitiesAndInvoice:async p=>{if(!p.withoutInvoice||p.invoiceNumber)throw Error('unexpected invoice');window.__calls.push('local')},
+    reviewDaftraIssueHandoff:async()=>({generalEligible:true,scopeReady:true,revision:6}),
+    prepareDaftraIssuePilot:async()=>{window.__calls.push('prepare');return{id:visit}}
+   };
+   window.customerSupabase={rpc:async(name)=>{
+    if(name==='daftra_p0931_confirmation_mode')return{data:{code:'P0931_CONFIRMATION_MODE',requested_mode:window.__mode==='simulation'?'simulation':'manual',selected_mode:window.__mode,controlled_enabled:window.__mode==='controlled',revision:6,controlled_generation:3,dispatchAllowed:false}};
+    if(name==='daftra_p0931_confirmation_receipts')return{data:{code:'P0931_CONFIRMATION_RECEIPTS',state:'uncollected',rows:[],total:'0.00',dispatchAllowed:false}};
+    throw Error('unexpected rpc '+name)
+   },functions:{invoke:async(_,args)=>{const action=args.body.action;window.__calls.push(action);
+    if(action==='appointment_preflight')return{data:{status:'READ_ONLY',requestNumber:window.__record.requestNumber,dispatchAllowed:false,writeAttempts:0,customer:{searchComplete:true,reason:'LINK_IDENTITY_MATCH',profile:{daftraId:'123'}}}};
+    if(action==='customer_update_linked')return{data:{status:'VERIFIED',dispatchAllowed:false,remoteWrites:0}};
+    throw Error('unexpected action '+action)
+   }}};
+   window.DaftraInvoiceWorkspace={confirm:async()=>true,runInline:async()=>{window.__calls.push('issue');return{state:'complete',stage:7,invoiceNumber:'TEST-INVOICE'}}};
+  },{lang});
+  await page.addScriptTag({content:testSource});
+  const close=()=>page.evaluate(()=>{document.querySelector('#installationQuantityConfirmationDialog').close();window.__fixture.reset()});
+  const open=mode=>page.evaluate(async m=>{window.__mode=m;await window.__fixture.open(window.__record)},mode);
+  for(const mode of ['manual','simulation']){await open(mode);assert.equal(await page.locator('.p0931-live').count(),0);await close();checks++;}
+  for(const route of ['no','invoice']){
+   await open('controlled');
+   const next=page.locator('.p0931-nav').nth(1),back=page.locator('.p0931-nav').nth(0);
+   assert.equal(await next.isDisabled(),true);
+   await page.locator('.p0931-choice').nth(route==='invoice'?0:1).click();
+   await page.waitForFunction(()=>!document.querySelectorAll('.p0931-nav')[1].disabled);
+   await next.click();
+   assert.equal(await page.locator('.p0931-gross-input').inputValue(),'115.00');
+   assert.equal(await page.locator('.p0931-executed-input').inputValue(),'1');
+   await back.click();await next.click();
+   await next.click();await page.waitForFunction(()=>!document.querySelectorAll('.p0931-nav')[1].disabled);
+   await next.click();
+   assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'4');
+   await next.click();
+   await page.waitForFunction(()=>window.__fixture.get()?.execution?.state==='complete'||window.__fixture.get()?.execution?.state==='hold');
+   const status=await page.evaluate(()=>window.__fixture.get()?.execution);
+   assert.equal(status.state,'complete',JSON.stringify(status));
+   if(route==='invoice')assert.equal(status.invoiceNumber,'TEST-INVOICE');
+   const calls=await page.evaluate(()=>window.__calls.splice(0));
+   assert.equal(calls.filter(x=>x==='issue').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='customer_update_linked').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='local').length,route==='no'?1:0);
+   await close();checks++;
+  }
+  assert.deepEqual(errors,[]);await context.close();
+ }
+ console.log(JSON.stringify({status:'P0931_BROWSER_FIXTURE_PASS',checks,productionWrites:false}));
+}finally{await browser.close()}
