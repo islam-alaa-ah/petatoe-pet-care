@@ -104,7 +104,7 @@
     }
    }
   }catch{if(current(who,n)){progressUnavailable=true;paintProgress();}}
-  finally{pollBusy=false;if(current(who,n)&&focusIssue===id&&rowById(id)?.status!=='complete'&&(run||progress?.state==='running'&&progress.fresh))schedulePoll();}
+  finally{pollBusy=false;if(current(who,n)&&focusIssue===id&&rowById(id)?.status!=='complete'&&(run||progress?.state==='running'&&progress.fresh||rowById(id)?.controlledLive===false&&['none','reserved'].includes(rowById(id)?.executionState)))schedulePoll(run?1800:10000);}
  }
  function safeExecution(x){return x?.buildTag==='P0915_GENERAL_EXECUTION'&&['HOLD','COMPLETE'].includes(x.status)&&Number.isSafeInteger(x.writeAttempts)&&x.writeAttempts>=0&&x.writeAttempts<=1&&x.dispatchAllowed===false&&x.retryAllowed===false&&x.localConfirmationAllowed===false;}
  async function invokeFinancial(id,revision,action){

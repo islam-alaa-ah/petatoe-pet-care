@@ -54,11 +54,14 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
     if(references.invoices.length||references.payments.length)return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
     const sameDayPayments=documents.payments.filter(x=>days.has(String(x.date).slice(0,10)));
     if(documents.invoices.length||sameDayPayments.length){
-     const history=await ports.replacementHistory?.();
+     const [history,known]=await Promise.all([ports.replacementHistory?.(),ports.knownCustomerDocuments?.()]);
      const isLinkedRefund=h=>linked.some(r=>same(r[0],h.refundId)&&String(r[4])==='6'&&String(r[5])==='0'&&same(r[8],h.invoiceId));
      const verifiedPredecessor=x=>history?.some(h=>same(h.invoiceId,x.id)&&Number(h.gross)>0&&Number(x.summary_total)===Number(h.gross)&&Number(x.summary_refund)===Number(h.gross)&&isLinkedRefund(h));
      const verifiedPayment=x=>history?.some(h=>h.payments.some(([invoiceId,paymentId])=>same(invoiceId,x.invoice_id)&&same(paymentId,x.id))&&isLinkedRefund(h));
-     if(!documents.invoices.every(verifiedPredecessor)||!sameDayPayments.every(verifiedPayment))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
+     const sameMoney=(a,b)=>Number(b)>0&&Number(a)===Number(b);
+     const knownInvoice=x=>known?.invoices?.some(k=>same(k.id,x.id)&&k.reference!==i.reference&&x.po_number===k.reference&&x.notes===k.reference&&String(x.date).slice(0,10)===k.day&&sameMoney(x.summary_total,k.gross)&&Number(x.summary_refund)===0&&Number(x.summary_credit_note)===0&&x.e_invoice_status==='Valid'&&String(x.draft)==='0'&&String(x.type)==='0');
+     const knownPayment=x=>known?.payments?.some(k=>same(k.invoiceId,x.invoice_id)&&same(k.id,x.id)&&k.reference&&x.transaction_id===k.reference&&x.payment_method===k.method&&same(k.treasuryId,x.treasury_id)&&String(x.date).slice(0,10)===k.day&&sameMoney(x.amount,k.amount)&&String(x.status)==='1'&&x.currency_code==='SAR');
+     if(!documents.invoices.every(x=>verifiedPredecessor(x)||knownInvoice(x))||!sameDayPayments.every(x=>verifiedPayment(x)||knownPayment(x)))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
     }
     return {reason:'PRE_SEND_MATCH',fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};
    }

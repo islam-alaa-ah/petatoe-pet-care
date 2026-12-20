@@ -47,24 +47,33 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(!x||typeof x!=="object"||Array.isArray(x)||x.result!=="successful"||Number(x.code)!==expected)throw Error("RESPONSE_HOLD");
   return x;
  }
- async function list(path,field,params,oauth,validate){
-  const x=await request(path,{...params,page:1,limit:100},{oauth}),p=x.pagination;
-  if(!p||!Object.hasOwn(p,"next")||!Object.hasOwn(p,"prev")||p.next!==null||p.prev!==null)throw Error("PAGINATION_HOLD");
-  const total=count(p.total_results),page=count(p.page),pages=count(p.page_count);
-  if(total===0&&(page===0||page===1)&&(pages===0||pages===1)&&(x.data===false||x.data===null||Array.isArray(x.data)&&x.data.length===0))return [];
-  if(page!==1||pages!==1||!Array.isArray(x.data)||x.data.length!==total||total<1||total>100)throw Error("PAGINATION_HOLD");
-  const seen=new Set();return x.data.map(entry=>{
-   const r=entry?.[field];if(!r||typeof r!=="object"||Array.isArray(r)||!same(r.branch_id,1)||seen.has(id(r.id))||!validate(r))throw Error("ROW_SCOPE_HOLD");seen.add(id(r.id));
-   if(field==="Invoice"){const out={...r};for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment","InvoiceDocument"]){if(Object.hasOwn(entry,k)&&Object.hasOwn(r,k))throw Error("AMBIGUOUS_ASSOCIATION");if(Object.hasOwn(entry,k))out[k]=entry[k];}return out;}
-   return r;
-  });
+ async function list(path,field,params,oauth,validate,maxPages=1){
+  const seen=new Set(),rows=[];
+  let total,pages;
+  for(let page=1;page<=maxPages;page++){
+   const x=await request(path,{...params,...(maxPages>1?{sort:"id",direction:"asc"}:{}),page,limit:100},{oauth}),p=x.pagination;
+   if(!p||!Object.hasOwn(p,"next")||!Object.hasOwn(p,"prev"))throw Error("PAGINATION_HOLD");
+   const observedTotal=count(p.total_results),observedPage=count(p.page),observedPages=count(p.page_count);
+   if(page===1&&observedTotal===0&&[0,1].includes(observedPage)&&[0,1].includes(observedPages)&&p.next===null&&p.prev===null&&(x.data===false||x.data===null||Array.isArray(x.data)&&x.data.length===0))return [];
+   total??=observedTotal;
+   pages??=observedPages;
+   if(total<1||total>maxPages*100||pages!==Math.ceil(total/100)||observedTotal!==total||observedPages!==pages||observedPage!==page
+     ||(p.prev===null)!==(page===1)||(p.next===null)!==(page===pages)||!Array.isArray(x.data)||x.data.length!==Math.min(100,total-rows.length))throw Error("PAGINATION_HOLD");
+   for(const entry of x.data){
+    const r=entry?.[field];if(!r||typeof r!=="object"||Array.isArray(r)||!same(r.branch_id,1)||seen.has(id(r.id))||!validate(r))throw Error("ROW_SCOPE_HOLD");seen.add(id(r.id));
+    if(field!=="Invoice"){rows.push(r);continue;}
+    const out={...r};for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment","InvoiceDocument"]){if(Object.hasOwn(entry,k)&&Object.hasOwn(r,k))throw Error("AMBIGUOUS_ASSOCIATION");if(Object.hasOwn(entry,k))out[k]=entry[k];}rows.push(out);
+   }
+   if(page===pages)return rows;
+  }
+  throw Error("PAGINATION_HOLD");
  }
  async function readDocuments(intent,events){
   if(intent?.roundingContract==='EXPANDED_COLLECTION_V4'){
    const {client}=validScope(intent),invoiceDay=day(intent.invoiceDate);
    const [invoices,payments]=await Promise.all([
     list("/api2/invoices","Invoice",{client_id:client,date_from:invoiceDay,date_to:invoiceDay,recursive:1},false,r=>same(r.client_id,client)&&r.date===invoiceDay),
-    list("/api2/invoice_payments.json","InvoicePayment",{client_id:client,include_starting_balance:1},true,r=>Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))
+    list("/api2/invoice_payments.json","InvoicePayment",{client_id:client,include_starting_balance:1},true,r=>Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)),10)
    ]);
    return {invoices,payments};
   }
@@ -112,7 +121,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const i=plan?.intent,{client}=validScope(i),p=plan.paymentEvents?.[0];
   if(i.roundingContract==='EXPANDED_COLLECTION_V4'){
    if(!Array.isArray(plan.paymentEvents)||plan.paymentEvents.length>20||new Set(plan.paymentEvents.map(e=>e.reference)).size!==plan.paymentEvents.length||plan.paymentEvents.some(e=>!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(e.reference??'')))throw Error("REFERENCE_HOLD");
-   const invoices=await list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes"));
+   const invoices=await list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes"),10);
    const payments=[];for(let n=0;n<plan.paymentEvents.length;n+=4){const rows=await Promise.all(plan.paymentEvents.slice(n,n+4).map(e=>list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:e.reference},true,r=>r.transaction_id===e.reference&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))));payments.push(...rows.flat());}
    return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
   }

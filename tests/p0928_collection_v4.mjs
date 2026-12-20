@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createPaidServiceTransport} from '../supabase/functions/daftra-execution/production-transport.mjs';
 import {createLaterCollectionHandler} from '../supabase/functions/daftra-execution/later-collection.mjs';
 import {buildDynamicPayload} from '../supabase/functions/daftra-execution/dynamic-dispatch.mjs';
 import {collectionContract,verifyCollectionDocuments,verifyCollectionJournals,auditCollectionScope,collectionAccountSpecs} from '../supabase/functions/daftra-execution/collection-v4.mjs';
@@ -56,6 +57,43 @@ eq((await makeOperationEvidence(f.snap,{...ports(f),references:()=>({invoices:[{
   {documents:()=>({invoices:[old,{...old,id:'303'}],payments})},
   {references:()=>({invoices:[old],payments:[]})}
  ]) eq((await prove(overrides)).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+}
+// Another appointment for this customer can issue beside a known finalized invoice.
+{
+ const base=ports(f);
+ const old={id:'301',po_number:'PETATOE-OLD',notes:'PETATOE-OLD',summary_total:'276.00',summary_refund:'0.00',
+  summary_credit_note:'0.00',e_invoice_status:'Valid',date:issueDate,draft:0,type:0};
+ const paid={id:'311',invoice_id:'301',transaction_id:'old-payment',payment_method:'bank',treasury_id:2,
+  date:issueDate,status:1,currency_code:'SAR',amount:'200.00'};
+ const known={invoices:[{id:'301',reference:'PETATOE-OLD',day:issueDate,gross:'276.00'}],
+  payments:[{id:'311',invoiceId:'301',reference:'old-payment',method:'bank',treasuryId:'2',day:issueDate,amount:'200.00'}]};
+ const prove=patch=>makeOperationEvidence(f.snap,{...base,knownCustomerDocuments:()=>known,
+  documents:()=>({invoices:[old],payments:[paid]}),...patch},{absence:true});
+ eq((await prove({})).reason,'PRE_SEND_MATCH');
+ for(const patch of [
+  {knownCustomerDocuments:()=>({invoices:[],payments:[]})},
+  {documents:()=>({invoices:[old],payments:[{...paid,amount:'201.00'}]})},
+  {documents:()=>({invoices:[{...old,po_number:'unrecognised'}],payments:[paid]})},
+  {documents:()=>({invoices:[{...old,summary_refund:'1.00'}],payments:[paid]})},
+  {references:()=>({invoices:[old],payments:[]})}
+ ])eq((await prove(patch)).reason,'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD');
+}
+// The reference search checks all pages, including older rows on a second page.
+{
+ const deferred=fixture([]),seen=[];
+ const makeTransport=(repeat=false,drift=false)=>createPaidServiceTransport({apiKey:()=>'fixture-key',readJson:r=>r.json(),fetcher:async url=>{
+  const params=new URL(url).searchParams,page=Number(params.get('page'));seen.push(page);
+  const data=page===1?Array.from({length:100},(_,n)=>({Invoice:{id:n+1,branch_id:1,client_id:901,po_number:null,notes:null}})):[
+   {Invoice:{id:repeat?100:101,branch_id:1,client_id:901,po_number:deferred.plan.intent.reference,notes:null}}
+  ];
+  return Response.json({result:'successful',code:200,data,pagination:{page,page_count:2,total_results:page===2&&drift?102:101,prev:page===1?null:'previous',next:page===1?'next':null}});
+ }});
+ const result=await makeTransport().readReferenceDocuments(deferred.plan);
+ eq(result.invoices.length,1);
+ eq(result.invoices[0].id,101);
+ eq(seen.join(','),'1,2');
+ await assert.rejects(()=>makeTransport(true).readReferenceDocuments(deferred.plan),/ROW_SCOPE_HOLD/);
+ await assert.rejects(()=>makeTransport(false,true).readReferenceDocuments(deferred.plan),/PAGINATION_HOLD/);
 }
 for(const amounts of [[],[50,80]]){
  const f=fixture(amounts,0,true),v=ports(f,true),proof=verifyCollectionJournals(f.plan,verifyCollectionDocuments(f.snap,f.inv,f.payments),accounts,f.ij,f.pjs);

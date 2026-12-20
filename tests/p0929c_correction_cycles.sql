@@ -1,7 +1,7 @@
 BEGIN;
 -- All test writes are rolled back. No external action; no production financial document.
 DO $t$
-DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100; baseline petatoe_p0913.linked_audit_baseline%ROWTYPE; gen bigint; nonce_test uuid:=gen_random_uuid(); payload jsonb; other_request uuid; done_issue public.daftra_invoice_issue_requests%ROWTYPE;
+DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100; baseline petatoe_p0913.linked_audit_baseline%ROWTYPE; gen bigint; nonce_test uuid:=gen_random_uuid(); payload jsonb; rolled_snapshot jsonb; rolled jsonb; old_reserved uuid; obs_renew timestamptz; other_request uuid; done_issue public.daftra_invoice_issue_requests%ROWTYPE;
 BEGIN
  IF has_function_privilege('anon','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_function_privilege('authenticated','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR NOT has_function_privilege('service_role','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_table_privilege('service_role','petatoe_p0913.correction_cycles','insert') OR has_table_privilege('authenticated','petatoe_p0913.correction_receipts','select') THEN RAISE EXCEPTION 'TEST_ACL';END IF;n:=n+1;
  PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
@@ -59,11 +59,42 @@ BEGIN
  review:=public.daftra_p0915_review_handoff(q.request_id,q.anchor_visit_id,ids,lines);
  IF review->>'generalEligible' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'TEST_REVIEW %',review;END IF;n:=n+1;
  hand:=public.daftra_p0915_general_handoff(q.request_id,q.anchor_visit_id,ids,6,review->>'scopeSha256',lines,'completed',null,null,'p0913:'||(review->>'scopeSha256'));
+ st:=public.daftra_p0915_general_handoff(q.request_id,q.anchor_visit_id,ids,6,review->>'scopeSha256',lines,'completed',null,null,'p0913:'||(review->>'scopeSha256'));
+ IF st->>'id' IS DISTINCT FROM hand->>'id' OR st->>'replay' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'P0930_LOCAL_HANDOFF_REPLAY'; END IF;
+ BEGIN
+   PERFORM public.daftra_p0915_general_handoff(q.request_id,q.anchor_visit_id,ids,6,review->>'scopeSha256',lines,'completed',null,'changed note','p0913:'||(review->>'scopeSha256'));
+   RAISE EXCEPTION 'P0930_EXPECT_REPLAY_CONFLICT';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P090607B_REPLAY_CONFLICT' THEN RAISE; END IF; END;
  SELECT replacement_issue INTO id2 FROM petatoe_p0913.correction_cycles WHERE id=cid;
  IF id2 IS NULL THEN RAISE EXCEPTION 'TEST_REPLACEMENT %',hand;END IF;n:=n+1;
  new_plan:=petatoe_p0913.build_paid_service_plan(id2);
  IF new_plan#>>'{intent,roundingContract}' IS DISTINCT FROM 'EXPANDED_COLLECTION_V4' OR new_plan#>>'{intent,reference}' IS NOT DISTINCT FROM q.plan#>>'{intent,reference}' OR jsonb_array_length(new_plan->'paymentEvents')<>1 OR (new_plan#>>'{paymentEvents,0,amount}')::numeric<>expected_amount OR new_plan#>>'{paymentEvents,0,reference}' IS NOT DISTINCT FROM q.plan#>>'{paymentEvents,0,reference}' THEN RAISE EXCEPTION 'TEST_REPLACEMENT_PLAN %',new_plan;END IF;n:=n+1;
  PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ -- Simulate a V4 issue left reserved yesterday. Nothing is sent in this transaction.
+ IF (new_plan#>>'{intent,executionDate}')::date<(new_plan#>>'{intent,issueDate}')::date THEN
+   SELECT snapshot INTO rolled_snapshot FROM public.daftra_invoice_issue_requests WHERE id=id2;
+   rolled_snapshot:=jsonb_set(rolled_snapshot,'{issueDate}',to_jsonb((new_plan#>>'{intent,issueDate}')::date-1));
+   UPDATE public.installation_collection_receipt_evidence SET collected_at=collected_at-interval '1 day'
+   WHERE event_id=(rolled_snapshot#>>'{receipts,0,eventId}')::bigint;
+   rolled_snapshot:=jsonb_set(rolled_snapshot,'{receipts,0,collectedAt}',(SELECT to_jsonb(collected_at) FROM public.installation_collection_receipt_evidence
+    WHERE event_id=(rolled_snapshot#>>'{receipts,0,eventId}')::bigint));
+   UPDATE public.daftra_invoice_issue_requests SET snapshot=rolled_snapshot,snapshot_sha256=encode(sha256(convert_to(rolled_snapshot::text,'UTF8')),'hex') WHERE id=id2;
+   rolled:=petatoe_p0913.build_paid_service_plan(id2);
+   st:=public.daftra_p0906_ledger_reserve('invoice',petatoe_p0913.correction_invoice_scope(ids,id2::text),q.actor_id,rolled,ids);
+   old_reserved:=(st->>'id')::uuid;
+   IF old_reserved IS NULL THEN RAISE EXCEPTION 'P0930_ROLLOVER_TEST_RESERVE'; END IF;
+   UPDATE petatoe_p0913.controlled_live_scope SET authorized_at=clock_timestamp()-interval '16 minutes',expires_at=clock_timestamp()-interval '2 minutes';
+   obs_renew:=clock_timestamp();
+   UPDATE petatoe_p0913.linked_audit_baseline SET observed_at=obs_renew,expires_at=obs_renew+interval '15 minutes';
+   st:=jsonb_build_object('renewed',petatoe_p0913.renew_unsent_invoice_day(6,obs_renew));
+   IF st->>'renewed' IS DISTINCT FROM id2::text
+      OR petatoe_p0913.build_paid_service_plan(id2)#>>'{intent,issueDate}' IS DISTINCT FROM new_plan#>>'{intent,issueDate}'
+      OR (SELECT snapshot-'issueDate' FROM public.daftra_invoice_issue_requests WHERE id=id2) IS DISTINCT FROM rolled_snapshot-'issueDate'
+      OR NOT EXISTS(SELECT 1 FROM petatoe_p0913.issue_date_renewals r WHERE r.issue_id=id2 AND r.cancelled_operation=old_reserved)
+      OR NOT EXISTS(SELECT 1 FROM public.daftra_p0906_operation_ledger l WHERE l.id=old_reserved AND l.state='cancelled' AND l.remote_id IS NULL)
+   THEN RAISE EXCEPTION 'P0930_ROLLOVER_RENEWAL %',st; END IF;
+   IF petatoe_p0913.renew_unsent_invoice_day(6,obs_renew) IS NOT NULL THEN RAISE EXCEPTION 'P0930_ROLLOVER_REPLAY'; END IF;
+ END IF;
  led:=public.daftra_p0913_execution_port(q.actor_id,id2,'reserve',6);
  IF led->>'state'<>'reserved' OR led->>'id'=q.operation::text OR petatoe_p0913.correction_historical_plan(q.id)->>'operationId' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_NEW_LEDGER %',led;END IF;n:=n+1;
  IF public.daftra_p0913_execution_port(q.actor_id,q.id,'audit',6)#>>'{snapshot,operationId}' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_ARCHIVED_AUDIT';END IF;n:=n+1;
@@ -123,5 +154,5 @@ BEGIN
 
  RAISE NOTICE 'TEST_COUNT %',n;
 END $t$;
-SELECT 'P0930_ISSUE_ISOLATION_PASS' result;
+SELECT 'P0930_GO_LIVE_ROLLOVER_AND_ISOLATION_PASS' result;
 ROLLBACK;
