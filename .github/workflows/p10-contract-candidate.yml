@@ -81,3 +81,25 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contract_document_notes_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-document-notes-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-receipt-runtime-context-fixture-test.sql
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/p10-browser" --no-save --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/p10-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual Chromium layout and interaction matrix
+        env:
+          P10_PLAYWRIGHT: ${{ runner.temp }}/p10-browser/node_modules/playwright
+        run: node scripts/p10-browser-visual-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p10-visual-matrix
+          path: p10-visual-output/
+          if-no-files-found: warn

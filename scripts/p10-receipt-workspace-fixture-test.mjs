@@ -6,6 +6,7 @@ class Element {
  append(...items){this.children.push(...items);}
  replaceChildren(...items){this.children=items;}
  addEventListener(k,fn){this.listeners[k]=fn;}
+ setAttribute(k,v){this[k]=v;}
  querySelectorAll(query){const tags=query.split(',');return this.children.flatMap(x=>[...(tags.includes(x.tagName)?[x]:[]),...x.querySelectorAll(query)]);}
  emit(k){if(!this.disabled)this.listeners[k]?.({target:this});}
 }
