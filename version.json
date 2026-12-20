@@ -1,15 +1,15 @@
 {
-  "version": "18.56.184",
-  "build": 185784,
+  "version": "18.56.185",
+  "build": 185785,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "سياسة معالجة التحصيل عند المرتجع",
-  "titleEn": "Return collection reversal policy",
+  "title": "معاينة عكس التحصيل الكامل",
+  "titleEn": "Full receipt reversal preview",
   "notes": [
-    "إيقاف المرتجع دون عكس التحصيل؛ استمرار مراجعة المرتجعات والفوترة العادية."
+    "معاينة الدفعات المطلوب عكسها وقيود الخزنة الأصلية، تشمل التحصيل الجزئي والآجل واللاحق المثبت. دون إرسال أو فتح موعد."
   ],
   "notesEn": [
-    "Disable retained-credit return dispatch; preserve return review and ordinary invoicing."
+    "Review full receipt reversals and original treasury journal bindings, including verified later collections. No dispatch or unlock."
   ],
-  "cacheToken": "petatoe-pwa-18-56-184-refund-policy"
+  "cacheToken": "petatoe-pwa-18-56-185-payment-reversal"
 }
