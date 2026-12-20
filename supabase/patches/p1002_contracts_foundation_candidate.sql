@@ -105,6 +105,28 @@ revoke all on function public.p10_contract_catalog() from public,anon;
 grant execute on function public.p10_contract_catalog() to authenticated;
 -- Candidate atomic booking path. Release gate intentionally FALSE and no public setter.
 -- Must not be enabled until common normal/contract scheduling guard and credit execution regression pass.
+-- Canonical appointment animal shape. Optional list; never silently drop an invalid row.
+create function public.p10_normalize_animals(p_animals jsonb) returns jsonb language plpgsql immutable set search_path='' as $$
+declare a jsonb; result jsonb:='[]'::jsonb; nm text; typ text; breed text; sz text; q integer;
+begin
+ if p_animals is null then return result;end if;
+ if jsonb_typeof(p_animals) is distinct from 'array' or jsonb_array_length(p_animals)>100 then raise exception 'P10_INVALID_ANIMALS';end if;
+ for a in select value from jsonb_array_elements(p_animals) loop
+  if jsonb_typeof(a) is distinct from 'object' or a-'pet_name'-'pet_type'-'breed'-'pet_size'-'quantity'<>'{}'::jsonb
+   or coalesce(a->>'quantity','') !~ '^[1-9][0-9]{0,2}$'
+   or exists(select 1 from jsonb_each(a) e where e.key<>'quantity' and jsonb_typeof(e.value) not in ('string','null'))
+   then raise exception 'P10_INVALID_ANIMAL_ROW';end if;
+  nm:=trim(coalesce(a->>'pet_name',''));typ:=trim(coalesce(a->>'pet_type',''));breed:=nullif(trim(coalesce(a->>'breed','')),'');sz:=nullif(trim(coalesce(a->>'pet_size','')),'');q:=(a->>'quantity')::integer;
+  if (nm='' and typ='') or length(nm)>120 or length(typ)>80 or length(breed)>120 or length(sz)>80 then raise exception 'P10_INVALID_ANIMAL_ROW';end if;
+  result:=result||jsonb_build_array(jsonb_build_object('pet_name',nm,'pet_type',typ,'breed',breed,'pet_size',sz,'quantity',q));
+ end loop;
+ return result;
+end $$;
+revoke all on function public.p10_normalize_animals(jsonb) from public,anon,authenticated,service_role;
+create function public.p10_read_appointment_animals(p_request uuid) returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('pet_name',coalesce(a.pet_name,''),'pet_type',coalesce(a.pet_type,''),'breed',a.breed,'pet_size',a.pet_size,'quantity',a.quantity) order by a.display_order,a.id),'[]'::jsonb) from public.installation_request_animals a where a.installation_request_id=p_request
+$$;
+revoke all on function public.p10_read_appointment_animals(uuid) from public,anon,authenticated,service_role;
 create function public.p10_contract_approve(p_id uuid,p_revision bigint) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare d public.p10_contract_drafts%rowtype; p jsonb; s jsonb; a record; q record; c uuid; v uuid; n integer:=0; total numeric(14,2):=0; amount numeric; sd date; st time; tid uuid; car uuid; duration integer; first_date date; last_date date; ids jsonb:='[]'::jsonb;
@@ -128,6 +150,7 @@ begin
  insert into public.customer_contracts(id,contract_number,customer_id,contract_type,start_date,end_date,contract_value,status,notes,created_by)
  values(c,'CTR-'||to_char(first_date,'YYYY')||'-'||upper(replace(c::text,'-','')),d.customer_id,p->>'name',first_date,last_date,0,'نشط',p->>'notes',auth.uid());
  for s in select value from jsonb_array_elements(p->'sessions') loop
+   s:=jsonb_set(s,'{animals}',public.p10_normalize_animals(s->'animals'),true);
    n:=n+1;sd:=(s->>'date')::date;st:=(s->>'time')::time;tid:=(s->>'team_id')::uuid;car:=(s->>'car_id')::uuid;duration:=(s->>'duration')::integer;
    if sd is null or sd<first_date or sd>last_date or st is null or st not in (time '12:00',time '14:00',time '16:00',time '18:00',time '20:00',time '22:00') or duration is null or duration not between 1 and 120 or tid is null or car is null then raise exception 'P10_INVALID_SLOT'; end if;
    if not exists(select 1 from public.installation_teams t join public.appointment_cars ac on ac.id=car where t.id=tid and t.status not in ('إجازة','غير نشطة') and ac.is_active) then raise exception 'P10_UNIT_UNAVAILABLE'; end if;
@@ -139,6 +162,7 @@ begin
    if (select count(*) from jsonb_array_elements(s->'services'))<>(select count(distinct (l->>'service_type_id')::uuid) from jsonb_array_elements(s->'services') l) then raise exception 'P10_DUPLICATE_SERVICE'; end if;
    if (s->>'discount')::numeric is null or (s->>'discount')::numeric<0 or (s->>'expected_total')::numeric is null then raise exception 'P10_INVALID_TOTAL'; end if;
    select * into strict q from public.create_petatoe_appointment(d.customer_id,null::uuid,null::uuid,(p->>'neighborhood_id')::uuid,p->>'map_url',p->>'notes',s->'services',(s->>'discount')::numeric,'amount',(s->>'discount')::numeric,coalesce(s->'animals','[]'::jsonb),jsonb_build_object('amount_collected',0,'collection_status','غير محصل'));
+   if public.p10_read_appointment_animals(q.id) is distinct from s->'animals' then raise exception 'P10_ANIMAL_READBACK';end if;
    select final_amount into strict amount from public.installation_requests where id=q.id;
    if amount is distinct from (s->>'expected_total')::numeric then raise exception 'P10_CANONICAL_TOTAL_MISMATCH'; end if;
    v:=public.schedule_installation_request_visit(q.id,sd,st,tid,a.groomer_name,'P10 contract session');

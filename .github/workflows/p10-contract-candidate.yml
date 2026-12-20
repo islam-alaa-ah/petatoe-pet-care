@@ -69,3 +69,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-protection-alerts-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_calendar_permissions_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-calendar-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contracts_value_amend_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-value-amend-fixture-test.sql

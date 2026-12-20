@@ -6,6 +6,8 @@ do $$ begin
  end if;
 end $$;
 drop function public.p10_contract_approve(uuid,bigint);
+drop function public.p10_read_appointment_animals(uuid);
+drop function public.p10_normalize_animals(jsonb);
 drop function public.p10_contract_catalog();
 drop function public.p10_contract_workspace();
 drop function public.p10_contract_save_draft(uuid,bigint,jsonb);

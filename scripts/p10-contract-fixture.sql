@@ -72,3 +72,30 @@ grant execute on function public.daftra_p0928_later_collection_port(uuid,uuid,bi
 
 create table public.app_screens(screen_key text primary key,screen_name text,group_name text,display_order integer,is_active boolean,created_at timestamptz default now());
 create table public.role_screen_permissions(role public.app_role,screen_key text references public.app_screens,can_view boolean default false,primary key(role,screen_key));
+
+-- Synthetic shape for canonical animal and service-update tests, not production data.
+alter table public.installation_requests add column neighborhood_id uuid,add column customer_map_url text,add column notes text,add column priority text default 'عادية',add column customer_order_number text,add column installation_address text;
+create table public.installation_request_animals(id uuid primary key default gen_random_uuid(),installation_request_id uuid references public.installation_requests(id) on delete cascade,pet_name text,pet_type text,breed text,pet_size text,quantity integer,display_order integer);
+create table public.installation_request_services(id uuid primary key default gen_random_uuid(),installation_request_id uuid references public.installation_requests(id) on delete cascade,service_type_id uuid references public.installation_service_types(id),quantity integer,unit_price numeric);
+create table public.installation_execution_visit_services(id uuid primary key default gen_random_uuid(),visit_id uuid references public.installation_execution_visits(id) on delete cascade,request_service_id uuid references public.installation_request_services(id) on delete cascade,scheduled_quantity numeric,executed_quantity numeric);
+create or replace function public.create_petatoe_appointment(p_customer_id uuid,p_contract_id uuid,p_rep uuid,p_area uuid,p_map text,p_notes text,p_services jsonb,p_discount numeric,p_discount_type text,p_discount_value numeric,p_animals jsonb,p_collection jsonb) returns table(id uuid,request_number text) language plpgsql as $$
+declare v uuid:=gen_random_uuid();net numeric;
+begin
+ select sum((l->>'unit_price')::numeric*(l->>'quantity')::integer) into net from jsonb_array_elements(p_services) l;
+ insert into public.installation_requests(id,customer_id,final_amount,amount_collected,quotation_id,neighborhood_id,customer_map_url,notes,installation_address) values(v,p_customer_id,round(net+round(net*.15,2)-p_discount,2),(p_collection->>'amount_collected')::numeric,p_contract_id,p_area,p_map,p_notes,(select name from public.installation_neighborhoods where id=p_area));
+ insert into public.installation_request_animals(installation_request_id,pet_name,pet_type,breed,pet_size,quantity,display_order) select v,x.value->>'pet_name',x.value->>'pet_type',x.value->>'breed',x.value->>'pet_size',(x.value->>'quantity')::integer,x.ordinality from jsonb_array_elements(coalesce(p_animals,'[]')) with ordinality x;
+ insert into public.installation_request_services(installation_request_id,service_type_id,quantity,unit_price) select v,(x->>'service_type_id')::uuid,(x->>'quantity')::integer,(x->>'unit_price')::numeric from jsonb_array_elements(p_services) x;
+ return query select v,'FIXTURE-'||v::text;
+end $$;
+create function public.update_petatoe_appointment(p_request_id uuid,p_customer_id uuid,p_contract_id uuid,p_rep uuid,p_area uuid,p_map text,p_notes text,p_services jsonb,p_discount numeric,p_discount_type text,p_discount_value numeric,p_animals jsonb,p_collection jsonb) returns table(id uuid,request_number text) language plpgsql as $$
+declare net numeric;
+begin
+ select sum((l->>'unit_price')::numeric*(l->>'quantity')::integer) into net from jsonb_array_elements(p_services) l;
+ update public.installation_requests r set final_amount=round(net+round(net*.15,2)-p_discount,2) where r.id=p_request_id;
+ delete from public.installation_request_animals where installation_request_id=p_request_id;
+ insert into public.installation_request_animals(installation_request_id,pet_name,pet_type,breed,pet_size,quantity,display_order) select p_request_id,x.value->>'pet_name',x.value->>'pet_type',x.value->>'breed',x.value->>'pet_size',(x.value->>'quantity')::integer,x.ordinality from jsonb_array_elements(p_animals) with ordinality x;
+ delete from public.installation_request_services where installation_request_id=p_request_id;
+ insert into public.installation_request_services(installation_request_id,service_type_id,quantity,unit_price) select p_request_id,(x->>'service_type_id')::uuid,(x->>'quantity')::integer,(x->>'unit_price')::numeric from jsonb_array_elements(p_services) x;
+ insert into public.installation_execution_visit_services(visit_id,request_service_id,scheduled_quantity) select v.id,s.id,s.quantity from public.installation_execution_visits v join public.installation_request_services s on s.installation_request_id=v.installation_request_id where v.installation_request_id=p_request_id;
+ return query select p_request_id,'FIXTURE-'||p_request_id::text;
+end $$;

@@ -28,6 +28,11 @@ function test(core){
   check("pending distinct",()=>core.receiptState(240000,100000,0).pending===100000);
   check("partial verified",()=>core.receiptState(240000,100000,100000).remaining===140000);
   check("full",()=>core.receiptState(240000,240000,240000).payment==="full");
+  check("animal optional",()=>core.normalizeAnimals().length===0);
+  check("animal valid quantity",()=>core.normalizeAnimals([{pet_name:" Milo ",pet_type:"Cat",quantity:2}])[0].pet_name==="Milo");
+  check("animal invalid quantity",()=>rejects(()=>core.normalizeAnimals([{pet_type:"Cat",quantity:0}]),"P10_INVALID_ANIMAL_ROW"));
+  check("animal empty identity",()=>rejects(()=>core.normalizeAnimals([{quantity:1}]),"P10_INVALID_ANIMAL_ROW"));
+  check("animal unknown key",()=>rejects(()=>core.normalizeAnimals([{pet_name:"Milo",quantity:1,payment:1}]),"P10_INVALID_ANIMAL_ROW"));
   check("reject overpayment",()=>rejects(()=>core.receiptState(240000,240001,0),"INVALID_RECEIPT"));
   return out;
 }

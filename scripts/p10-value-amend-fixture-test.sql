@@ -1,0 +1,37 @@
+begin;
+do $$
+declare base jsonb; p jsonb; sess jsonb; animals jsonb; changed_animals jsonb; r jsonb; item jsonb; input jsonb; did uuid:=gen_random_uuid(); cid uuid; s public.p10_contract_sessions%rowtype; review_id uuid:=gen_random_uuid(); op uuid:=gen_random_uuid(); start_day date:=(now() at time zone 'Asia/Riyadh')::date+250; ordinary_count integer; paid_id uuid;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select payload into strict base from public.p10_contract_drafts where id='70000000-0000-4000-8000-000000000001';
+ animals:='[{"pet_name":"Milo","pet_type":"Cat","breed":"Persian","pet_size":"Small","quantity":1}]';
+ changed_animals:='[{"pet_name":"Milo","pet_type":"Cat","breed":"Persian","pet_size":"Small","quantity":2}]';
+ sess:=(base->'sessions'->0)||jsonb_build_object('date',start_day,'time','14:00','animals',animals);
+ p:=base||jsonb_build_object('name','Value amend fixture','start_date',start_day,'end_date',start_day+10,'expected_total','115.00','sessions',jsonb_build_array(sess));
+ update public.p10_contract_release_gate set booking_ready=true;
+ perform public.p10_contract_save_draft(did,0,p);
+ r:=public.p10_contract_approve(did,1);cid:=(r->>'contract_id')::uuid;
+ select * into strict s from public.p10_contract_sessions where contract_id=cid;
+ if public.p10_read_appointment_animals(s.request_id)<>public.p10_normalize_animals(animals) then raise exception 'P10_ANIMALS_NOT_PERSISTED';end if;
+ begin perform public.p10_normalize_animals('[{"pet_name":"","pet_type":"","quantity":0}]');raise exception 'EXPECTED_INVALID_ANIMAL';exception when others then if sqlerrm<>'P10_INVALID_ANIMAL_ROW' then raise;end if;end;
+ begin perform public.p10_normalize_animals('[{"pet_name":"Milo","quantity":1,"payment":1}]');raise exception 'EXPECTED_INVALID_KEY';exception when others then if sqlerrm<>'P10_INVALID_ANIMAL_ROW' then raise;end if;end;
+ perform public.p10_contract_financial_submit(review_id,cid,'settlement_review','{"kind":"amend","reason":"fixture value"}');
+ item:=jsonb_build_object('session_id',s.id,'services',jsonb_build_array((sess->'services'->0)||jsonb_build_object('quantity',2,'unit_price','100.00')),'animals',changed_animals,'discount','0.00','expected_total','230.00');
+ input:=jsonb_build_object('review_id',review_id,'rows',jsonb_build_array(item),'expected_total','230.00');
+ if has_function_privilege('anon','public.p10_contract_value_amend(uuid,uuid,jsonb)','EXECUTE') then raise exception 'P10_VALUE_GRANT';end if;
+ if public.p10_contract_value_amend_read(cid)->>'ready'<>'false' then raise exception 'P10_VALUE_GATE_WRONG';end if;
+ begin perform public.p10_contract_value_amend(op,cid,input);raise exception 'EXPECTED_GATE';exception when others then if sqlerrm<>'P10_VALUE_AMEND_RELEASE_HOLD' then raise;end if;end;
+ update public.p10_value_amend_gate set ready=true;update public.p10_contract_operational_gate set ready=true;
+ select count(*) into ordinary_count from public.installation_requests;
+ begin perform public.p10_contract_value_amend(op,cid,input||jsonb_build_object('expected_total','231.00'));raise exception 'EXPECTED_TOTAL';exception when others then if sqlerrm<>'P10_CONTRACT_TOTAL_MISMATCH' then raise;end if;end;
+ if (select final_amount from public.installation_requests where id=s.request_id)<>115 or public.p10_read_appointment_animals(s.request_id)<>public.p10_normalize_animals(animals) then raise exception 'P10_VALUE_PARTIAL_WRITE';end if;
+ r:=public.p10_contract_value_amend(op,cid,input);
+ if r->>'state'<>'value_amended' or (r->>'new_value')::numeric<>230 or r->>'remote_writes'<>'false' or public.p10_contract_value_amend(op,cid,input)<>r then raise exception 'P10_VALUE_AMEND_WRONG';end if;
+ if (select contract_value from public.customer_contracts where id=cid)<>230 or (select agreed_value from public.p10_contract_sessions where id=s.id)<>230 or (select final_amount from public.installation_requests where id=s.request_id)<>230 or (select count(*) from public.installation_requests)<>ordinary_count or public.p10_read_appointment_animals(s.request_id)<>public.p10_normalize_animals(changed_animals) or not exists(select 1 from public.installation_execution_visit_services v where v.visit_id=s.initial_visit_id and v.scheduled_quantity=2) then raise exception 'P10_VALUE_READBACK_WRONG';end if;
+ select contract_id into paid_id from public.p10_contract_receipt_evidence limit 1;
+ if public.p10_contract_value_amend_read(paid_id)->>'eligible'<>'false' then raise exception 'P10_PAID_AMEND_ELIGIBLE';end if;
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_contract_value_amend_read(cid);raise exception 'EXPECTED_DENIED';exception when insufficient_privilege then null;end;
+ raise notice 'P10_ANIMALS_AND_VALUE_AMEND_FIXTURE_PASS';
+end $$;
+rollback;

@@ -4,7 +4,7 @@ create table public.p10_contract_changes(
  operation_id uuid primary key,
  contract_id uuid not null references public.customer_contracts(id) on delete restrict,
  actor_id uuid not null references auth.users(id),
- kind text not null check(kind in ('reschedule','extend','renewal_draft','due_plan')),
+ kind text not null check(kind in ('reschedule','extend','renewal_draft','due_plan','value_amended')),
  input jsonb not null, result jsonb not null, created_at timestamptz not null default now()
 );
 create table public.p10_contract_due_plan(
