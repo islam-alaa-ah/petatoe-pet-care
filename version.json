@@ -1,15 +1,15 @@
 {
-  "version": "18.56.186",
-  "build": 185786,
+  "version": "18.56.187",
+  "build": 185787,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "دورات التصحيح وإعادة الإصدار",
-  "titleEn": "Correction and reissue cycles",
+  "title": "واجهة دورة المرتجع والتصحيح",
+  "titleEn": "Return and correction controls",
   "notes": [
-    "إظهار الفواتير التاريخية الملغاة بمرتجع. دورة التصحيح المحلية وحجز البديل مثبتان؛ الإرسال الفعلي للمرتجع غير مفعل."
+    "ربط معاينة المرتجع والاسترداد بمسار التصحيح الجديد. الإرسال المالي يبقى مقيدًا بحارس الخادم."
   ],
   "notesEn": [
-    "Show archived reversed invoices. Local correction and replacement reservation verified; live refund dispatch remains disabled."
+    "Connect correction preview and reconciliation controls. Financial dispatch remains guarded by the server."
   ],
-  "cacheToken": "petatoe-pwa-18-56-186-correction-cycles"
+  "cacheToken": "petatoe-pwa-18-56-187-correction-controls"
 }
