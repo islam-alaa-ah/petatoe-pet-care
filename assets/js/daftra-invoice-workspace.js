@@ -114,7 +114,7 @@
  }
  // One explicitly authorized issue; at most one follow-up resume, never another issue.
  async function runFinancial(id,revision,action){
-  if(run||!active||!can()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
+  if(run||inlineRun||!active||!can()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
   const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(model.mode==='live'||r.controlledLive===true)||!['none','reserved'].includes(r.executionState):!recoverable(r)))return;
   const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&can()&&online();
@@ -135,8 +135,50 @@
   }catch{if(same()){op.reason='RESULT_UNCONFIRMED';paintProgress();}}
   finally{if(run===op){const last=op.reason;run=null;if(active&&owner===actor()){if(last&&rowById(id)?.status!=='complete'){progress={issueId:id,stage:Math.max(1,Math.min(6,progress?.stage??(recoverable(rowById(id))?3:1))),state:'hold',reason:last,fresh:false};}render();schedulePoll(0);}}}
  }
+
+ // P09.31B: run the existing issue/reconciliation protocol inside confirmation.
+ // No dependency on the invoice workspace being the active navigation view.
+ let inlineRun=null;
+ async function runInline({issueId:id,revision,actor:who,onProgress}={}){
+  if(run||inlineRun||!uuid(id)||!Number.isSafeInteger(revision)||who!==actor()||!can()||!online()||!window.PermissionEngine?.can?.(screen,'add'))throw Error('P0931_INLINE_DENIED');
+  const op={id,who};inlineRun=op;
+  const same=()=>inlineRun===op&&actor()===who&&can()&&online()&&window.PermissionEngine?.can?.(screen,'add');
+  const emit=value=>{if(same()&&typeof onProgress==='function'){try{onProgress(value)}catch{}}};
+  let timer=null,reading=false,finished=false,lastStage=0;
+  const completed=m=>m.completed.find(r=>r.issueId===id&&r.executionState==='complete'&&r.status==='complete'&&r.verifiedNumber);
+  const outcome=(m,reason='RESULT_UNCONFIRMED')=>{const row=completed(m);return row?{state:'complete',stage:7,invoiceNumber:row.verifiedNumber,issueId:id}:{state:'hold',stage:lastStage,reason,issueId:id}};
+  async function readProgress(){
+   if(finished||reading||!same())return;reading=true;
+   try{const {data,error}=await window.customerSupabase.rpc('daftra_p0922_progress_read',{p_issue:id});
+    if(!finished&&same()&&!error&&validProgress(data,id)){lastStage=Math.max(lastStage,Math.min(6,data.stage));emit({stage:Math.min(6,data.stage),state:data.state==='complete'?'running':data.state,fresh:data.fresh,reason:data.reason,issueId:id});}
+   }catch{}finally{reading=false}
+  }
+  try{
+   let fresh=await readWorkspace();if(!same()||fresh.revision!==revision)throw Error('P0931_INLINE_SCOPE_CHANGED');
+   if(completed(fresh)){const done=outcome(fresh);emit(done);return done;}
+   let row=fresh.queue.find(r=>r.issueId===id);
+   if(!row||row.status!=='awaiting_issue'||!(fresh.mode==='live'||row.controlledLive===true)||!['none','reserved'].includes(row.executionState)){
+    const held=outcome(fresh,'P0931_EXISTING_REQUEST_REVIEW');emit(held);return held;
+   }
+   emit({state:'running',stage:1,issueId:id});timer=setInterval(()=>void readProgress(),1800);void readProgress();
+   let response=await invokeFinancial(id,revision,'issue');
+   if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+   fresh=await readWorkspace();if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+   row=fresh.queue.find(r=>r.issueId===id);
+   // Only a definitive server HOLD permits the same existing one-time resume.
+   // Never retry issue after transport failure or an unconfirmed response.
+   if(response?.status==='HOLD'&&fresh.revision===revision&&recoverable(row)){
+    emit({state:'running',stage:Math.max(3,lastStage),issueId:id,recovering:true});
+    response=await invokeFinancial(id,revision,'resume');if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+    fresh=await readWorkspace();if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+   }
+   finished=true;const result=outcome(fresh,response?.reason&&/^[A-Z0-9_]{1,90}$/.test(response.reason)?response.reason:'RESULT_UNCONFIRMED');emit(result);return result;
+  }catch{finished=true;const result={state:'hold',stage:lastStage,reason:'RESULT_UNCONFIRMED',issueId:id};emit(result);return result;}
+  finally{finished=true;if(timer!==null)clearInterval(timer);if(inlineRun===op)inlineRun=null}
+ }
+
  function beginHandoff(x){
-  if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run)return false;
+  if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run||inlineRun)return false;
   handoff={...x};focusIssue=x.issueId;progress=null;return true;
  }
  function afterLoad(){
@@ -325,5 +367,5 @@
  async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();if(model)afterLoad();}}}
  function onViewChanged(name){const next=name===screen;if(next&&active&&owner===actor()&&model&&can()){render();afterLoad();return;}clear();active=next;owner=actor();if(!active){handoff=null;}render();if(active&&can()&&online())void load();}
  window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',()=>{render();if(active&&can())void load();});window.addEventListener('pagehide',()=>onViewChanged(''));
- window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,confirm:confirmAction,buildTag:'P0922_R2'});
+ window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,runInline,confirm:confirmAction,buildTag:'P0922_R2'});
 })();
