@@ -37,6 +37,7 @@ globalThis.window={CustomerAuth:{getState:()=>({user:uid?{id:uid}:null})},Permis
   const reply=(s,more={})=>({data:{state:s,reason:'FIXTURE',retryAllowed:false,dispatchAllowed:false,financialPostingVerified:false,writeAttempts:0,...more}});
   if(body.action==='contract_receipt_status')return reply(state,{ready});
   if(body.action==='contract_receipt_preflight')return reply('held',{diagnostic:true,ready:false,remoteChecksPassed:true});
+  if(body.action==='contract_receipt_audit')return reply('review',{audit:true,ready:false,allocationAllowed:false,refundAllowed:false,availableCredit:null,receiptMatch:'matched',openSalesInvoices:1,outsideKnownReceipts:2,knownReceiptMismatches:0});
   if(body.action==='contract_receipt_send'){assert.equal(state,'not_dispatched');state=mode==='timeout'?'sent_unknown':'verified';if(mode==='timeout')throw Error('timeout');return reply(state,{writeAttempts:1});}
   if(body.action==='contract_receipt_recover'){assert.equal(state,'sent_unknown');state='verified';return reply(state);}
   assert.fail(body.action);
@@ -52,6 +53,7 @@ await click('Check Daftra readiness (read-only)');assert.deepEqual(calls,['contr
 ready=true;await open();calls=[];confirm=false;await click('Send receipt to Daftra');assert.deepEqual(calls,['contract_receipt_status']);assert.equal(checks,1);assert.match(confirmText,/2026-11-30/);
 confirm=true;mode='timeout';calls=[];await click('Send receipt to Daftra');assert.deepEqual(calls,['contract_receipt_status','contract_receipt_send']);assert.equal(find('Send receipt to Daftra'),undefined);assert.ok(find('Reconcile without resending'));
 calls=[];await click('Reconcile without resending');assert.deepEqual(calls,['contract_receipt_status','contract_receipt_recover']);assert.equal(find('Reconcile without resending'),undefined);assert.equal(find('Send receipt to Daftra'),undefined);
+calls=[];await click('Recheck Daftra receipt (read-only)');assert.deepEqual(calls,['contract_receipt_audit']);assert.equal(find('Send receipt to Daftra'),undefined);
 state='not_dispatched';mode='normal';lang='ar';await open();assert.ok(find('إرسال سند القبض إلى دفترة'));calls=[];let release;deferred=new Promise(r=>release=r);find('إرسال سند القبض إلى دفترة').emit('click');await tick();assert.deepEqual(calls,['contract_receipt_status']);assert.equal(find('إرسال سند القبض إلى دفترة').disabled,true);uid=null;events['kyum-permissions-refreshed']();release();deferred=null;await tick();assert.deepEqual(calls,['contract_receipt_status']);
 uid='admin';lang='en';await open();calls=[];blockDetail=true;await click('Check status');assert.deepEqual(calls,['contract_receipt_status']);assert.equal(find('Send receipt to Daftra'),undefined);blockDetail=false;
 events['kyum-view-changed']({detail:{view:'contractsNew'}});await tick();await click('Next');await click('Add actual receipt');

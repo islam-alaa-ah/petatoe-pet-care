@@ -25,15 +25,54 @@ export async function receiptPreflight(ctx,transport,readRoutes,{diagnostic=fals
  if(payments.length!==ctx.known.length||new Set(ctx.known.map(x=>String(x.remoteId))).size!==ctx.known.length||ctx.known.some(k=>payments.filter(x=>String(x.id)===String(k.remoteId)&&verifyReceiptReadback(k.plan,x)).length!==1))return "P10_RECEIPT_UNBOUND_CREDIT_REVIEW";
  return "P10_RECEIPT_PREFLIGHT_PASS";
 }
+// Re-read existing evidence during settlement. A receipt on account is not an
+// available credit balance. Unbound rows can belong to another contract or source.
+async function auditReceipt(ctx,transport){
+ const p=ctx.plan;
+ if(!p||!Array.isArray(ctx.known)||ctx.known.length>1000||!["sent_unknown","verified"].includes(ctx.state))throw Error("P10_RECEIPT_AUDIT_SCOPE_HOLD");
+ const [payments,invoices]=await Promise.all([transport.readClientPaymentsForReceipt(p.client_id),transport.readClientInvoicesForReceipt(p.client_id)]);
+ const identity=x=>/^[1-9]\d{0,14}$/.test(String(x));
+ if(!Array.isArray(payments)||!Array.isArray(invoices)||payments.length>1000||invoices.length>1000||payments.some(x=>!identity(x.id)||String(x.client_id)!==String(p.client_id)||String(x.branch_id)!=="1")||new Set(payments.map(x=>String(x.id))).size!==payments.length||invoices.some(x=>!identity(x.id)||String(x.client_id)!==String(p.client_id)||String(x.branch_id)!=="1")||new Set(invoices.map(x=>String(x.id))).size!==invoices.length)throw Error("P10_RECEIPT_AUDIT_COVERAGE_HOLD");
+ const known=ctx.known;
+ if(known.some(k=>!identity(k.remoteId)||!k.plan||String(k.plan.client_id)!==String(p.client_id)||String(k.plan.branch_id)!=="1")||new Set(known.map(k=>String(k.remoteId))).size!==known.length)throw Error("P10_RECEIPT_AUDIT_KNOWN_HOLD");
+ if(ctx.state==="verified"&&(!identity(ctx.remoteId)||known.some(k=>String(k.remoteId)===String(ctx.remoteId))))throw Error("P10_RECEIPT_AUDIT_IDENTITY_HOLD");
+ const hits=payments.filter(x=>matches(x,p)||(ctx.state==="verified"&&String(x.id)===String(ctx.remoteId)));
+ let receiptMatch="absent";
+ if(hits.length){
+  receiptMatch="conflict";
+  if(hits.length===1&&verifyReceiptReadback(p,hits[0])&&(ctx.state!=="verified"||String(hits[0].id)===String(ctx.remoteId))&&!known.some(k=>String(k.remoteId)===String(hits[0].id))){
+   const detail=await transport.readClientPaymentDetail(hits[0].id);
+   if(String(detail?.id)===String(hits[0].id)&&verifyReceiptReadback(p,detail))receiptMatch="matched";
+  }
+ }
+ const knownReceiptMismatches=known.filter(k=>payments.filter(x=>String(x.id)===String(k.remoteId)&&verifyReceiptReadback(k.plan,x)).length!==1).length;
+ const outsideKnownReceipts=payments.filter(x=>!known.some(k=>String(k.remoteId)===String(x.id)&&verifyReceiptReadback(k.plan,x))&&!(receiptMatch==="matched"&&String(x.id)===String(hits[0].id))).length;
+ let openSalesInvoices=0;
+ for(const x of invoices){
+  if(!["0","1"].includes(String(x.draft))||!["0","5","6"].includes(String(x.type))||!Object.hasOwn(x,"deleted_at"))throw Error("P10_RECEIPT_AUDIT_INVOICE_HOLD");
+  if(String(x.type)==="0"&&String(x.draft)==="0"&&x.deleted_at===null&&money(x.summary_unpaid)>0n)openSalesInvoices++;
+ }
+ return {receiptMatch,openSalesInvoices,outsideKnownReceipts,knownReceiptMismatches};
+}
 export function createReceiptRuntimeHandler({authenticate,context,serviceDb,transportFor,readRoutes}){
  const reply=(state,reason,writeAttempts=0,extra={})=>({http:200,data:{state,reason,writeAttempts,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,...extra}});
  return async(body,token)=>{
-  if(!body||Object.keys(body).sort().join(",")!=="action,receiptId"||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_send","contract_receipt_recover"].includes(body.action)||!uuid(body.receiptId))return reply("held","P10_RECEIPT_INPUT_HOLD");
+  if(!body||Object.keys(body).sort().join(",")!=="action,receiptId"||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_audit","contract_receipt_send","contract_receipt_recover"].includes(body.action)||!uuid(body.receiptId))return reply("held","P10_RECEIPT_INPUT_HOLD");
   let actor;try{actor=await authenticate(token)}catch{return reply("held","P10_RECEIPT_AUTH_HOLD")}
   if(!uuid(actor))return reply("held","P10_RECEIPT_AUTH_HOLD");
   const read=()=>context(actor,body.receiptId);
   let ctx;try{ctx=await read()}catch{return reply("held","P10_RECEIPT_SCOPE_HOLD")}
   if(ctx?.receiptId!==body.receiptId||!["not_dispatched","sent_unknown","verified"].includes(ctx.state))return reply("held","P10_RECEIPT_CONTEXT_HOLD");
+  if(body.action==="contract_receipt_audit"){
+   const base={audit:true,ready:false,allocationAllowed:false,refundAllowed:false,availableCredit:null};
+   const unavailable=reason=>reply("review",reason,0,{...base,receiptMatch:"unknown",openSalesInvoices:null,outsideKnownReceipts:null,knownReceiptMismatches:null});
+   if(!ctx.plan||!["sent_unknown","verified"].includes(ctx.state))return unavailable("P10_RECEIPT_AUDIT_SCOPE_HOLD");
+   try{
+    const observed=await auditReceipt(ctx,transportFor());
+    const reason=observed.receiptMatch!=="matched"?"P10_RECEIPT_AUDIT_DOCUMENT_REVIEW":observed.knownReceiptMismatches||observed.outsideKnownReceipts||observed.openSalesInvoices?"P10_RECEIPT_AUDIT_ACCOUNT_REVIEW":"P10_RECEIPT_AUDIT_MATCH_ONLY";
+    return reply("review",reason,0,{...base,...observed});
+   }catch{return unavailable("P10_RECEIPT_AUDIT_READ_HOLD")}
+  }
   if(body.action==="contract_receipt_preflight"){
    // GET-only diagnostic even while release is disabled; never calls claim/verify.
    const diagnosticReply=(reason,passed=false)=>reply("held",reason,0,{diagnostic:true,remoteChecksPassed:passed,ready:false});
