@@ -1,15 +1,15 @@
 {
-  "version": "18.56.173",
-  "build": 185773,
+  "version": "18.56.174",
+  "build": 185774,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "فصل الفاتورة عن الصرف المخزني",
-  "titleEn": "Independent invoice and warehouse dispatch",
+  "title": "تنبيه الصرف دون تعطيل الفاتورة",
+  "titleEn": "Non-blocking warehouse dispatch note",
   "notes": [
-    "تم فصل شرط توفر الرصيد وإثبات الصرف عن التحقق من الفاتورة المخزنية وإضافة قائمة الصرف للقراءة. تفعيل الفواتير المخزنية والصرف والتحويل ما زال قيد الاختبار."
+    "نقص الرصيد أو عدم تأكيده يظهر كملاحظة للرجوع إلى شاشة الصرف. فحوصات الفاتورة والقيود المالية مستقلة عن الصرف. التفعيل المخزني العام ما زال قيد الاختبار."
   ],
   "notesEn": [
-    "Stock availability and dispatch evidence are separated from stock invoice verification. A read-only warehouse queue is available. Stock invoice release and warehouse write actions remain under test."
+    "Missing or insufficient stock is informational only; review the dispatch screen. Invoice and financial journal checks are independent of stock dispatch. General stock invoice release remains under test."
   ],
-  "cacheToken": "petatoe-pwa-18-56-173-inventory-split"
+  "cacheToken": "petatoe-pwa-18-56-174-stock-note"
 }
