@@ -110,6 +110,25 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.client_id))throw Error("CLIENT_PAYMENT_DETAIL_SCOPE_HOLD");
   return r;
  }
+ // Complete bounded client-scoped scans. Never treat a filtered/missing page as absence.
+ async function readClientPaymentsForReceipt(clientId){
+  const client=id(clientId);
+  return list("/api2/client_payments.json","ClientPayment",{client_id:client,include_starting_balance:1},true,r=>same(r.client_id,client)&&Object.hasOwn(r,"invoice_id")&&Object.hasOwn(r,"notes")&&Object.hasOwn(r,"transaction_id"),10);
+ }
+ async function readClientInvoicesForReceipt(clientId){
+  const client=id(clientId);
+  return list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"summary_unpaid")&&Object.hasOwn(r,"draft")&&Object.hasOwn(r,"type")&&Object.hasOwn(r,"deleted_at"),10);
+ }
+ let clientReceiptSent=false;
+ async function recordClientPaymentOnce(plan,claim,committed){
+  const keys=["amount","branch_id","client_id","currency_code","date","notes","payment_method","status","transaction_id","treasury_id"].sort();
+  if(clientReceiptSent||claim?.kind!=="fresh"||!claim.claimToken||committed?.state!=="sent_unknown"||committed.ready!==true||claim.claimToken!==committed.claimToken||Object.keys(plan??{}).sort().join()!==keys.join()||Object.keys(committed.plan??{}).sort().join()!==keys.join()||!keys.every(k=>plan[k]===committed.plan[k]))throw Error("P10_RECEIPT_CLAIM_HOLD");
+  if(plan.branch_id!==1||plan.status!==1||plan.currency_code!=="SAR"||!["cash","bank","manual_payment_20"].includes(plan.payment_method)||plan.treasury_id!==(plan.payment_method==="cash"?1:2)||typeof plan.amount!=="string"||!/^\d{1,10}\.\d{2}$/.test(plan.amount)||Number(plan.amount)<=0||!/^دفعة على حساب العقد رقم [A-Za-z0-9/_-]{1,64} \| PETATOE-P10:[a-f0-9-]{36}$/.test(plan.notes)||typeof plan.transaction_id!=="string"||!plan.transaction_id.trim()||plan.transaction_id.length>160)throw Error("P10_RECEIPT_PAYLOAD_HOLD");
+  id(plan.client_id);day(plan.date);clientReceiptSent=true;
+  // Treasury is chosen by Daftra. Verify configuration before sending and actual treasury after.
+  const x=await request("/api2/client_payments.json",{},{oauth:true,postBody:{ClientPayment:plan},expected:202});
+  return {created_id:Number(id(x.id))};
+ }
  async function readClientPaymentReference(clientId,reference){
   const client=id(clientId);
   if(typeof reference!=="string"||!reference.trim()||reference.length>160)throw Error("CLIENT_PAYMENT_REFERENCE_HOLD");
@@ -424,7 +443,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

@@ -35,6 +35,8 @@ jobs:
           node scripts/p10-contract-core-test.mjs
           node scripts/p10-receipt-transport-fixture-test.mjs
           node scripts/p10-receipt-durable-port-fixture-test.mjs
+          node scripts/p10-receipt-runtime-fixture-test.mjs
+          node --check supabase/functions/daftra-execution/index.js
           node scripts/p10-client-payment-read-fixture-test.mjs
           node tests/p0928_collection_v4.mjs
           node scripts/p10-contract-credit-audit-fixture-test.mjs
@@ -77,3 +79,4 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-settlement-evidence-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contract_document_notes_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-document-notes-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-receipt-runtime-context-fixture-test.sql

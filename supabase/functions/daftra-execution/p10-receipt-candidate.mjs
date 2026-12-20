@@ -1,5 +1,5 @@
 import {contractReceiptNotes} from './p10-document-notes.mjs';
-// Server-side candidate interface only. No live adapter or credentials.
+// Server-side durable receipt orchestration. External calls only through trusted adapter.
 const id=x=>Number.isSafeInteger(x)&&x>0;
 function minor(s){if(typeof s!=="string"||!/^\d{1,10}\.\d{2}$/.test(s))throw Error("INVALID_AMOUNT");return Number(s.replace(".",""))}
 export function prepareClientReceipt(e,r){
@@ -36,7 +36,7 @@ export async function runReceiptCandidate({plan,operationId,port,adapter,dispatc
   }return {state:"review",writeAttempts:0};
  }
  try{
-  const response=await adapter.recordClientPayment(plan);
+  const response=await adapter.recordClientPayment(plan,state);
   if(!id(response?.created_id)){await port.unknown(operationId);return {state:"review",writeAttempts:1}}
   const observed=await adapter.getClientPayment(response.created_id,plan.branch_id);
   const proof=normalizeReceiptReadback(plan,observed);
