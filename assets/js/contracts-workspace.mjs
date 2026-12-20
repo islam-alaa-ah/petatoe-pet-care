@@ -14,7 +14,7 @@ function init(core){
  function card(title,...items){const a=el("section",undefined,"p10-card");a.append(el("h3",title),...items);return a}
  function field(label,value,fn,type="text"){const l=el("label",undefined,"p10-field"),i=el("input");i.type=type;i.value=value??"";i.addEventListener("input",()=>{fn(i.value)});l.append(el("span",label),i);return l}
  function sel(label,value,opts,fn){const l=el("label",undefined,"p10-field"),s=el("select"),empty=el("option",t("none"));empty.value="";s.append(empty);for(const o of opts){const a=el("option",o.label);a.value=o.value;s.append(a)}s.value=value??"";s.addEventListener("change",()=>{try{fn(s.value)}catch(e){notice=e.message}render()});l.append(el("span",label),s);return l}
- function reset(){data=cat=admin=draft=null;step=0;calendar=false;selected.clear();notice="";busy=false}
+ function reset(){data=cat=admin=draft=null;step=0;calendar=false;selected.clear();notice="";busy=false;document.querySelectorAll("[data-p10-root]").forEach(h=>h.replaceChildren())}
  function fresh(){const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());draft={id:crypto.randomUUID(),revision:0,dirty:true,payload:{name:"",customer_id:"",neighborhood_id:"",start_date:d,end_date:core.addDays(d,90),map_url:"",notes:"",sessions:[],expected_total:"0.00"}};step=0;selected.clear();notice=""}
  function changed(){draft.dirty=true}
  function set(k,v){draft.payload[k]=v;changed()}
@@ -28,7 +28,7 @@ function init(core){
   if(busy)return;const d=draft,p=d.payload;if(!p.name.trim())throw Error("P10_TEMPLATE_NAME_REQUIRED");
   const days=Math.round((Date.parse(core.date(p.end_date))-Date.parse(core.date(p.start_date)))/86400000)+1;
   if(!p.sessions.length)throw Error("P10_TEMPLATE_SESSIONS_REQUIRED");
-  const id=p.template_id||p.template_operation_id||crypto.randomUUID(),revision=Number(p.template_revision||0);
+  const isUpdate=Boolean(p.template_id);if(isUpdate&&!window.confirm(en()?"Update this template with a new revision?":"هل تريد حفظ إصدار جديد لهذا القالب؟"))return;const id=p.template_id||p.template_operation_id||crypto.randomUUID(),revision=Number(p.template_revision||0);
   p.template_operation_id=id;changed();busy=true;render();
   try{const r=await rpc("p10_contract_template_save",{p_id:id,p_revision:revision,p_name:p.name,p_days:days,p_sessions:JSON.parse(JSON.stringify(p.sessions))});if(draft!==d||r?.id!==id)throw Error("P10_TEMPLATE_READBACK");p.template_id=id;p.template_revision=r.revision;delete p.template_operation_id;changed();notice=t("templateSaved")}
   catch(e){notice=t("templatePending")+" · "+String(e.message)}finally{busy=false;render()}
