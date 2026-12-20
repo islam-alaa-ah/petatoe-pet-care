@@ -108,6 +108,7 @@
 .sales-vat-legend strong{color:var(--text);font-size:12px}
 .sales-report-table-wrap{width:100%;overflow:auto}
 .sales-report-table{min-width:1260px;width:100%}
+.sales-report-table--collections{min-width:34rem}
 .sales-report-table th,.sales-report-table td{white-space:nowrap;font-size:11px}
 .sales-report-table td strong{font-weight:800}
 .sales-report-table-empty{text-align:center!important;padding:30px!important;color:var(--muted)}

@@ -1,7 +1,7 @@
 BEGIN;
 -- All test writes are rolled back. No external action; no production financial document.
 DO $t$
-DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100; baseline petatoe_p0913.linked_audit_baseline%ROWTYPE; gen bigint; nonce_test uuid:=gen_random_uuid(); payload jsonb;
+DECLARE q record; o jsonb; plan jsonb; claim jsonb; proof jsonb; st jsonb; id2 uuid; cid uuid; ids uuid[]; old_scope text; new_scope text; new_plan jsonb; led jsonb; n integer:=0; original_read jsonb; x jsonb; fresh_plan jsonb; lines jsonb; review jsonb; hand jsonb; services jsonb; expected_amount numeric:=100; baseline petatoe_p0913.linked_audit_baseline%ROWTYPE; gen bigint; nonce_test uuid:=gen_random_uuid(); payload jsonb; other_request uuid; done_issue public.daftra_invoice_issue_requests%ROWTYPE;
 BEGIN
  IF has_function_privilege('anon','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_function_privilege('authenticated','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR NOT has_function_privilege('service_role','public.daftra_p0929_correction_port(uuid,uuid,bigint,text,jsonb)','execute') OR has_table_privilege('service_role','petatoe_p0913.correction_cycles','insert') OR has_table_privilege('authenticated','petatoe_p0913.correction_receipts','select') THEN RAISE EXCEPTION 'TEST_ACL';END IF;n:=n+1;
  PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
@@ -68,6 +68,11 @@ BEGIN
  IF led->>'state'<>'reserved' OR led->>'id'=q.operation::text OR petatoe_p0913.correction_historical_plan(q.id)->>'operationId' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_NEW_LEDGER %',led;END IF;n:=n+1;
  IF public.daftra_p0913_execution_port(q.actor_id,q.id,'audit',6)#>>'{snapshot,operationId}' IS DISTINCT FROM q.operation::text THEN RAISE EXCEPTION 'TEST_ARCHIVED_AUDIT';END IF;n:=n+1;
 
+ SELECT r.id INTO STRICT other_request
+ FROM public.installation_requests r JOIN public.daftra_customer_links d ON d.crm_id=r.customer_id AND d.branch_id=1
+ WHERE d.daftra_id::text<>q.plan#>>'{intent,clientId}' LIMIT 1;
+ IF NOT petatoe_p0913.invoice_queue_blocks(other_request,6,true) THEN RAISE EXCEPTION 'P0930_ACTIVE_SCOPE'; END IF;
+
  SELECT * INTO STRICT baseline FROM petatoe_p0913.linked_audit_baseline WHERE branch_id=1 AND staff_id=3 AND role_id=4;
  SELECT generation INTO gen FROM petatoe_p0913.controlled_mode WHERE singleton;
  IF public.daftra_p0930_replacement_history(q.actor_id,id2,6)->0->>'refundId' <> '999999999999901' THEN RAISE EXCEPTION 'P0930_HISTORY';END IF;
@@ -83,7 +88,40 @@ BEGIN
  UPDATE petatoe_p0913.controlled_live_scope SET authorized_at=clock_timestamp()-interval '16 minutes',expires_at=clock_timestamp()-interval '2 minutes';
  UPDATE petatoe_p0913.evidence_job SET nonce=nonce_test,sent_at=clock_timestamp(),revision=6,generation=gen,result='reading' WHERE singleton;
  IF public.daftra_p0926_evidence(nonce_test,'save',payload) <> 'VERIFIED' OR petatoe_p0913.controlled_issue_allowed(q.actor_id,id2,6) IS TRUE THEN RAISE EXCEPTION 'P0930_REARM_UNKNOWN';END IF;
+
+ UPDATE petatoe_p0913.dispatch_claim SET claimed_at=clock_timestamp()-interval '25 seconds' WHERE issue_id=id2;
+ IF petatoe_p0913.invoice_queue_blocks(other_request,6,true) THEN RAISE EXCEPTION 'P0930_OTHER_CUSTOMER_BLOCKED'; END IF;
+ IF NOT petatoe_p0913.invoice_queue_blocks(q.request_id,6,true)
+   OR NOT petatoe_p0913.invoice_queue_blocks(other_request,6,false)
+   OR NOT petatoe_p0913.invoice_queue_blocks(other_request,7,true)
+ THEN RAISE EXCEPTION 'P0930_ISOLATION_FENCE'; END IF;
+ IF public.daftra_p0913_execution_port(q.actor_id,id2,'status',6)#>>'{ledger,ledgerState}' IS DISTINCT FROM 'sent_unknown'
+ THEN RAISE EXCEPTION 'P0930_RECOVERY_CHANGED'; END IF;
+ BEGIN
+   PERFORM public.daftra_p0913_execution_port(q.actor_id,id2,'claim',6,(claim->>'operationId')::uuid,claim->>'fingerprint');
+   RAISE EXCEPTION 'P0930_REPLAY_EXPECTED';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'P0913_DISPATCH_DISABLED' THEN RAISE; END IF; END;
+
+ SELECT src.* INTO STRICT done_issue FROM public.daftra_invoice_issue_requests src
+ JOIN petatoe_p12.finalization_evidence e ON e.issue=src.id
+ JOIN public.daftra_p0906_operation_ledger l ON l.id=e.operation
+ WHERE src.status='complete' AND src.id<>q.id AND l.state='complete'
+   AND l.plan->>'snapshotSha256'=src.snapshot_sha256 AND src.snapshot->>'scopeSha256'~'^[0-9a-f]{64}$'
+ ORDER BY src.created_at LIMIT 1;
+ UPDATE petatoe_p0913.controlled_live_scope
+ SET request_id=done_issue.request_id,anchor_visit_id=done_issue.anchor_visit_id,actor_id=done_issue.actor_id,
+     scope_sha256=done_issue.snapshot->>'scopeSha256',settings_revision=(done_issue.snapshot->>'modeRevision')::bigint;
+ CREATE TEMP TABLE issue_scope_fixture (LIKE public.daftra_invoice_issue_requests) ON COMMIT DROP;
+ CREATE TRIGGER p0930_test_retire AFTER UPDATE OF status ON issue_scope_fixture
+ FOR EACH ROW WHEN (OLD.status='awaiting_issue' AND NEW.status='complete')
+ EXECUTE FUNCTION petatoe_p0913.retire_completed_issue_scope();
+ INSERT INTO issue_scope_fixture SELECT done_issue.*;
+ UPDATE issue_scope_fixture SET status='awaiting_issue';
+ UPDATE issue_scope_fixture SET status='complete';
+ IF EXISTS(SELECT 1 FROM petatoe_p0913.controlled_live_scope WHERE request_id=done_issue.request_id)
+ THEN RAISE EXCEPTION 'P0930_COMPLETE_SCOPE_NOT_RETIRED'; END IF;
+
  RAISE NOTICE 'TEST_COUNT %',n;
 END $t$;
-SELECT 'P0930_RESERVED_RENEWAL_AND_RECOVERY_PASS' result;
+SELECT 'P0930_ISSUE_ISOLATION_PASS' result;
 ROLLBACK;

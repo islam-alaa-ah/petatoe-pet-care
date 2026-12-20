@@ -1,15 +1,15 @@
 {
-  "version": "18.56.189",
-  "build": 185789,
+  "version": "18.56.190",
+  "build": 185790,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "جاهزية ومراجعة فواتير دفترة",
-  "titleEn": "Daftra invoice readiness and review",
+  "title": "التحصيل اللاحق واستمرار الفوترة",
+  "titleEn": "Later collections and invoice continuity",
   "notes": [
-    "تظل مراجعة طلب الفاتورة متاحة بعد قراءة حالة الإصدار، وتعرض الشاشة جاهزية الطلب حسب تصريح الخادم."
+    "إظهار التحصيل اللاحق وعكسه في تقرير المبيعات، وعزل الطلبات المعلّقة بعد انتهاء تصريحها وفق نطاق العميل."
   ],
   "notesEn": [
-    "Invoice review remains available after status refresh, with readiness based on server authorization."
+    "Show verified later receipts and reversals in sales reports, and isolate expired pending issues by customer."
   ],
-  "cacheToken": "petatoe-pwa-18-56-189-daftra-review"
+  "cacheToken": "petatoe-pwa-18-56-190-daftra-collections"
 }

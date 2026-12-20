@@ -83,6 +83,7 @@
   let loading = false;
   let renderedRows = 10;
   let lastLoadedAt = 0;
+  let laterCollections = null;
 
   function userId() {
     return window.KYUMOfflineSessionStore?.currentUserId?.()
@@ -147,7 +148,7 @@
 
   function availableYears() {
     const years = new Set(allRows.map(row => dateOnly(row.invoiceDate)?.getFullYear()).filter(Boolean));
-    if (!years.size) years.add(currentYear());
+    years.add(currentYear());
     return [...years].sort((a, b) => b - a);
   }
 
@@ -158,6 +159,7 @@
         .map(row => dateOnly(row.invoiceDate)?.getMonth() + 1)
         .filter(Boolean)
     );
+    if (Number(year) === currentYear()) months.add(currentMonth());
     return [...months].sort((a, b) => a - b);
   }
 
@@ -706,6 +708,110 @@
     return `<div class="sales-report-empty-chart">${esc(t("salesReports.status.empty", "لا توجد بيانات مبيعات للفلاتر المحددة."))}</div>`;
   }
 
+  const laterCollectionText = (ar, en) => isEnglish() ? en : ar;
+
+  function renderLaterCollections({ year, month }) {
+    const section = $("salesReportsLaterCollections");
+    if (!section) return;
+    const view = $("salesReportsView");
+    const actor = window.CustomerAuth?.getState?.()?.profile?.id;
+    const allowed = Boolean(actor && window.PermissionEngine?.can?.("salesReports", "view") && !view?.classList.contains("hidden"));
+    section.hidden = !allowed;
+    const status = $("salesReportsLaterCollectionsStatus");
+    const table = $("salesReportsLaterCollectionsTable");
+    if (!allowed) {
+      laterCollections = null;
+      table.replaceChildren();
+      status.textContent = "";
+      return;
+    }
+    $("salesReportsLaterCollectionsTitle").textContent = laterCollectionText("التحصيل اللاحق من دفترة", "Daftra later collections");
+    $("salesReportsLaterCollectionsNote").textContent = laterCollectionText(
+      "يتبع فلتر السنة والشهر حسب تاريخ القبض أو العكس. تطبق فلاتر المبيعات الأخرى على تقارير الفواتير.",
+      "Uses the year and month filters by receipt or reversal date. Other sales filters apply to invoice reports."
+    );
+    if (navigator.onLine === false || window.CustomerAuth?.getState?.()?.offline) {
+      laterCollections = null;
+      table.replaceChildren();
+      status.textContent = laterCollectionText("اتصل بالإنترنت لعرض التحصيل اللاحق.", "Connect to view later collections.");
+      return;
+    }
+
+    const key = JSON.stringify([actor, year, month]);
+    if (laterCollections?.key !== key) {
+      const request = { key, state: "loading", rows: [] };
+      laterCollections = request;
+      void loadLaterCollections(request, actor, year, month);
+    }
+    table.replaceChildren();
+    switch (laterCollections.state) {
+      case "loading":
+        status.textContent = laterCollectionText("جاري تحميل التحصيل اللاحق…", "Loading later collections…");
+        return;
+      case "error":
+        status.textContent = laterCollectionText("تعذر تحميل التحصيل اللاحق. حدّث البيانات لإعادة المحاولة.", "Unable to load later collections. Refresh to retry.");
+        return;
+    }
+    const rows = laterCollections.rows;
+    if (!rows.length) {
+      status.textContent = laterCollectionText("لا توجد دفعات لاحقة أو قيود عكس مثبتة في الفترة.", "No verified later receipts or reversals in this period.");
+      return;
+    }
+    status.textContent = "";
+    const labels = [
+      laterCollectionText("طريقة السداد", "Payment method"),
+      laterCollectionText("عدد الدفعات", "Receipts"),
+      laterCollectionText("المحصل", "Collected"),
+      laterCollectionText("المعكوس", "Reversed"),
+      laterCollectionText("الصافي", "Net")
+    ];
+    const methods = {
+      cash: laterCollectionText("نقدي", "Cash"),
+      bank: laterCollectionText("تحويل بنكي", "Bank transfer"),
+      manual_payment_20: laterCollectionText("شبكة", "Card")
+    };
+    const report = document.createElement("table");
+    report.className = "sales-report-table sales-report-table--collections";
+    report.setAttribute("aria-labelledby", "salesReportsLaterCollectionsTitle");
+    const head = report.createTHead().insertRow();
+    for (const label of labels) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      head.append(cell);
+    }
+    const body = report.createTBody();
+    for (const item of rows) {
+      const row = body.insertRow();
+      for (const value of [methods[item.method], number(item.receipt_count), money(item.received), money(item.reversed), money(item.received - item.reversed)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    table.append(report);
+  }
+
+  async function loadLaterCollections(request, actor, year, month) {
+    try {
+      const { data, error } = await window.customerSupabase.rpc("daftra_p0930_later_collection_report", { p_year: year, p_month: month });
+      if (error || !Array.isArray(data) || data.length > 3) throw new Error("Invalid later collection report");
+      const rows = data.map(({ method, receipt_count, received, reversed }) => ({
+        method, receipt_count: Number(receipt_count), received: Number(received), reversed: Number(reversed)
+      }));
+      if (new Set(rows.map(row => row.method)).size !== rows.length || rows.some(row => (
+        !["cash", "bank", "manual_payment_20"].includes(row.method) || !Number.isSafeInteger(row.receipt_count) || row.receipt_count < 0
+        || ![row.received, row.reversed].every(value => Number.isFinite(value) && value >= 0)
+      ))) throw new Error("Invalid later collection totals");
+      request.rows = rows;
+      request.state = "ready";
+    } catch {
+      request.state = "error";
+    }
+    if (laterCollections === request && window.CustomerAuth?.getState?.()?.profile?.id === actor) {
+      const filters = selectedFilters();
+      if (filters.year === year && filters.month === month) renderLaterCollections(filters);
+    }
+  }
+
   function render() {
     if (!initialized || $("salesReportsView")?.classList.contains("hidden")) return;
     const filters = selectedFilters();
@@ -714,6 +820,7 @@
     renderKpis(summary);
     renderDaily(summary.source, filters);
     renderDonut(summary);
+    renderLaterCollections(filters);
     renderMonthly(allRows, filters);
     renderNeighborhood(summary.source);
     [["salesReportsComparisonTitle", "Year comparison", "مقارنة السنوات"], ["salesReportsQuarterTitle", "Quarterly comparison", "مقارنة كل ربع"], ["salesReportsMonthTitle", "Monthly comparison", "مقارنة الشهور"]].forEach(([id,en,ar]) => { if ($(id)) $(id).textContent = isEnglish() ? en : ar; });
@@ -734,6 +841,7 @@
   async function load(force = false) {
     if (loading) return;
     loading = true;
+    if (force) { laterCollections = null; renderLaterCollections(selectedFilters()); }
     const button = $("refreshSalesReportsBtn");
     if (button) button.disabled = true;
     setStatus(t("salesReports.status.loading", "جاري تحميل بيانات المبيعات..."));
@@ -813,6 +921,12 @@
     $("applySalesReportsFilters")?.addEventListener("click", () => { renderedRows = 10; render(); });
     $("resetSalesReportsFilters")?.addEventListener("click", resetFilters);
     $("refreshSalesReportsBtn")?.addEventListener("click", () => load(true));
+    for (const event of ["customer-auth-ready", "kyum-navigation-permissions-applied", "offline", "online"]) {
+      window.addEventListener(event, () => {
+        laterCollections = null;
+        renderLaterCollections(selectedFilters());
+      });
+    }
     $("salesReportsShowMore")?.addEventListener("click", () => { renderedRows += 10; render(); });
     // Recalculate chart width after viewport changes without changing sales data.
     let chartResizeFrame = 0;
