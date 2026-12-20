@@ -1,0 +1,13 @@
+begin;
+do $$begin if exists(select 1 from public.daftra_invoice_issue_requests q join public.p10_contract_sessions s on s.request_id=q.request_id) then raise exception 'P10_SESSION_INVOICE_ROLLBACK_BLOCKED';end if;end$$;
+drop trigger p10_guard_session_local_invoice on public.sales_invoices;
+drop trigger p10_guard_session_invoice_queue on public.daftra_invoice_issue_requests;
+drop trigger p10_guard_session_receipt on public.installation_collection_receipt_evidence;
+drop trigger p10_guard_session_collection_event on public.installation_collection_events;
+drop trigger p10_guard_session_collection on public.installation_request_collection;
+drop function public.p10_guard_session_local_invoice();
+drop function public.p10_guard_session_invoice_queue();
+drop function public.p10_guard_session_collection();
+drop function public.p10_contract_confirmation_policy(uuid);
+drop table public.p10_session_invoice_gate;
+commit;

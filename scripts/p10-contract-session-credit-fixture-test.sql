@@ -1,0 +1,36 @@
+begin;
+do $$
+declare s public.p10_contract_sessions%rowtype; ordinary uuid; snap jsonb; r jsonb; ck text;
+begin
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000001',false);
+ select ps.* into strict s from public.p10_contract_sessions ps join public.p10_contract_drafts d on d.approved_contract_id=ps.contract_id where d.id='70000000-0000-4000-8000-000000000001' and ps.ordinal=1;
+ select id into ordinary from public.installation_requests x where not exists(select 1 from public.p10_contract_sessions y where y.request_id=x.id) limit 1;
+ if ordinary is null then raise exception 'P10_ORDINARY_FIXTURE_REQUIRED';end if;
+ r:=public.p10_contract_confirmation_policy(s.request_id);
+ if r->>'kind'<>'contract_credit' or r->>'invoice_ready'<>'false' or (r->>'agreed_value')::numeric<>s.agreed_value then raise exception 'P10_CREDIT_POLICY_WRONG';end if;
+ if public.p10_contract_confirmation_policy(ordinary)->>'kind'<>'ordinary' then raise exception 'P10_ORDINARY_POLICY_WRONG';end if;
+ if has_function_privilege('anon','public.p10_contract_confirmation_policy(uuid)','EXECUTE') then raise exception 'P10_CREDIT_GRANT';end if;
+ insert into public.installation_request_collection(installation_request_id,amount_collected,collected_at) values(s.request_id,0,now()) on conflict(installation_request_id) do update set amount_collected=0,collected_at=now();
+ begin update public.installation_request_collection set amount_collected=1,payment_method='نقدي' where installation_request_id=s.request_id;raise exception 'EXPECTED_COLLECTION';exception when check_violation then if sqlerrm<>'P10_CONTRACT_COLLECTION_FORBIDDEN' then raise;end if;end;
+ begin insert into public.installation_collection_events(request_id,old_amount,new_amount,new_method) values(s.request_id,0,1,'نقدي');raise exception 'EXPECTED_EVENT';exception when check_violation then if sqlerrm<>'P10_CONTRACT_COLLECTION_FORBIDDEN' then raise;end if;end;
+ begin insert into public.installation_collection_receipt_evidence values(1,s.request_id,1);raise exception 'EXPECTED_RECEIPT';exception when check_violation then if sqlerrm<>'P10_CONTRACT_COLLECTION_FORBIDDEN' then raise;end if;end;
+ insert into public.installation_collection_events(request_id,old_amount,new_amount) values(s.request_id,0,0);
+ insert into public.installation_request_collection(installation_request_id,amount_collected,payment_method) values(ordinary,10,'نقدي') on conflict(installation_request_id) do update set amount_collected=10,payment_method='نقدي';
+ snap:=jsonb_build_object('roundingContract','EXPANDED_COLLECTION_V4','receipts','[]'::jsonb,'cumulativeCollectionInformational',0,'gross',s.agreed_value);
+ begin insert into public.daftra_invoice_issue_requests(request_id,anchor_visit_id,visit_ids,snapshot) values(s.request_id,s.initial_visit_id,array[s.initial_visit_id],snap);raise exception 'EXPECTED_GATE';exception when check_violation then if sqlerrm<>'P10_SESSION_INVOICE_RELEASE_HOLD' then raise;end if;end;
+ begin insert into public.sales_invoices(installation_request_id,final_amount,is_without_invoice) values(s.request_id,s.agreed_value,true);raise exception 'EXPECTED_NO_INVOICE';exception when check_violation then if sqlerrm<>'P10_SESSION_PROTECTED_INVOICE_REQUIRED' then raise;end if;end;
+ update public.p10_session_invoice_gate set ready=true;
+ select conname into strict ck from pg_constraint where conrelid='public.p10_contract_release_gate'::regclass and contype='c' and pg_get_constraintdef(oid) like '%NOT financial_ready%';
+ execute format('alter table public.p10_contract_release_gate drop constraint %I',ck);
+ update public.p10_contract_release_gate set financial_ready=true;
+ if public.p10_contract_confirmation_policy(s.request_id)->>'invoice_ready'<>'true' then raise exception 'P10_CREDIT_READY_WRONG';end if;
+ begin insert into public.daftra_invoice_issue_requests(request_id,anchor_visit_id,visit_ids,snapshot) values(s.request_id,s.initial_visit_id,array[s.initial_visit_id],snap||jsonb_build_object('receipts',jsonb_build_array(jsonb_build_object('amount','1.00'))));raise exception 'EXPECTED_PAYMENT';exception when check_violation then if sqlerrm<>'P10_SESSION_CREDIT_PLAN_HOLD' then raise;end if;end;
+ insert into public.daftra_invoice_issue_requests(request_id,anchor_visit_id,visit_ids,snapshot) values(s.request_id,s.initial_visit_id,array[s.initial_visit_id],snap);
+ insert into public.sales_invoices(installation_request_id,final_amount,is_without_invoice,invoice_number) values(s.request_id,s.agreed_value,false,'FIXTURE-CREDIT');
+ insert into public.daftra_invoice_issue_requests(request_id,snapshot) values(ordinary,'{}');
+ insert into public.sales_invoices(installation_request_id,final_amount,is_without_invoice) values(ordinary,10,true);
+ perform set_config('p10.actor','10000000-0000-4000-8000-000000000002',false);
+ begin perform public.p10_contract_confirmation_policy(s.request_id);raise exception 'EXPECTED_SCOPE';exception when insufficient_privilege then null;end;
+ raise notice 'P10_SESSION_CREDIT_GUARD_FIXTURE_PASS';
+end $$;
+rollback;

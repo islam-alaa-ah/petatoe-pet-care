@@ -55,3 +55,10 @@ create function public.can_access_installation_request_scope(uuid,uuid) returns 
 -- P10 isolated fixture, not production data.
 create role service_role nologin;
 create table public.daftra_customer_links(crm_id uuid primary key references public.customers(id),daftra_id bigint not null unique,branch_id integer not null);
+
+-- P10 candidate fixture additions (isolated, no production rows).
+alter table public.installation_request_collection add column payment_method text,add column collection_reference text,add column collection_status text default 'غير محصل',add column collected_at timestamptz;
+alter table public.sales_invoices add column is_without_invoice boolean default false;
+create table public.installation_collection_events(event_id bigint generated always as identity primary key,request_id uuid,old_amount numeric,new_amount numeric,new_method text);
+create table public.installation_collection_receipt_evidence(event_id bigint primary key,request_id uuid,amount numeric);
+create table public.daftra_invoice_issue_requests(id uuid primary key default gen_random_uuid(),request_id uuid,anchor_visit_id uuid,visit_ids uuid[],snapshot jsonb,status text default 'awaiting_issue');

@@ -36,6 +36,7 @@ jobs:
           node scripts/p10-receipt-transport-fixture-test.mjs
           node scripts/p10-receipt-durable-port-fixture-test.mjs
           node scripts/p10-client-payment-read-fixture-test.mjs
+          node tests/p0928_collection_v4.mjs
       - name: Candidate SQL on isolated synthetic schema
         env:
           PGPASSWORD: fixture
@@ -59,3 +60,5 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-receipt-dispatch-fixture-test.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_initial_receipt_approval_candidate.sql
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-initial-receipt-approval-fixture-test.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/patches/p1002_contract_session_credit_candidate.sql
+          psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-contract-session-credit-fixture-test.sql
