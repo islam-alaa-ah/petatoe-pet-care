@@ -1,15 +1,15 @@
 {
-  "version": "18.56.174",
-  "build": 185774,
+  "version": "18.56.175",
+  "build": 185775,
   "forceUpdate": false,
   "releaseDate": "2026-12-20",
-  "title": "تنبيه الصرف دون تعطيل الفاتورة",
-  "titleEn": "Non-blocking warehouse dispatch note",
+  "title": "فحص إذن الصرف والأرصدة",
+  "titleEn": "Warehouse requisition and balance review",
   "notes": [
-    "نقص الرصيد أو عدم تأكيده يظهر كملاحظة للرجوع إلى شاشة الصرف. فحوصات الفاتورة والقيود المالية مستقلة عن الصرف. التفعيل المخزني العام ما زال قيد الاختبار."
+    "قراءة الإذن الأصلي والرصيد الفعلي بالمخازن من شاشة الصرف. اعتماد الصرف والتحويل غير مفعّلين بعد."
   ],
   "notesEn": [
-    "Missing or insufficient stock is informational only; review the dispatch screen. Invoice and financial journal checks are independent of stock dispatch. General stock invoice release remains under test."
+    "Read the original requisition and on-hand balances from the warehouse screen. Dispatch and transfer approval are not enabled yet."
   ],
-  "cacheToken": "petatoe-pwa-18-56-174-stock-note"
+  "cacheToken": "petatoe-pwa-18-56-175-warehouse-detail"
 }

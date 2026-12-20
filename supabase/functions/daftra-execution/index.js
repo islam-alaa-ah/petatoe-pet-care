@@ -19,6 +19,7 @@ import {createPaidServiceTransport,reviewTransportEvidence} from './production-t
 import {auditRemoteScope,auditCompletedLists,verifyDocumentEvidence,verifyJournalStructure} from './remote-audit.mjs';
 import {createAuditHandler,createRemoteAuditReader} from './remote-audit-runtime.mjs';
 import {createSourceOAuth} from './oauth.mjs';
+import {warehouseDetailHandler} from './warehouse-detail.mjs';
 // P09.13 v2: authenticated status, historical/dynamic preview and read-only recovery. Dispatch deliberately not wired.
 import {buildDynamicPayload} from './dynamic-dispatch.mjs';
 const buildExecutionPayload=(s,id)=>s?.plan?.schemaVersion===3?buildFixedDiscountPayload(s,id):buildDynamicPayload(s,id);
@@ -217,7 +218,8 @@ const individualCustomerHandler=(body,token)=>createIndividualCustomerHandler({
  sendOnce:createCustomerPost({getToken:getAuditToken,readJson:limitedJson}),
  readIndividual:createIndividualTypeReader({getToken:getAuditToken,readJson:limitedJson})
 })(body,token);
-const handler=(body,token)=>body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
+const warehousePorts={authenticate:authenticateGeneral,scope:(token,issueId)=>{const {anon}=config();return call("/rest/v1/rpc/daftra_p0927_inventory_scope",{token,key:anon,body:{p_issue:issueId}});},transport:()=>{const t=createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson});return {invoice:t.readWarehouseInvoice,requisitions:t.readInvoiceRequisitions,balances:t.readCurrentStockBalances,chain:t.readStockChain};}};
+const handler=(body,token)=>body?.action==="warehouse_detail"?warehouseDetailHandler(body,token,warehousePorts):body?.action==="customer_create_individual"?individualCustomerHandler(body,token):body?.action==="customer_match_link"?customerMatchLink(body,token):body?.action==="appointment_preflight"?appointmentPreflight(body,token):body?.action==="acceptance_probe"?acceptanceProbe(body,token):body?.action==="expanded_preview"?expandedPreviewHandler(body,token):["issue","resume"].includes(body?.action)?generalHandler(body,token,{authenticate:authenticateGeneral,portsFor:generalPorts}):auditHandler(body,token);
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  const reply=(data,status)=>Response.json(data,{status,headers});

@@ -233,6 +233,25 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   ]);
   return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:branch.stores[store]},branchMovementCount:branch.total};
  }
+ async function readWarehouseInvoice(invoiceId){
+  const n=id(invoiceId),detail=await request("/api2/invoices/"+n+".json",{},{}),r=detail.data?.Invoice;
+  if(!r||!same(r.id,n)||!same(r.branch_id,1))throw Error("WAREHOUSE_INVOICE_SCOPE");
+  if(Object.hasOwn(detail.data,"InvoiceItem")){if(Object.hasOwn(r,"InvoiceItem"))throw Error("WAREHOUSE_ASSOCIATION");r.InvoiceItem=detail.data.InvoiceItem;}
+  return r;
+ }
+ async function readInvoiceRequisitions(invoiceId,storeId){
+  const inv=id(invoiceId),store=id(storeId);
+  if(!["2","3"].includes(store))throw Error("WAREHOUSE_STORE_SCOPE");
+  const rows=await readStockPages("/api2/requisitions","Requisition",{store_id:store,summary:1},20,r=>String(r.store_id)===store||String(r.type)==="3"&&String(r.to_store_id)===store);
+  const candidates=rows.filter(r=>String(r.order_id)===inv&&String(r.order_type)==="3");
+  if(candidates.length===1){
+   const n=id(candidates[0].id),detail=await request("/api2/requisitions/"+n+".json",{},{oauth:true}),r=detail.data?.Requisition;
+   if(!r||!same(r.id,n)||!same(r.order_id,inv)||!same(r.store_id,store)||!same(r.branch_id,1)||String(r.order_type)!=="3"||String(r.status)!==String(candidates[0].status)||String(r.type)!==String(candidates[0].type))throw Error("WAREHOUSE_REQUISITION_CHANGED");
+   if(Object.hasOwn(detail.data,"RequisitionItem")){if(Object.hasOwn(r,"RequisitionItem"))throw Error("WAREHOUSE_ASSOCIATION");r.RequisitionItem=detail.data.RequisitionItem;}
+   rows[rows.findIndex(x=>same(x.id,n))]=r;
+  }
+  return {complete:true,storeId:store,rows};
+ }
  async function readStockChain(invoiceId,storeId){
   const inv=id(invoiceId),store=id(storeId),coverage=await readStockCoverage(store);
   const headers=[...coverage.requisitions.rows],moves=coverage.movements.rows;
@@ -291,7 +310,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readCurrentStockBalances,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
