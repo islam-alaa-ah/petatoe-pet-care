@@ -23,7 +23,9 @@ begin
  got:=public.p10_receipt_dispatch_claim(e.id,plan);
  if got->>'kind'<>'unknown' or (got->>'claimToken')::uuid<>token then raise exception 'P10_DISPATCH_REPLAY_WRONG';end if;
  begin perform public.p10_receipt_dispatch_claim(e.id,plan||jsonb_build_object('treasury_id',88));raise exception 'EXPECTED_PLAN';exception when others then if sqlerrm<>'P10_DISPATCH_PLAN_CHANGED' then raise;end if;end;
- proof:=plan||jsonb_build_object('id',1234);
+ proof:=plan||jsonb_build_object('id',1234,'invoice_id',null);
+ begin perform public.p10_receipt_dispatch_verify(e.id,token,proof-'invoice_id');raise exception 'EXPECTED_NO_INVOICE_PROOF';exception when others then if sqlerrm<>'P10_DISPATCH_NOT_ON_ACCOUNT' then raise;end if;end;
+ begin perform public.p10_receipt_dispatch_verify(e.id,token,proof||jsonb_build_object('invoice_id',456));raise exception 'EXPECTED_ALLOCATED';exception when others then if sqlerrm<>'P10_DISPATCH_NOT_ON_ACCOUNT' then raise;end if;end;
  begin perform public.p10_receipt_dispatch_verify(e.id,gen_random_uuid(),proof);raise exception 'EXPECTED_TOKEN';exception when others then if sqlerrm<>'P10_DISPATCH_CLAIM_REQUIRED' then raise;end if;end;
  begin perform public.p10_receipt_dispatch_verify(e.id,token,proof||jsonb_build_object('amount','0.01'));raise exception 'EXPECTED_PROOF';exception when others then if sqlerrm<>'P10_DISPATCH_READBACK_MISMATCH' then raise;end if;end;
  got:=public.p10_receipt_dispatch_verify(e.id,token,proof);

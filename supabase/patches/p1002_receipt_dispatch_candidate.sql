@@ -58,7 +58,8 @@ begin
  rid:=(p_observed->>'id')::bigint;
  select * into d from public.p10_receipt_dispatch where receipt_id=p_receipt for update;
  if not found or d.claim_token is distinct from p_token then raise exception 'P10_DISPATCH_CLAIM_REQUIRED';end if;
- if p_observed-'id' is distinct from d.plan then raise exception 'P10_DISPATCH_READBACK_MISMATCH';end if;
+ if p_observed->'invoice_id' is distinct from 'null'::jsonb then raise exception 'P10_DISPATCH_NOT_ON_ACCOUNT';end if;
+ if p_observed-'id'-'invoice_id' is distinct from d.plan then raise exception 'P10_DISPATCH_READBACK_MISMATCH';end if;
  if d.state='verified' then
   if d.remote_id<>rid or d.observed<>p_observed then raise exception 'P10_DISPATCH_VERIFIED_CONFLICT';end if;
  else

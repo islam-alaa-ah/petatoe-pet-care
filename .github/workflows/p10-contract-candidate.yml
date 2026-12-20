@@ -37,6 +37,7 @@ jobs:
           node scripts/p10-receipt-durable-port-fixture-test.mjs
           node scripts/p10-client-payment-read-fixture-test.mjs
           node tests/p0928_collection_v4.mjs
+          node scripts/p10-contract-credit-audit-fixture-test.mjs
       - name: Candidate SQL on isolated synthetic schema
         env:
           PGPASSWORD: fixture

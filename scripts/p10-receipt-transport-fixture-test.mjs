@@ -3,8 +3,12 @@ import {prepareClientReceipt,verifyReceiptReadback,runReceiptCandidate} from '..
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',e={id,amount:'100.00',received_date:'2026-12-21',method:'bank',reference:'FIXTURE'};
 const route={verified:true,client_id:1,treasury_id:2,branch_id:1,currency_code:'SAR',method:'bank',remote_method:'bank',link_revision:1};
 assert.throws(()=>prepareClientReceipt(e,{...route,verified:false}),/UNVERIFIED_ROUTE/);
-const plan=prepareClientReceipt(e,route),observed={...plan,id:7};
+const plan=prepareClientReceipt(e,route),observed={...plan,id:7,invoice_id:null};
 assert.equal(verifyReceiptReadback(plan,observed),true);
+assert.equal(verifyReceiptReadback(plan,{...observed,id:'7',client_id:'1',branch_id:'1',treasury_id:'2',status:'1',amount:100,date:plan.date+' 00:00:00'}),true);
+assert.equal(verifyReceiptReadback(plan,{...observed,invoice_id:31}),false);
+const {invoice_id,...missing}=observed;assert.equal(verifyReceiptReadback(plan,missing),false);
+assert.equal(verifyReceiptReadback(plan,{...observed,amount:'100.001'}),false);
 assert.equal(verifyReceiptReadback(plan,{...observed,client_id:99}),false);
 assert.equal(verifyReceiptReadback(plan,{...observed,amount:'99.99'}),false);
 let writes=0,claimed=false,verified=false,mode='timeout';
