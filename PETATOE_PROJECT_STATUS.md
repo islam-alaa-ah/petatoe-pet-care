@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | تجديد تصريح V4 غير المرسل تلقائياً مثبت SQL؛ UI 18.56.207 merged/Pages unverified؛ التحصيل والمرتجع المخزني مفتوحان
+آخر تحديث: 2026-12-21 الرياض | UI 18.56.208 merged/Pages unverified؛ متابعة التجديد التلقائي؛ SQL مثبت؛ التحصيل والمرتجع المخزني مفتوحان
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09 — AUTOMATIC_AUTHORIZATION_CONTINUATION_UI_18.56.208_MERGED (2026-12-21)
+
+- طلب المالك: لا تصريح يدوي لكل موعد قادم، ولا توقف غير ضروري عند إصدار الفاتورة. البداية main fbf89d641534a3ffd1ed854a1734ce9800243d9f، SQL automatic unsent renewal 20261221141019 مثبت. اكتُشف أن p0931Confirm كان ينتظر evidenceRefresh=pending فقط، وأن runInline/runFinancial كانا يرفضان الطلب المحفوظ controlledLive=false حتى لو كان مؤهلاً للتجديد الآلي. كذلك قد يحدث سباق بين review وlocal handoff.
+- UI 18.56.208/build185808: [PR #12](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/12) merged 8e3a694d01717c9506176387579754a6ed96e6ce؛ 8 ملفات فقط (daftra-invoice-workspace.js، installation-completion.js، installations-service.js، installations-service-contract.js، pwa.js، service-worker.js، index.html، version.json). بعد الدمج blobs 8/8 مطابق؛ cacheToken petatoe-pwa-18-56-208-automatic-authorization، network-first للعقد وخدمات الفوترة، الإصدار المعلن متطابق.
+- انتظار readiness في التأكيد النهائي حتى 24 قراءة كل 10s (حد انتظار لكل مرحلة وليس وعداً بزمن إجمالي)، فقط controlled candidate/scope ready/hash/revision نفسها؛ تحقق session/mode. عند رفض SQL صريح P0001 لأحد P0916_CONTROLLED_HANDOFF_HOLD/CONTROLLED_FRESH_COVERAGE_HOLD/CONTROLLED_EXISTING_SCOPE_HOLD يعاد review لنفس hash ثم RPC بنفس params وoperation key مرة واحدة إذا صار eligible؛ لا إعادة رفع المرفقات أو إعادة حفظ التحصيل. لا توسيع retry عند أخطاء أخرى. بعد handoff ينتظر runInline/runFinancial تجديد الطلب المحفوظ نفسه في manual/none أو reserved، دون إرسال أثناء الانتظار؛ لا إعادة issue إلا رد صريح LIVE_NOT_AUTHORIZED مع writeAttempts=0 وقراءة workspace لنفس issue/revision وledger غير مرسل وتصريح صالح، مرة واحدة. لا retry بعد transport uncertainty/claimed/sent_unknown؛ مسار resume القائم للتسوية من دون إعادة إرسال. توقف عند تغير session/revision أو تعارض/عدم اكتمال الأدلة؛ عند انتهاء الانتظار يبقى الطلب المحفوظ للمتابعة. لا إزالة ضوابط الإرسال أو تغيير حالة العقد/التحصيل.
+- الاختبارات: 25 assertions على helpers فعلية (state/hold/timeout/session/revision/hash) + 8 handoff mocks تثبت نفس params وإعادة المحاولة فقط عند رفض SQL المحدد وعدم إعادة المحاولة عند رفض صلاحيات أو خطأ آخر أو عدم الجاهزية/تغير الجلسة = 33/33، syntax لستة JS مختلفة PASS، ليست قبول متصفح أو إرسال حي. Supabase عند 14:22:27 UTC: complete=7, pending=0, claims=6, corrections=0, controlled=true, expanded=true، coverage_fresh=true، evidence VERIFIED عند 14:22:00 UTC. لا تغيير SQL أو Edge أو مال أو صلاحية في هذه الدفعة.
+- النشر: GitHub merge مؤكد، push workflow_runs=[]؛ رابط Pages version.json لم يكن قابلاً للقراءة من الأداة، لذلك لا ادعاء أن 18.56.208 منشور على الموقع الفعلي. لم تتوفر حالة pending لاختبار انتهاء scope حي؛ لا Desktop/Mobile/Light/Dark أو قبول AR/EN فعلي. يجب التحقق من Pages قبل وصف الإصدار بأنه live؛ 18.56.208 يتضمن تغييرات 18.56.207 المرتجعات. التراجع إلى ملفات main fbf89d6 فقط إذا اقتضى الأمر مع إبقاء SQL renewal وعدم إعادة إرسال الحالات المجهولة.
+- المتبقي P09: تعميم تصحيح التحصيل قبل الإصدار بدليل immutable، المرتجع المخزني وعكس القبض والبديل، lookup المرتجعات القديمة دون حد 50، إثبات النشر والقبول. قيد الشهر ومسارات legacy غير مرفوعين. لا ضمان عدم حدوث خطأ API/بيانات حقيقية، ولا تجاوز آلي لأسباب HOLD المالية. الفوترة الحالية لم تُعطل.
 
 ## P09 — AUTOMATIC_UNSENT_SCOPE_RENEWAL / PRODUCTION_SQL_INSTALLED (2026-12-21)
 
