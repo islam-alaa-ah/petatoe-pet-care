@@ -1,3 +1,4 @@
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax} from './service-precision-v2.mjs';
 import {verifyFixedDiscountArithmetic} from './fixed-discount-v3.mjs';
@@ -29,7 +30,7 @@ function verifyExtendedEvidence({scope,documents,references,linked,accountCatego
   const partial={taxDetailMatch,referenceSearchMatch,linkedVisibleComplete,linkedCandidateCount};
   if(!taxDetailMatch||!referenceSearchMatch)return stop("EXTENDED_TAX_OR_REFERENCE_HOLD",partial);
   if(!Array.isArray(accountCategories)||accountCategories.length!==4||accountCategories.some(x=>!Array.isArray(x)))return stop("ACCOUNT_READ_HOLD",partial);
-  const rules=[["sales","0",0,69],["income_tax","1",0,72],["treasury",String(p.treasuryId),1,36],["client",String(i.clientId),1,31]];
+  const rules=[["sales","0",0,69],["income_tax","1",0,72],["treasury",String(p.treasuryId),1,approvedTreasuryCategory(p.treasuryId)],["client",String(i.clientId),1,31]];
   const accounts={};
   for(let k=0;k<rules.length;k++){const [entity,eid,type,cat]=rules[k];const rows=accountCategories[k].filter(x=>x.entity_type===entity&&String(x.entity_id)===eid&&String(x.type)===String(type)&&same(x.journal_cat_id,cat)&&same(x.branch_id,1)&&String(x.is_hidden)==="0"&&(x.disabled===undefined||String(x.disabled)==="0"));
    if(rows.length!==1||!id(rows[0].id))return stop("ACCOUNT_IDENTITY_HOLD",partial);
