@@ -3,9 +3,13 @@
  const screen='daftraIssueInvoice', root=()=>document.getElementById('daftraInvoiceWorkspace');
  const profile=()=>window.CustomerAuth?.getState?.()?.profile, actor=()=>profile()?.id||null;
  const can=()=>Boolean(actor()&&window.PermissionEngine?.can?.(screen,'view')&&window.PermissionEngine?.can?.('installationCompletion','view'));
- const canExecute=()=>can()&&profile()?.role==='super_admin';
+ const permit=(screen,action)=>window.PermissionEngine?.can?.(screen,action)===true;
+ const canExecute=()=>can()&&permit('installationCompletion','edit')&&permit(screen,'add')&&permit('salesInvoices','add');
+ const canCorrection=()=>canExecute()&&permit('salesInvoices','edit')&&permit('daftraCorrection','view')&&permit('daftraCorrection','add')&&permit('daftraCorrection','edit');
+ const canLater=()=>canExecute()&&permit('salesInvoices','edit')&&permit(screen,'edit')&&permit('installationExecution','edit');
+ const canRow=r=>canExecute()&&uuid(r?.issueId)&&(r.status==='awaiting_issue'||r.status==='complete'&&r.canExecute===true);
  const online=()=>navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline;
- const words={title:['إنشاء فواتير دفترة','Daftra Invoice Creation'],notice:['تظهر خيارات الإصدار والاسترداد حسب حالة كل طلب وصلاحية المستخدم.','Issue and recovery actions depend on each request’s status and your permissions.'],refresh:['تحديث','Refresh'],queue:['طلبات الإصدار المحفوظة','Saved issue requests'],preview:['معاينة قبل التأكيد','Before-confirmation preview'],emptyQueue:['لا توجد طلبات إصدار محفوظة. المواعيد القديمة لا تُدرج تلقائيًا.','No saved issue requests. Historical appointments are not automatically queued.'],emptyPreview:['لا توجد مجموعات متاحة للمعاينة.','No groups available for preview.'],search:['بحث برقم الطلب أو اسم العميل','Search request number or customer'],loading:['جارٍ التحميل…','Loading…'],failed:['تعذر تحميل البيانات. تحقق من تركيب SQL والصلاحيات والاتصال.','Unable to load. Check SQL installation, permissions and connectivity.'],offline:['الاتصال مطلوب؛ لم يتم حفظ بيانات مالية محليًا.','Online connection required; financial data is not cached locally.'],denied:['تحتاج صلاحية عرض إنشاء فواتير دفترة وتأكيد المواعيد.','View permissions for Daftra invoices and appointment confirmation are required.'],scopedReadOnly:['تظهر الطلبات والفواتير ضمن نطاق بياناتك. إجراءات الإرسال والاسترداد لغير مدير النظام لم تفعّل بعد.','Requests and invoices are shown within your data scope. Non-admin dispatch and recovery are not yet enabled.'],ready:['توجد طلبات جاهزة للإصدار','Requests are ready to issue'],request:['رقم الطلب','Request no.'],customer:['العميل','Customer'],date:['تاريخ التنفيذ','Execution date'],visits:['عدد الزيارات','Visits'],gross:['الإجمالي المعتمد محليًا','Locally confirmed gross'],net:['الصافي المحفوظ','Stored net'],status:['الحالة','Status'],waiting:['بانتظار الإصدار — غير معتمد ماليًا','Awaiting issue — not financially approved'],pending:['معاينة فقط — الكميات غير معتمدة','Preview only — quantities not final'],line:['الخدمة','Service'],qty:['الكمية','Quantity'],price:['سعر الوحدة المحفوظ','Stored unit price'],limit:['أول 50 سجلًا لكل قائمة؛ البحث داخل النتائج المعروضة فقط.','First 50 records per list; search covers displayed results only.'],locked:['الإصدار غير متاح','Issue unavailable']};
+ const words={title:['إنشاء فواتير دفترة','Daftra Invoice Creation'],notice:['تظهر خيارات الإصدار والاسترداد حسب حالة كل طلب وصلاحية المستخدم.','Issue and recovery actions depend on each request’s status and your permissions.'],refresh:['تحديث','Refresh'],queue:['طلبات الإصدار المحفوظة','Saved issue requests'],preview:['معاينة قبل التأكيد','Before-confirmation preview'],emptyQueue:['لا توجد طلبات إصدار محفوظة. المواعيد القديمة لا تُدرج تلقائيًا.','No saved issue requests. Historical appointments are not automatically queued.'],emptyPreview:['لا توجد مجموعات متاحة للمعاينة.','No groups available for preview.'],search:['بحث برقم الطلب أو اسم العميل','Search request number or customer'],loading:['جارٍ التحميل…','Loading…'],failed:['تعذر تحميل البيانات. تحقق من تركيب SQL والصلاحيات والاتصال.','Unable to load. Check SQL installation, permissions and connectivity.'],offline:['الاتصال مطلوب؛ لم يتم حفظ بيانات مالية محليًا.','Online connection required; financial data is not cached locally.'],denied:['تحتاج صلاحية عرض إنشاء فواتير دفترة وتأكيد المواعيد.','View permissions for Daftra invoices and appointment confirmation are required.'],scopedReadOnly:['تظهر الطلبات والفواتير ضمن نطاق بياناتك. إجراءات الإرسال والاسترداد تخضع للصلاحية ونطاق العملية.','Requests and invoices are shown within your data scope. Dispatch and recovery depend on permissions and operation scope.'],ready:['توجد طلبات جاهزة للإصدار','Requests are ready to issue'],request:['رقم الطلب','Request no.'],customer:['العميل','Customer'],date:['تاريخ التنفيذ','Execution date'],visits:['عدد الزيارات','Visits'],gross:['الإجمالي المعتمد محليًا','Locally confirmed gross'],net:['الصافي المحفوظ','Stored net'],status:['الحالة','Status'],waiting:['بانتظار الإصدار — غير معتمد ماليًا','Awaiting issue — not financially approved'],pending:['معاينة فقط — الكميات غير معتمدة','Preview only — quantities not final'],line:['الخدمة','Service'],qty:['الكمية','Quantity'],price:['سعر الوحدة المحفوظ','Stored unit price'],limit:['أول 50 سجلًا لكل قائمة؛ البحث داخل النتائج المعروضة فقط.','First 50 records per list; search covers displayed results only.'],locked:['الإصدار غير متاح','Issue unavailable']};
  Object.assign(words,{reviewIssue:['مراجعة تفاصيل الإصدار','Review issue details'],reviewTitle:['مراجعة طلب إصدار الفاتورة','Invoice issue request review'],reviewHold:['هذه نافذة مراجعة فقط. إصدار الفاتورة والتحصيل غير متاحين حتى اعتماد التنفيذ المالي.','Review only. Invoice and payment dispatch remain unavailable until financial execution is approved.'],vat:['فرق الضريبة المحفوظ','Stored VAT difference'],close:['إغلاق','Close'],currency:['ريال سعودي','SAR']});
  Object.assign(words,{
   execution:['حالة الإصدار','Issue status'],receipt:['التحصيل المسجل','Recorded receipts'],
@@ -100,7 +104,7 @@
    if(!current(who,n)||focusIssue!==id)return;
    const old=rowById(id),next=fresh.queue.find(r=>r.issueId===id)||fresh.completed.find(r=>r.issueId===id);
    if(!error&&validProgress(data,id)){progress=data;progressUnavailable=false;}else progressUnavailable=true;
-   if(!reviewDialog){const changed=old?.status!==next?.status||old?.executionState!==next?.executionState||old?.controlledLive!==next?.controlledLive||model.revision!==fresh.revision||model.mode!==fresh.mode||model.queue.length!==fresh.queue.length||model.completed.length!==fresh.completed.length;model=fresh;if(next?.status==='complete'&&tab==='queue'){tab='completed';query='';render();}else if(changed)render();else paintProgress();
+   if(!reviewDialog){const changed=old?.status!==next?.status||old?.executionState!==next?.executionState||old?.controlledLive!==next?.controlledLive||old?.canExecute!==next?.canExecute||model.revision!==fresh.revision||model.mode!==fresh.mode||model.queue.length!==fresh.queue.length||model.completed.length!==fresh.completed.length;model=fresh;if(next?.status==='complete'&&tab==='queue'){tab='completed';query='';render();}else if(changed)render();else paintProgress();
     if(!run&&recoverable(next)&&!error&&validProgress(data,id)&&data.action==='issue'&&data.state==='hold'&&data.queueState==='awaiting_issue'&&fresh.revision===model.revision&&!autoRecoverySeen.has(who+':'+id)){
      autoRecoverySeen.add(who+':'+id);void runFinancial(id,fresh.revision,'resume');
     }
@@ -134,7 +138,7 @@
  // One explicitly authorized issue; one proven pre-send authorization retry, or recovery without resend.
  async function runFinancial(id,revision,action){
   if(run||inlineRun||!active||!canExecute()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
-  const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(issueReady(model,r)||renewalPending(model,r)):!recoverable(r)))return;
+  const r=rowById(id);if(!canRow(r)||r.status!=='awaiting_issue'||(action==='issue'?!(issueReady(model,r)||renewalPending(model,r)):!recoverable(r)))return;
   const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&canExecute()&&online();
   try{
@@ -220,8 +224,8 @@
  }
 
  function beginHandoff(x){
-  if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run||inlineRun)return false;
-  if(x.reviewReturn===true&&(!uuid(x.localInvoiceId)||typeof x.requestNumber!=='string'||typeof x.verifiedNumber!=='string'||x.issue===true))return false;
+  if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||!canExecute()||run||inlineRun)return false;
+  if(x.reviewReturn===true&&(!canCorrection()||!uuid(x.localInvoiceId)||typeof x.requestNumber!=='string'||typeof x.verifiedNumber!=='string'||x.issue===true))return false;
   handoff={...x};focusIssue=x.issueId;progress=null;return true;
  }
  function exactReturnMatch(data,x){
@@ -231,7 +235,7 @@
  }
  async function openExactReturn(x){
   const who=owner,n=seq;
-  if(!canExecute()||!current(who,n)||model?.revision!==x.revision||x.actor!==who||!window.CustomerPermissions?.canAction?.('salesInvoices','edit'))return;
+  if(!canCorrection()||!current(who,n)||model?.revision!==x.revision||x.actor!==who||!window.CustomerPermissions?.canAction?.('salesInvoices','edit'))return;
   busy=true;render();
   try{
    const {data,error}=await window.customerSupabase.rpc('daftra_p0914_return_rows',{p_invoice_ids:[x.localInvoiceId]});
@@ -239,7 +243,7 @@
    const r=!error&&exactReturnMatch(data,x);
    busy=false;
    if(!r){render();root()?.append(el('p',document.documentElement.lang?.startsWith('en')?'Verified return link is unavailable.':'تعذر التحقق من رابط المرتجع.','daftra-foundation-warning'));return;}
-   model={...model,completed:[r,...model.completed.filter(z=>z.issueId!==r.issueId)].slice(0,50)};
+   model={...model,completed:[{...r,canExecute:true},...model.completed.filter(z=>z.issueId!==r.issueId)].slice(0,50)};
    focusIssue=r.issueId;query='';tab='completed';render();openReview(r,null);schedulePoll(0);
   }catch{if(current(who,n)){busy=false;render();root()?.append(el('p',t('failed'),'daftra-foundation-warning'));}}
   finally{if(current(who,n)&&busy){busy=false;render();}}
@@ -261,7 +265,7 @@
  function detail(parent,key,value){const wrap=el('div');wrap.append(el('dt',t(key)),el('dd',value));parent.append(wrap);}
  function openReview(selected,trigger){
   const r=uuid(selected.issueId)?rowById(selected.issueId):selected;
-  if(!r||!active||owner!==actor()||!canExecute()||!online()||busy||run||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
+  if(!canRow(r)||!active||owner!==actor()||!online()||busy||run||!(model?.queue.includes(r)||model?.completed.includes(r)))return;
   closeReview();const host=root();if(!host)return;
   const d=el('dialog',undefined,'diw-review-dialog');if(typeof d.showModal!=='function')return;
   d.setAttribute('aria-labelledby','diwReviewTitle');d.setAttribute('aria-describedby','diwReviewNotice');
@@ -276,7 +280,7 @@
   const close=el('button',t('close'),'secondary-btn');close.type='button';close.autofocus=true;close.addEventListener('click',closeReview);
   const locked=el('button',t('locked'),'secondary-btn');locked.type='button';locked.disabled=true;
   const id=owner,n=seq,revision=model.revision,mode=model.mode;
-  const validView=()=>current(id,n)&&reviewDialog===d&&d.open&&model?.revision===revision&&model.mode===mode;
+  const validView=()=>current(id,n)&&canRow(rowById(r.issueId))&&reviewDialog===d&&d.open&&model?.revision===revision&&model.mode===mode;
   let pending=false;const controls=[];
   async function invoke(action,event){
    if(!event.isTrusted||pending||!validView()||!uuid(r.issueId))return;
@@ -318,7 +322,7 @@
    }catch{if(validView())result.replaceChildren(el('p',t('held')));}
    finally{pending=false;if(validView()&&!financial)controls.forEach(x=>x.disabled=false);}
   }
-  if(uuid(r.issueId)&&r.status==='complete'&&r.executionState==='complete'){
+  if(canCorrection()&&uuid(r.issueId)&&r.status==='complete'&&r.executionState==='complete'){
    const section=el('section',undefined,'daftra-foundation-card'),check=el('button',t('refundCheck'),'secondary-btn'),out=el('div',undefined,'diw-audit-result');out.setAttribute('role','status');out.setAttribute('aria-live','polite');check.type='button';section.append(el('h4',t('refundTitle')),el('p',t('refundCorrectionLocked')),check,out);controls.push(check);
    check.addEventListener('click',async event=>{
     if(!event.isTrusted||pending||!validView())return;
@@ -393,7 +397,7 @@
    });
    d.append(section);
   }
-  if(uuid(r.issueId)&&r.status==='complete'&&r.executionState==='complete'){
+  if(canLater()&&uuid(r.issueId)&&r.status==='complete'&&r.executionState==='complete'){
    const panel=el('section',undefined,'daftra-foundation-card'),heading=el('h4',t('laterTitle')),out=el('p');out.setAttribute('role','status');const check=el('button',t('laterCheck'),'secondary-btn');check.type='button';
    const amount=el('input'),reference=el('input'),method=el('select'),submit=el('button',t('laterSubmit'),'secondary-btn'),recover=el('button',t('laterRecover'),'secondary-btn');
    amount.type='number';amount.min='0.01';amount.step='0.01';amount.inputMode='decimal';reference.type='text';reference.maxLength=96;reference.autocomplete='off';method.append(new Option('—',''));for(const [v,k] of [['cash','laterCash'],['bank','laterBank'],['manual_payment_20','laterCard']])method.append(new Option(t(k),v));submit.type=recover.type='button';submit.disabled=true;recover.disabled=true;
@@ -430,7 +434,7 @@
   host.append(d);reviewDialog=d;try{d.showModal();close.focus();}catch{closeReview();}
  }
 
- function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(['complete','reversed'].includes(r.executionState)&&r.verifiedNumber)detail(info,r.executionState==='reversed'?'reversed':'complete',r.verifiedNumber);if(r.executionState==='reversed'&&r.refundId)detail(info,'refundId',String(r.refundId));box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(canExecute()&&uuid(r.issueId)&&r.executionState!=='reversed'&&(r.status==='awaiting_issue'||r.status==='complete')){box.append(timeline(r));box.open=r.issueId===focusIssue;box.addEventListener('toggle',()=>{if(box.open&&focusIssue!==r.issueId&&!run){focusIssue=r.issueId;progress=null;schedulePoll(0);}});}if(canExecute()&&r.executionState!=='reversed'&&(r.status==='awaiting_issue'||r.status==='complete')){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.disabled=Boolean(run);review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
+ function record(r){const box=el('details',undefined,'daftra-foundation-card diw-record');box.append(el('summary',`${r.requestNumber} — ${r.customerName} — ${r.executionState?state(r):t(r.status==='preview_only'?'pending':'waiting')}`));const info=el('dl',undefined,'diw-details');detail(info,'date',r.executionDate);detail(info,'visits',r.visitCount);if(r.status!=='preview_only'){detail(info,'net',r.net.toFixed(2));detail(info,'gross',r.gross.toFixed(2));}if(['complete','reversed'].includes(r.executionState)&&r.verifiedNumber)detail(info,r.executionState==='reversed'?'reversed':'complete',r.verifiedNumber);if(r.executionState==='reversed'&&r.refundId)detail(info,'refundId',String(r.refundId));box.append(info);const table=el('table',undefined,'daftra-engine-table'),head=el('thead'),hr=el('tr');for(const k of ['line','qty','price'])hr.append(el('th',t(k)));head.append(hr);table.append(head);const body=el('tbody');for(const line of r.lines){const row=el('tr');for(const value of [line.name,line.quantity,line.unitPrice.toFixed(2)])row.append(el('td',value));body.append(row);}table.append(body);const scroll=el('div',undefined,'daftra-engine-table-wrap');scroll.append(table);box.append(scroll);if(canRow(r)&&r.executionState!=='reversed'&&(r.status==='awaiting_issue'||r.status==='complete')){box.append(timeline(r));box.open=r.issueId===focusIssue;box.addEventListener('toggle',()=>{if(box.open&&focusIssue!==r.issueId&&!run){focusIssue=r.issueId;progress=null;schedulePoll(0);}});}if(canRow(r)&&r.executionState!=='reversed'&&(r.status==='awaiting_issue'||r.status==='complete')){const review=el('button',t('reviewIssue'),'secondary-btn diw-review-trigger');review.type='button';review.disabled=Boolean(run);review.addEventListener('click',()=>openReview(r,review));box.append(review);}return box;}
  function renderRows(host){host.replaceChildren();if(!model)return;const list=model[tab],q=query.trim().toLocaleLowerCase();const filtered=list.filter(r=>`${r.requestNumber} ${r.customerName}`.toLocaleLowerCase().includes(q));if(!filtered.length){host.append(el('p',list.length?'—':t(tab==='queue'?'emptyQueue':tab==='completed'?'emptyCompleted':'emptyPreview')));return;}for(const r of filtered)host.append(record(r));}
  function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||Boolean(run)||!online();refresh.addEventListener('click',load);toolbar.append(refresh);const ready=canExecute()&&model?.queue.some(r=>uuid(r.issueId)&&['none','reserved'].includes(r.executionState)&&(model.mode==='live'||r.controlledLive===true));host.append(toolbar,el('p',canExecute()?t(ready?'controlledNotice':'notice'):t('scopedReadOnly'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):ready?t('ready'):'','daftra-settings-status');state.hidden=!state.textContent;state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
  const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview','completed']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview','completed']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{if(run)return;tab=k;query='';render();});b.disabled=Boolean(run);tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;input.disabled=Boolean(run);const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
