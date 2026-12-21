@@ -627,16 +627,16 @@
     const old=proof.rows.find(r=>r.eventId===eventId).amount;
     const accepted=await window.DaftraInvoiceWorkspace?.confirm?.(tr('تصحيح المبلغ المسجل من ','Correct the recorded amount from ')+money(old)+tr(' إلى ',' to ')+money(d.amount)+tr('؟ هذا تصحيح لسجل قبض محلي قبل إصدار الفاتورة، وليس رد أموال أو قبضًا جديدًا في دفترة. سيظل الأصل محفوظًا.','? This corrects local pre-invoice receipt evidence; it does not refund or collect money in Daftra. Original evidence is retained.'));
     if(!accepted||!p09CorrectionAvailable(w)||w.receiptEvidence!==proof)return;
-    w.busy=true;w.receiptCorrectionBusy=true;p0931Paint(w);let sent=false,definite=false;
+    w.busy=true;w.receiptCorrectionBusy=true;p0931Paint(w);let sent=false,definite=false,ambiguous=false;
     try{
       await p0931CheckMode(w);
       const batch=crypto.randomUUID(),params={p_request:w.record.id,p_visit:w.record.visitId,p_revision:w.mode.revision,p_generation:w.mode.generation,p_batch:batch,p_expected_events:d.events,p_expected_total:Number(d.oldTotal),p_target_event:d.targetEvent,p_new_amount:Number(d.amount),p_reason:d.reason};
       const invoke=()=>window.customerSupabase.rpc('daftra_p0931_correct_confirmation_receipt',params);
       sent=true;let response;
       try{response=await invoke()}catch{}
-      if((!response||response.error&&!response.error.code)&&p0931Same(w)&&navigator.onLine!==false){try{response=await invoke()}catch{}}
+      if(!response||response.error&&!response.error.code){ambiguous=true;if(p0931Same(w)&&navigator.onLine!==false){try{response=await invoke()}catch{}}}
       if(!p0931Same(w))return;
-      if(response?.error){definite=typeof response.error.code==='string'&&/^[0-9A-Z]{5}$/.test(response.error.code);throw Error(response.error.message||'P09_PREISSUE_RESULT_HOLD')}
+      if(response?.error){definite=!ambiguous&&typeof response.error.code==='string'&&/^[0-9A-Z]{5}$/.test(response.error.code);throw Error(response.error.message||'P09_PREISSUE_RESULT_HOLD')}
       const data=response?.data;
       if(!p09CorrectionReadback(data,d,batch))throw Error('P09_PREISSUE_RESULT_HOLD');
       const detail=await window.InstallationsServiceSafe.requestEditDetail(w.record.id);
