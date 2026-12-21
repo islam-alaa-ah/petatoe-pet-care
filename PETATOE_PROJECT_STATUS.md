@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.05 — تفعيل بوابات القبض وفوترة الجلسات لجميع العقود؛ القبول الفعلي مؤجل
+آخر تحديث: 2026-12-21 الرياض | P10.06 — تثبيت حفظ دليل رد الرصيد وEdge v62؛ دمج 18.56.203
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.06 — REFUND_OBSERVATION_PERSISTED / EDGE_V62_DEPLOYED / UI_18.56.203_MERGED / EXTERNAL_BLOCKERS_REMAIN (2026-12-21)
+
+- استكمال من main a927e1506f172b69285e9ea5cf5d22593bd285a2؛ قرار المالك التفعيل العام دون Pilot والقبول الفعلي عند أول عقد ثابت. قبل/بعد الدفعة financial_ready=true، dispatch_ready=true، invoice_ready=true، contracts=0، refunds=0، observations=0. لا تعديل لهذه البوابات أو P09 ولا إصدار مستند مالي تجريبي.
+- Migration 20261221094351 p1006_refund_observation مثبتة في الإنتاج؛ SQL blob 2a32a987c5e043350ee722f345dcdf2931550249. جدول خاص petatoe_p10_refund.observations يحتفظ بمعرف العملية والسند والقيد والمراجع والنطاق والتاريخ، RLS ورفض الكتابة المباشرة، معرف سند وقيد فريدان عبر العمليات. RPC حفظ الدليل service_role فقط مع active super_admin، إعادة مطابقة scope من الخادم وقفل العميل/العملية، replay مطابق فقط. قيد السحب يمنع أرشفة مسودة ثبت وجود مستند صرف مطابق لها؛ لا يعد ذلك اعتماد الرصيد أو تنفيذ الصرف أو إتمام التسوية، ولا يحرر قفل الطلب المفتوح تلقائيًا. Scope يتضمن observedExpenseId عند وجود دليل ويستخدمه محرك الاسترداد بدل قبول مستند آخر. تحقق SQL: P10_REFUND_OBSERVATION_REAL_SCHEMA_ROLLBACK_PASS، P10_REFUND_OBSERVATION_SYNTHETIC_ROLLBACK_PASS، no_persistent_objects=true، تشمل عدم تطابق النطاق وتكرار السند/القيد عبر العقود وإعادة الحفظ وسحب الطلب. تحقق بعد التثبيت rls=true/direct_insert=false/service_execute=true.
+- Edge daftra-execution v62 ACTIVE/JWT=true منشور فعليًا، 49 ملفًا (46 محفوظة و3 معدلة)، مطابقة الملفات المعدلة 3/3 بعد النشر. p10-account-refund-review.mjs يحفظ نتيجة المطابقة الإيجابية مرتين فقط عبر الخادم، يفصل فشل حفظ الدليل عن عدم تطابق المستند، ولا يصدر POST مالي. تصحيح صيغة رقم العقد لتتطابق مع قاعدة القبض الحالية ([A-Za-z0-9/_-]{1,64}). UI AR/EN تعرض حفظ الدليل أو تعذره وتمنع سحب الطلب ذي الدليل، وتصحيح busy بعد إعادة قراءة التفاصيل.
+- Regression مستهدف على نصوص الوحدات الفعلية في V8: P10_REFUND_REVIEW_FIXTURE_PASS 135، P10_ACCOUNT_REFUND_INTEGRATION_FIXTURE_PASS 392، P10_ACCOUNT_REFUND_EVIDENCE_FIXTURE_PASS 72 (المجموع 599)، mocks للـHTTP وRPC، syntax check للملفات المتأثرة. لا ادعاء CI كامل/متصفح حي/تزامن حقيقي أو تجربة مالية. [PR #4](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/4) دمج في main bfb321cedd7c901c2385593dc1c10c8b730a0369، 12 ملفًا، version.json=18.56.203/build185803؛ تحديث cache/index/pwa. GitHub Pages push runs غير ظاهرة وقراءة version.json العام تعذرت؛ آخر نشر مؤكد 18.56.200. لا ادعاء نشر واجهة أحدث.
+- عائقان خارجيان محددان قبل الإغلاق المالي الكامل: (1) Daftra GET /api2/reports/client_balance [documentation](https://docs.daftara.dev/47875479e0) يعرض رصيدًا محاسبيًا وإجمالي الحركات، وليس مصدرًا مثبتًا للرصيد النقدي المتاح للرد. لا تحويل نتيجة التقرير إلى إذن صرف، ولا استخدام عملية distribute_client_credit للقراءة. سند الصرف الآلي والتسوية النهائية غير مكتملين. (2) customer_match_reference منتهي الصلاحية؛ daftra-evidence v6 يستخدم حساب التكامل OAuth نفسه ولا يمثل مرجع إدارة مستقلًا. التجديد التلقائي يحتاج مصدر قراءة إداري مستقل موثوق داخل بيئة التشغيل؛ لم يثبت توفره. لا تمديد مصطنع أو إزالة تحقق الهوية. مسار العميل المرتبط قائم حسب قواعده، إنشاء غير المرتبط قد يتوقف عند المرجع. لا حجب إضافي لجميع العقود ولا Pilot.
+- حالة P10.06: PARTIAL_IMPLEMENTATION / GLOBAL_GATES_ENABLED / LIVE_ACCEPTANCE_DEFERRED / REFUND_DISPATCH_AND_INDEPENDENT_REFERENCE_BLOCKED / UI_DEPLOYMENT_UNVERIFIED. لا CLOSED؛ لا تكرار بناء شاشات المراجعة. المطلوب تحديد مصدر الرصيد النقدي الموثوق ومرجع الإدارة المستقل، استكمال الصرف والتسوية والتحقق من النشر، ثم الاختبار الحقيقي المؤجل وفق قرار المالك. لا ضمان عدم الحاجة لإصلاح بعد قبول أول عقد.
 
 ## P10.05 — OWNER_APPROVED_GLOBAL_RECEIPT_SESSION_GATES_ENABLED / FIRST_REAL_ACCEPTANCE_DEFERRED (2026-12-21)
 
