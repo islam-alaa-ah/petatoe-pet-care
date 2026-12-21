@@ -55,6 +55,15 @@ function observedRefund(detail,link,scope){
  const amount=cents(detail.summary_total);if(amount<=0n)throw Error('REFUND_AMOUNT_HOLD');
  return {amount,valid:detail.e_invoice_status==='Valid'&&String(detail.draft)==='0'};
 }
+// Fixed, sanitized diagnostics; no response body, credentials or identifiers.
+const refundRead=async(stage,read)=>{
+ try{return await read()}catch(e){
+  if(/^REFUND_[A-Z_]+(?:_HOLD)?$/.test(e?.message??''))throw e;
+  const codes=['HTTP_OR_FORMAT_HOLD','RESPONSE_HOLD','PAGINATION_HOLD','ROW_SCOPE_HOLD','WAREHOUSE_INVOICE_SCOPE','WAREHOUSE_ASSOCIATION','AMBIGUOUS_ASSOCIATION','OAUTH_HOLD','KEY_HOLD','SCOPE_HOLD','ID_HOLD','DATE_HOLD','ACCOUNT_ENTITY_SCOPE_HOLD','ACCOUNT_NATIVE_SHAPE_HOLD','SIZE','BODY','UPSTREAM','LINK_ROW','LINK_ROWS','LINK_ID'];
+  const cause=codes.includes(e?.message)?e.message.replace(/_HOLD$/,''):e?.name==='TimeoutError'||e?.name==='AbortError'?'TIMEOUT':'UNEXPECTED';
+  throw Error('REFUND_'+stage+'_'+cause+'_HOLD');
+ }
+};
 export function createRefundReviewHandler({authenticate,readScope,transportFor,auditOriginal,now=today}){
  const reply=(reason,status='HOLD',http=200,extra={})=>({http,data:{buildTag:'P0929_REFUND_REVIEW',status,reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,refundPostingVerified:false,unlockAllowed:false,...extra}});
  return async(body,token)=>{
@@ -62,11 +71,11 @@ export function createRefundReviewHandler({authenticate,readScope,transportFor,a
   if(!body||Object.keys(body).sort().join(',')!=='action,issueId,revision'||body.action!=='refund_review'||!uuid(body.issueId)||!Number.isSafeInteger(body.revision)||body.revision<0)return reply('REFUND_INPUT_HOLD','HOLD',400);
   try{
    const actor=await authenticate(token);if(!uuid(actor))return reply('DENIED','HOLD',403);
-   const read=()=>readScope(actor,body.issueId,body.revision),s=await read();
+   const read=()=>refundRead('LOCAL_SCOPE',()=>readScope(actor,body.issueId,body.revision)),s=await read();
    if(!validScope(s,body.issueId,body.revision))return reply('REFUND_SCOPE_HOLD');
    const tr=transportFor(),i=s.snapshot.plan.intent,remoteId=s.snapshot.remoteId,when=now();
-   const [row,branch,client]=await Promise.all([tr.readWarehouseInvoice(remoteId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i)]);
-   const o=original(s,row,when),links=linked(s,branch,client);
+   const [row,branch,client]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(remoteId)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i))]);
+   const o=original(s,row,when),links=await refundRead('LINK_COMPARISON',()=>linked(s,branch,client));
    const stable=async()=>{const f=await read();return validScope(f,body.issueId,body.revision)&&JSON.stringify(s.snapshot)===JSON.stringify(f.snapshot)&&JSON.stringify(s.finalization)===JSON.stringify(f.finalization)&&s.mode===f.mode;};
    if(links.refunds.length||links.credits.length){
     const docs=await Promise.all(links.refunds.map(x=>tr.readRefundReceiptDetail(x[0]))),observed=docs.map((x,n)=>observedRefund(x,links.refunds[n],s));
