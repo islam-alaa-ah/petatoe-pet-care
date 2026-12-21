@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | UI 18.56.207 merged (Pages unverified)؛ تجديد دليل المرتجع آلياً مثبت؛ تصحيح التحصيل والمخزون مفتوحان
+آخر تحديث: 2026-12-21 الرياض | تجديد تصريح V4 غير المرسل تلقائياً مثبت SQL؛ UI 18.56.207 merged/Pages unverified؛ التحصيل والمرتجع المخزني مفتوحان
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,13 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09 — AUTOMATIC_UNSENT_SCOPE_RENEWAL / PRODUCTION_SQL_INSTALLED (2026-12-21)
+
+- المالك أكد أن تصريح الإصدار يُجهز/يتجدد تلقائياً دون تصريح يدوي لكل موعد. البداية main 03e1a6ecc0fc6b22c10ce6f017e6e5b16dce94c7، UI 18.56.207 merged/Pages unverified، Edge v66، controlled/expanded enabled revision6. اكتشفنا أن التجديد في نفس اليوم كان UPDATE للتصريح القديم نفسه فقط، ولا يعيد إنشاء تصريح مفقود أو مستبدل، بينما تجديد التاريخ قائم بمسار مستقل.
+- Migration `20261221141019_p09_automatic_unsent_scope_renewal` مثبتة على Supabase وملفها مطابق في [commit 27c293c](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/27c293cdf305ee0821345234a9e4cd85248f8f77)، blob 7322888da73c65877cc39150caf2d3d7e121a16d. إضافة private invoker renew_unsent_invoice_scope(bigint,timestamptz) بلا EXECUTE للمتصفح أو service_role مباشرة، وتعديل callback الموثوق daftra_p0926_evidence بعد تحقق القراءة الفعلية ليستخدم مسار التاريخ القائم أولاً ثم إعادة بناء تصريح اليوم من frozen V4 awaiting_issue. لا تدخل يدوي ولا تغيير واجهة أو إعادة نشر Edge. يختار الطلب المؤهل الأقدم تحت قفل settings/request، لا يستبدل scope نشطاً، ويحافظ على snapshot وoperation reserved المطابق (ولا يلغي الحجز لنفس اليوم). يتأكد من الممثل النشط، revision/mode، الشهر/اليوم، سلامة snapshot، المجموعة، المبالغ والمقبوض والخرائط، plan مساوي للحجز، عدم وجود claim/finalization/local invoice. أي إرسال غير مؤكد يبقى recovery-only؛ لا إرسال آلي للفاتورة بمجرد تجديد التصريح.
+- اختبار SQL داخل ROLLBACK على schema الإنتاج مع نسخة fixture مؤقتة من snapshot V4، دليل وread/plan/ledger mocks مؤقتة داخل المعاملة، وحارس scope الفعلي: P09_AUTOMATIC_SCOPE_RENEWAL_ROLLBACK_PASS، 14 assertion، منها رفض ledger مكتمل فعلياً قبل mocks، revision/stale/hash/local invoice hold، غياب scope، expiry، active scope، reserved unchanged، plan mismatch، claim منع إعادة التسليح. تجربتان أوليتان غير ناجحتين في اختبار rollover المدمج وحد 15 دقيقة بفارق microsecond في fixture؛ فُصل المسار الجديد عن مسار التاريخ السابق، فبقي hash دالة renew_unsent_invoice_day =654c095b63872e4b43d985f79116a1ba دون تغيير. ليست تجربة OAuth/إرسال مالي حي. بعد التطبيق: scope hash dda06899462ed9f06b98108234a687d8، callback hash 336fd63028f6e2035acc58638a7838cd، callback_connected=true، ACL denied للمتصفح والخدمة المباشرة؛ fixture_issues=0/fixture_operations=0، complete=7، pending=0، claims=6، correction=0، coverage_fresh=true عند 14:10:48 UTC. لا اختبار rearm حي لعدم وجود pending. التفعيل العام كما هو.
+- النطاق: التصريح الأول ينشأ في handoff المعتمد؛ تصريح V4 غير المرسل يستعاد بعد refresh العامل الآلي، مع حد نطاق واحد ومدة قصيرة تجدد آلياً لا حذف ضوابط. legacy schema/contract، عبور الشهر، تعارض البيانات أو تغيير mode/revision أو وجود claim ليست حالات مفعلة تلقائياً بهذا الإصلاح. لا ضمان وقت انتظار صفراً أو نجاح API دائماً. التراجع يعيد callback إلى تعريف baseline السابق قبل إزالة private helper، دون مسح بيانات مالية. باقي P09.29/P09.31: تصحيح التحصيل العام قبل الفاتورة، عكس المخزون وإثبات المرتجع/البديل، نشر/قبول الواجهة 18.56.207 وتجاوز حد عرض 50 ضمن الصلاحيات. لا اختبار مرتجع حي أثناء هذه الدفعة.
 
 ## P09 — RETURN_ACTIONS_18.56.207_MERGED / AUTOMATIC_RETURN_EVIDENCE_LIVE / CORRECTION_STOCK_OPEN (2026-12-21)
 
