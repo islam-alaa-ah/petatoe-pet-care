@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — ربط عميل العقد قبل الجلسة؛ طلب نشر 18.56.197
+آخر تحديث: 2026-12-21 الرياض | P10.04 — إنشاء وربط واسترداد العميل؛ طلب نشر 18.56.198
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,13 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — CUSTOMER_CREATE_AND_RECOVERY_IMPLEMENTED / RELEASE_REQUESTED_18.56.198 (2026-12-21)
+
+- GitHub Pages [50753076003](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50753076003) build/deploy/report-build-status SUCCESS for e6b14907ae164fd0e37bc1bd50763a3361f9f2b8, 18.56.197. Edge v57 module content matched. No independent logged-in browser acceptance.
+- استكمال إنشاء العميل الفردي قبل أول موعد: p10_receipt_customer_create_operations (RLS، لا browser/service direct table grants)، p10_receipt_customer_create_scope، p10_receipt_customer_create_step (service_role فقط) تستخدم سجل customer_operation_ledger ومطالبات الهاتف ومفتاح قفل P09 نفسه دون تعديل دوال P09. Claim محفوظ قبل POST، لا إعادة POST بعد فقدان الرد، تحقق الهوية والتفاصيل والاسترداد من قراءة جديدة. استدعاء صريح من شاشة القبض بعد تأكيد تصنيف الفرد، وإعادة استخدام createCustomerPost وcreateIndividualTypeReader. لا إنشاء مستند مالي. لا تشغيل تلقائي على العملاء غير المرتبطين جميعًا.
+- اكتشاف دليل P09 مستقل منتهي الصلاحية: controlled_mode_active=true، controlled_coverage_fresh=false، customer_match_reference expired، fresh linked_audit_baseline=0. الحارس يحجب claim الجديد دون تطابق دليل الإدارة المستقل وقراءة OAuth وصلاحية الإنشاء. استرداد مجهول الرد يحتاج دليلًا حديثًا بعد claim. لا تجاوز لهذا الشرط. P10_CUSTOMER_CREATE_PRODUCTION_GATE_ROLLBACK_PASS: نطاق إثبات محلي داخل rollback، دليل غير مطابق يمنع claim، تغيّر contact hash يمنع العملية، لا claim أو عميل أو سند مستمر؛ RLS/service role/anon/authenticated checks passed. P10_CONTRACT_CUSTOMER_CREATE_FIXTURE_PASS 12، 90 assertion عبر V8 على الوحدات الفعلية بموصلات محاكاة؛ لم يختبر POST فعلي أو نجاح claim إيجابي على الإنتاج. ملفات SQL/Edge/UI/test في المرشح a93824fdd71ec2a58f10131b2222d68d7c04e9bc، Edge v58 ACTIVE/JWT=true. طلب نشر 18.56.198/build185798.
+- المتبقي الحقيقي: تجديد الدليل المستقل قبل أول إنشاء فعلي والتحقق من claim/link الحي، محرك التحقق المحاسبي لسند الحساب، معالجة الفواتير الآجلة والتخصيص والرد والقبول الفعلي. لا فتح بوابات financial/dispatch/session_invoice، لا تغيير قرار سند الحساب، لا تكرار اختبارات سابقة. لا ادعاء P10.04 CLOSED؛ هذه دفعة ربط وإنشاء العملاء فقط.
 
 ## P10.04 — CUSTOMER_MATCH_IMPLEMENTED / RELEASE_REQUESTED_18.56.197 (2026-12-21)
 

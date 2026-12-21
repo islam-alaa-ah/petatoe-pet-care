@@ -57,10 +57,10 @@ function init(core){
   const actor=owner,contractId=detail.contract.id,seq=serial,ds=detailSerial;
   const current=()=>actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&view===requestView&&allowed()&&detail?.contract?.id===contractId;
   const local=finance.dispatch.receipts.find(x=>x.id===receiptId);
-  if(!local||!finance.receipts.some(x=>x.id===receiptId)||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_audit","contract_receipt_send","contract_receipt_recover","contract_receipt_customer_prepare"].includes(action))return;
+  if(!local||!finance.receipts.some(x=>x.id===receiptId)||!["contract_receipt_status","contract_receipt_preflight","contract_receipt_audit","contract_receipt_send","contract_receipt_recover","contract_receipt_customer_prepare","contract_receipt_customer_create"].includes(action))return;
   if(action==="contract_receipt_send"&&(local.state!=="not_dispatched"||finance.dispatch.ready!==true||data.financial_ready!==true))return;
   if(action==="contract_receipt_recover"&&local.state!=="sent_unknown")return;
-  if(["contract_receipt_preflight","contract_receipt_customer_prepare"].includes(action)&&local.state!=="not_dispatched")return;
+  if(["contract_receipt_preflight","contract_receipt_customer_prepare","contract_receipt_customer_create"].includes(action)&&local.state!=="not_dispatched")return;
   if(audit&&!["verified","sent_unknown"].includes(local.state))return;
   const invoke=async a=>{
    if(!current())throw Error("P10_SESSION_CHANGED");
@@ -72,6 +72,14 @@ function init(core){
   busy=true;render();
   let result=null;
   try{
+   if(action==="contract_receipt_customer_create"){
+    if(!window.confirm(en()?"Create this customer as an individual in Daftra only if no matching record exists? If a creation attempt is already recorded, only reconcile; never resend. No receipt will be issued.":"تأكيد أن العميل فرد؟ يُنشأ في دفترة فقط إذا لم يوجد تطابق مؤكد. عند وجود محاولة سابقة يتم الاسترداد فقط دون إعادة الإنشاء. لن يُصدر سند قبض."))return;
+    result=await invoke(action);
+    if(result.customerCreation!==true||result.financialWrites!==0||![0,1].includes(result.customerWrites)||result.writeAttempts!==result.customerWrites||result.dispatchAllowed!==false)throw Error("P10_CUSTOMER_CREATE_READBACK");
+    const labels=en()?{P10_CUSTOMER_ALREADY_LINKED:"Customer already linked",P10_CUSTOMER_CREATED_LINKED:"Customer created and linked",P10_CUSTOMER_RECOVERED_LINKED:"Customer link recovered",P10_CUSTOMER_INDEPENDENT_REFERENCE_HOLD:"Independent customer coverage / permission evidence needs renewal",P10_CUSTOMER_RECOVERY_REFERENCE_HOLD:"Customer recovery requires fresh independent evidence",P10_CUSTOMER_USE_MATCH_OR_REVIEW:"Use existing customer match or review duplicates",P10_CUSTOMER_CREATE_RECOVERY_ONLY:"Customer creation uncertain — reconcile, do not resend"}:{P10_CUSTOMER_ALREADY_LINKED:"العميل مرتبط مسبقًا",P10_CUSTOMER_CREATED_LINKED:"تم إنشاء العميل وربطه",P10_CUSTOMER_RECOVERED_LINKED:"تم استرداد ربط العميل",P10_CUSTOMER_INDEPENDENT_REFERENCE_HOLD:"يجب تجديد دليل تغطية العملاء وصلاحية الإنشاء المستقل",P10_CUSTOMER_RECOVERY_REFERENCE_HOLD:"يتطلب استرداد العميل دليلًا مستقلًا حديثًا",P10_CUSTOMER_USE_MATCH_OR_REVIEW:"استخدم فحص وربط العميل الموجود أو راجع التكرار",P10_CUSTOMER_CREATE_RECOVERY_ONLY:"نتيجة إنشاء العميل غير مؤكدة — استكمل المطابقة دون إعادة الإنشاء"};
+    if(current())notice=(labels[result.reason]??result.reason)+(en()?" — No financial document issued.":" — لم يُصدر مستند مالي.");
+    return;
+   }
    if(action==="contract_receipt_customer_prepare"){
     result=await invoke(action);
     if(result.customerPreparation!==true||result.remoteWrites!==0||result.writeAttempts!==0||result.dispatchAllowed!==false)throw Error("P10_CUSTOMER_PREPARATION_READBACK");
@@ -150,7 +158,7 @@ function init(core){
       item.append(status);
       if(["verified","sent_unknown"].includes(state))item.append(button(en()?"Recheck Daftra receipt (read-only)":"إعادة فحص سند دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
       if(state==="not_dispatched"){
-       item.append(button(en()?"Verify / link Daftra customer":"فحص وربط العميل بدفترة",()=>receiptAction(r.id,"contract_receipt_customer_prepare")));
+       item.append(button(en()?"Verify / link Daftra customer":"فحص وربط العميل بدفترة",()=>receiptAction(r.id,"contract_receipt_customer_prepare")),button(en()?"Create / recover individual customer":"إنشاء / استرداد عميل فردي",()=>receiptAction(r.id,"contract_receipt_customer_create")));
        item.append(button(en()?"Check Daftra readiness (read-only)":"فحص جاهزية دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_preflight")));
        const send=button(en()?"Send receipt to Daftra":"إرسال سند القبض إلى دفترة",()=>receiptAction(r.id,"contract_receipt_send"),true);
        send.disabled=f.dispatch.ready!==true||data.financial_ready!==true;

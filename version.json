@@ -1,15 +1,15 @@
 {
-  "version": "18.56.197",
-  "build": 185797,
+  "version": "18.56.198",
+  "build": 185798,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — مطابقة وربط العميل قبل القبض",
-  "titleEn": "Contracts — match customer before receipt",
+  "title": "العقود — إنشاء العميل واسترداد الربط",
+  "titleEn": "Contracts — create and recover customer links",
   "notes": [
-    "فحص وربط العميل الموجود في دفترة من شاشة قبض العقد دون انتظار تنفيذ أول جلسة. منع التكرار وتعارض الهوية. إرسال سندات القبض المالية لا يزال مقيدًا."
+    "إضافة مسار إنشاء العميل الفردي قبل تنفيذ الجلسة، مع منع التكرار بسجل مشترك واسترداد الرابط دون إعادة الإنشاء. يلزم تحقق التغطية المستقلة والصلاحيات قبل الإنشاء الحقيقي؛ إرسال المستندات المالية لا يزال مقيدًا."
   ],
   "notesEn": [
-    "Verify and match existing Daftra customers from contract receipts before the first session. Duplicate and identity checks. Financial receipt dispatch remains gated."
+    "Receipt-scoped individual customer creation and recovery using the shared durable ledger. Independent coverage and permission proof are required before a real customer POST. Financial dispatch remains gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-197-contract-customer"
+  "cacheToken": "petatoe-pwa-18-56-198-contract-customer-create"
 }
