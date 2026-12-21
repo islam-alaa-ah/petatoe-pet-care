@@ -683,6 +683,7 @@
     const titles=w.route==='no'?[tr('حفظ البيانات النهائية','Save final data'),tr('اعتماد الكميات والتحصيل المحلي','Confirm local quantities and collection'),tr('تأكيد الموعد بدون فاتورة','Complete without invoice')]:[tr('حفظ الموعد والكميات النهائية','Save final appointment data'),tr('فحص العميل والأصناف والضريبة والتحصيل','Verify customer, items, tax and receipts'),tr('حجز العملية ومنع التكرار','Reserve and prevent duplicates'),tr('إصدار الفاتورة أو استرداد النتيجة','Issue or reconcile invoice'),tr('مطابقة الفاتورة والتحصيل والفاتورة الإلكترونية','Verify invoice, payment and electronic invoice'),tr('التحقق من القيود المحاسبية','Verify journals'),tr('الربط المحلي وإغلاق الطلب','Link and close request')];
     const list=p0931El('ol','p0931-timeline');
     titles.forEach((label,i)=>{const state=p.state==='complete'||i<p.stage?'done':i===p.stage?p.state==='hold'?'hold':p.state==='running'?'running':'waiting':'waiting';const li=p0931El('li','p0931-'+state),dot=p0931El('span','p0931-dot',state==='done'?'✓':state==='hold'?'!':'');dot.setAttribute('aria-hidden','true');const msg=p0931El('div','');msg.append(p0931El('strong','',label),p0931El('small','',state==='done'?tr('تم التحقق','Verified'):state==='running'?tr('جاري التنفيذ…','In progress…'):state==='hold'?tr('توقف للمراجعة','Review required'):tr('في الانتظار','Pending')));li.append(dot,msg);list.append(li)});box.append(list);
+    if(p.authorizationRefreshing===true&&p.state==='running')box.append(p0931El('p','field-hint',tr('جاري تجديد التصريح تلقائيًا لنفس الطلب المحفوظ؛ لا يلزم أي إجراء يدوي.','Refreshing authorization automatically for the same saved request; no manual action required.')));
     if(p.state==='complete')box.append(p0931El('strong','',w.route==='no'?tr('تم تأكيد الموعد بدون فاتورة.','Appointment confirmed without invoice.'):tr('تم إصدار الفاتورة وربطها: ','Invoice issued and linked: ')+String(p.invoiceNumber||'')));
     if(p.state==='hold'){box.append(p0931El('p','field-hint',tr('لم تكتمل العملية. لا تكرر الإصدار؛ راجع الحالة المحفوظة.','The operation is incomplete. Do not reissue; review saved state.')));if(p.reason)box.append(p0931El('small','field-hint',String(p.reason)));if(p.issueId)box.append(p0931Btn(tr('فتح شاشة المتابعة والاسترداد','Open monitoring and recovery'),()=>{w.dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true})}));}
   }
@@ -723,11 +724,10 @@
         window.dispatchEvent(new CustomEvent('kyum-installation-quantities-confirmed',{detail:{requestId:w.record.id,action:remainingAction,directInvoice:true}}));
         window.dispatchEvent(new CustomEvent('kyum-sales-invoice-created',{detail:{sourceType:'installation',requestId:w.record.id,visitId:w.record.visitId}}));
       }else{
-        let review=await service.reviewDaftraIssueHandoff(payload);
-        for(const ms of [5000,10000,15000,20000,30000]){if(review.evidenceRefresh!=='pending'||review.generalEligible===true)break;await new Promise(resolve=>setTimeout(resolve,ms));await p0931CheckMode(w);review=await service.reviewDaftraIssueHandoff(payload)}
+        const review=await service.waitDaftraIssueReadiness(payload,{revision:w.mode.revision,isCurrent:()=>p0931Same(w),checkMode:()=>p0931CheckMode(w)});
         if(!p0931Same(w)||review.generalEligible!==true||review.scopeReady!==true||review.revision!==w.mode.revision)throw Error('P0931_INVOICE_SCOPE_HOLD');
         await p0931CheckMode(w);paint(2);
-        const queued=await service.prepareDaftraIssuePilot({...payload,review});
+        const queued=await service.prepareDaftraIssuePilot({...payload,review,authorizationRetry:{isCurrent:()=>p0931Same(w),checkMode:()=>p0931CheckMode(w)}});
         if(!p0931Same(w))return;w.execution.issueId=queued.id;
         // From this point the protected queue owns the final data. Never create a second request.
         const result=await window.DaftraInvoiceWorkspace.runInline({issueId:queued.id,revision:review.revision,actor:w.mode.actor,onProgress:p=>{if(p0931Same(w)&&p.state!=='complete')paint(Math.max(2,Math.min(6,p.stage)),p.state==='hold'?'hold':'running',p)}});

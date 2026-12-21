@@ -84,6 +84,7 @@
   else if(ownRun&&run.action==='resume')host.append(el('p',t('flowRecover'),'diw-flow-result'));
   if(hold){const reason=p?.reason||run?.reason;host.append(el('p',t('flowHold')+(reason?' — '+reason:''),'diw-flow-error'));}
   else if(!complete&&!activeStage)host.append(el('p',t('flowIdle'),'diw-flow-result'));
+  if(p?.reason==='AUTOMATIC_AUTHORIZATION_PENDING'&&!complete)host.append(el('p',document.documentElement.lang?.startsWith('en')?'Automatic authorization is pending; the saved request is intact.':'جاري تجديد التصريح تلقائيًا؛ طلب الإصدار محفوظ.','diw-flow-result'));
   if(!complete&&progressUnavailable)host.append(el('p',t('flowUnavailable'),'diw-flow-error'));
  }
  function paintProgress(){const r=rowById(focusIssue);if(!r)return;for(const node of root()?.querySelectorAll('.diw-flow')||[])if(node.dataset.issueId===r.issueId)updateTimeline(node,r);}
@@ -112,16 +113,44 @@
   if(error&&typeof error.context?.json==='function')try{x=await error.context.json();}catch{}
   return safeExecution(x)?x:null;
  }
- // One explicitly authorized issue; at most one follow-up resume, never another issue.
+ // A saved, explicitly confirmed request can wait for automatic authorization renewal.
+ // Never submit a new issue on transport uncertainty or when the ledger has a send claim.
+ const unsentIssue=r=>r?.status==='awaiting_issue'&&['none','reserved'].includes(r.executionState);
+ const issueReady=(m,r)=>unsentIssue(r)&&(m.mode==='live'||m.mode==='manual'&&r.controlledLive===true);
+ const renewalPending=(m,r)=>m.mode==='manual'&&unsentIssue(r)&&r.controlledLive===false;
+ const renewalRetry=(x,m,r)=>x?.status==='HOLD'&&x.reason==='LIVE_NOT_AUTHORIZED'&&x.writeAttempts===0&&m.mode==='manual'&&unsentIssue(r);
+ async function awaitIssueAuthorization({model:m,id,revision,same,read,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),notify=()=>{}}){
+  for(let n=0;n<=24;n++){
+   if(!same()||m.revision!==revision)throw Error('P09_AUTHORIZATION_SCOPE_CHANGED');
+   const r=m.queue.find(x=>x.issueId===id);
+   if(!renewalPending(m,r)||n===24)return m;
+   notify(m);await wait(10000);
+   if(!same())throw Error('P09_AUTHORIZATION_SESSION_CHANGED');
+   m=await read();
+  }
+  return m;
+ }
+ // One explicitly authorized issue; one proven pre-send authorization retry, or recovery without resend.
  async function runFinancial(id,revision,action){
   if(run||inlineRun||!active||!can()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
-  const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(model.mode==='live'||r.controlledLive===true)||!['none','reserved'].includes(r.executionState):!recoverable(r)))return;
+  const r=rowById(id);if(!r||r.status!=='awaiting_issue'||(action==='issue'?!(issueReady(model,r)||renewalPending(model,r)):!recoverable(r)))return;
   const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&can()&&online();
   try{
-   let x=await invokeFinancial(id,revision,action);if(!same())return;
-   let fresh=await readWorkspace();if(!same())return;
-   const row=fresh.queue.find(r=>r.issueId===id);
+   let fresh=model,x=null;
+   if(action==='issue'){
+    fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace,notify:m=>{model=m;render();}});if(!same())return;
+    const waiting=fresh.queue.find(r=>r.issueId===id);
+    if(!issueReady(fresh,waiting)){model=fresh;op.reason=renewalPending(fresh,waiting)?'AUTOMATIC_AUTHORIZATION_PENDING':'EXISTING_REQUEST_REVIEW';return;}
+   }
+   x=await invokeFinancial(id,revision,action);if(!same())return;
+   fresh=await readWorkspace();if(!same())return;
+   let row=fresh.queue.find(r=>r.issueId===id);
+   if(action==='issue'&&fresh.revision===revision&&renewalRetry(x,fresh,row)){
+    fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace,notify:m=>{model=m;render();}});if(!same())return;
+    row=fresh.queue.find(r=>r.issueId===id);
+    if(fresh.revision===revision&&issueReady(fresh,row)){x=await invokeFinancial(id,revision,'issue');if(!same())return;fresh=await readWorkspace();if(!same())return;row=fresh.queue.find(r=>r.issueId===id);}
+   }
    // Only a definitive returned server result can start the one automatic recovery.
    // A transport timeout may leave the original invocation running; never overlap it.
    if(action==='issue'&&x?.status==='HOLD'&&fresh.revision===revision&&recoverable(row)){
@@ -157,16 +186,28 @@
    let fresh=await readWorkspace();if(!same()||fresh.revision!==revision)throw Error('P0931_INLINE_SCOPE_CHANGED');
    if(completed(fresh)){const done=outcome(fresh);emit(done);return done;}
    let row=fresh.queue.find(r=>r.issueId===id);
-   if(!row||row.status!=='awaiting_issue'||!(fresh.mode==='live'||row.controlledLive===true)||!['none','reserved'].includes(row.executionState)){
-    const held=outcome(fresh,'P0931_EXISTING_REQUEST_REVIEW');emit(held);return held;
+   if(renewalPending(fresh,row)){
+    emit({state:'running',stage:2,issueId:id,authorizationRefreshing:true});
+    fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace});if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+    if(completed(fresh)){const done=outcome(fresh);emit(done);return done;}
+    row=fresh.queue.find(r=>r.issueId===id);
+   }
+   if(!issueReady(fresh,row)){
+    const held=outcome(fresh,renewalPending(fresh,row)?'AUTOMATIC_AUTHORIZATION_PENDING':'P0931_EXISTING_REQUEST_REVIEW');emit(held);return held;
    }
    emit({state:'running',stage:1,issueId:id});timer=setInterval(()=>void readProgress(),1800);void readProgress();
    let response=await invokeFinancial(id,revision,'issue');
    if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
    fresh=await readWorkspace();if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
    row=fresh.queue.find(r=>r.issueId===id);
+   if(fresh.revision===revision&&renewalRetry(response,fresh,row)){
+    emit({state:'running',stage:2,issueId:id,authorizationRefreshing:true});
+    fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace});if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
+    row=fresh.queue.find(r=>r.issueId===id);
+    if(fresh.revision===revision&&issueReady(fresh,row)){response=await invokeFinancial(id,revision,'issue');if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');fresh=await readWorkspace();if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');row=fresh.queue.find(r=>r.issueId===id);}
+   }
    // Only a definitive server HOLD permits the same existing one-time resume.
-   // Never retry issue after transport failure or an unconfirmed response.
+   // No issue retry after transport failure or an unconfirmed response.
    if(response?.status==='HOLD'&&fresh.revision===revision&&recoverable(row)){
     emit({state:'running',stage:Math.max(3,lastStage),issueId:id,recovering:true});
     response=await invokeFinancial(id,revision,'resume');if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
