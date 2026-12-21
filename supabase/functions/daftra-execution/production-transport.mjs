@@ -344,7 +344,24 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   for(const k of ["InvoiceItem","InvoicePayment","InvoiceTax"]){if(Object.hasOwn(detail.data,k)){if(Object.hasOwn(r,k))throw Error("WAREHOUSE_ASSOCIATION");r[k]=detail.data[k];}}
   return r;
  }
- async function readRefundReceiptDetail(value){
+ async function readRefundReceiptDetail(value,correctionRecovery=false){
+  // The exact native entity GET is separate from the legacy API2 route.
+  // Only the correction handler opts in; neither path can write or resend.
+  if(correctionRecovery===true){
+   const n=id(value),u=makeURL("/v2/api/entity/refund_receipt/"+n+"/2",origin);
+   if(u.origin!==origin)throw Error("ROUTE_HOLD");
+   u.searchParams.set("request_branch_id","1");
+   u.searchParams.set("mode","api");u.searchParams.set("version","2");
+   const response=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+   if(response.status!==200){await response.body?.cancel();throw Error("REFUND_NATIVE_HTTP_"+([400,401,403,404,405,422,429,500,502,503,504].includes(response.status)?response.status:"OTHER"));}
+   if(!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("REFUND_NATIVE_FORMAT_HOLD");}
+   const x=await readJson(response,4194304);
+   if(!x||typeof x!=="object"||Array.isArray(x)||x.success===false||(Object.hasOwn(x,"result")&&x.result!=="successful")||(Object.hasOwn(x,"code")&&Number(x.code)!==200))throw Error("REFUND_NATIVE_ENVELOPE_HOLD");
+   const r=x.data??x;
+   if(!r||typeof r!=="object"||Array.isArray(r)||!same(r.id,n)||!same(r.branch_id,1)||String(r.type)!=="6")throw Error("REFUND_NATIVE_SCOPE_HOLD");
+   if(!Array.isArray(r.invoice_item)||!r.invoice_item.length||!Array.isArray(r.payment))throw Error("REFUND_NATIVE_ASSOCIATION_HOLD");
+   return r;
+  }
   const n=id(value),u=makeURL("/api2/refund_receipts/"+n+".json",origin);
   if(u.origin!==origin)throw Error("ROUTE_HOLD");u.searchParams.set("request_branch_id","1");
   const response=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
