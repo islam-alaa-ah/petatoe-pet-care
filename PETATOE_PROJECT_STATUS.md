@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — فحص قيد سند الحساب؛ طلب نشر 18.56.199
+آخر تحديث: 2026-12-21 الرياض | P10.04 — نشر 18.56.199؛ فحص سند الحساب والقيد المحاسبي
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,12 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — RECEIPT_JOURNAL_AUDIT_DEPLOYED_18.56.199 / FINANCIAL_ACCEPTANCE_HOLD (2026-12-21)
+
+- GitHub Pages [50755246305](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50755246305) build/deploy/report-build-status all completed/success for ee599500a91cf1140cab9932c20d1f92ff3142ea, 18.56.199/build185799. Edge daftra-execution v59 ACTIVE/JWT=true, new accounting module byte-match. No independent HTTP/authenticated production browser smoke test. P10_RECEIPT_ACCOUNTING_FIXTURE_PASS 27 assertions; P10_ACCOUNTING_AUDIT_INTEGRATION_FIXTURE_PASS 12 cases/84 assertions on actual module text with stubs; no real client payment journal observed.
+- Production final read contracts=0, receipts=0, dispatches=0, booking_ready=true, financial_ready=false, dispatch_ready=false, invoice_ready=false, P09 revision=6. No SQL migration or financial write in this batch. Account receipt only workflow unchanged. Journal candidate status is a read-only observation, never proof of refundable credit or authority to send.
+- Reviewed existing session-credit SQL/UI/collection-v4: protected queue, zero appointment receipts, invoice only, agreed gross, contract notes already implemented. No need to rebuild. Existing P09 verifier expects zero paid and full outstanding at invoice issue for zero-receipt plan; cannot assume how Daftra auto-allocates existing client credit. New read of branch 1 invoice_payments filtered payment_method=client_credit returned zero visible records. No positive sample for allocation, no proof of absence outside scope. Source-specific previous credit audit cannot be used as financial authority under approved pooled credit policy. Next focus is account-level credit allocation and actual accounting/receipt evidence and refund route, preserving P09 ordinary invoicing; do not force open gates or manufacture evidence. Customer independent reference renewal remains required for first new customer. P10.04 not CLOSED.
 
 ## P10.04 — RECEIPT_ACCOUNTING_OBSERVATION / RELEASE_REQUESTED_18.56.199 (2026-12-21)
 
