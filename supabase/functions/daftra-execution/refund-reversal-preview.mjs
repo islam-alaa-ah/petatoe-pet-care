@@ -14,6 +14,15 @@ const need=(ok,reason)=>{if(!ok)throw Error(reason);};
 const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
 const proofFlags=['invoiceContentMatch','electronicStatusValid','taxDetailMatch','journalArithmeticMatch','referenceSearchMatch','accountJournalMatch','linkedVisibleComplete'];
 const proofKeys=['remotePayment','paymentJournal','reference','date','method','treasuryId','amount'];
+// Fixed, sanitized diagnostics; no response body, credentials or identifiers.
+const refundRead=async(stage,read)=>{
+ try{return await read()}catch(e){
+  if(/^REFUND_[A-Z_]+(?:_HOLD)?$/.test(e?.message??''))throw e;
+  const codes=['HTTP_OR_FORMAT_HOLD','RESPONSE_HOLD','PAGINATION_HOLD','ROW_SCOPE_HOLD','WAREHOUSE_INVOICE_SCOPE','WAREHOUSE_ASSOCIATION','AMBIGUOUS_ASSOCIATION','OAUTH_HOLD','KEY_HOLD','SCOPE_HOLD','ID_HOLD','DATE_HOLD','ACCOUNT_ENTITY_SCOPE_HOLD','ACCOUNT_NATIVE_SHAPE_HOLD','SIZE','BODY','UPSTREAM','LINK_ROW','LINK_ROWS','LINK_ID'];
+  const cause=codes.includes(e?.message)?e.message.replace(/_HOLD$/,''):e?.name==='TimeoutError'||e?.name==='AbortError'?'TIMEOUT':'UNEXPECTED';
+  throw Error('REFUND_'+stage+'_'+cause+'_HOLD');
+ }
+};
 export function createPaymentReversalPreview({authenticate,readStatus,readLater,transportFor,auditOriginal,coverage,usernameDigest,collectionAudit=auditCollectionScope,now=today,checkCorrection=false,includeEvidence=false}){
  const reply=(reason,status='HOLD',extra={},http=200)=>({http,data:{buildTag:'P0929_PAYMENT_REVERSAL',reason,status,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,unlockAllowed:false,canSend:false,...extra}});
  return async(body,token)=>{
@@ -21,13 +30,13 @@ export function createPaymentReversalPreview({authenticate,readStatus,readLater,
   if(!body||Object.keys(body).sort().join(',')!=='action,issueId,revision'||body.action!=='refund_payment_preview'||!uuid(body.issueId)||!Number.isSafeInteger(body.revision)||body.revision<0)return reply('REFUND_INPUT_HOLD','HOLD',{},400);
   try{
    const actor=await authenticate(token);if(!uuid(actor))return reply('DENIED','HOLD',{},403);
-   const read=()=>readStatus(actor,body.issueId,body.revision);
+   const read=()=>refundRead('LOCAL_SCOPE',()=>readStatus(actor,body.issueId,body.revision));
    const s=await read(),scope=s?.scope;
    need(validScope(scope,body.issueId,body.revision)&&scope.queueState==='complete'&&s.operation===null,'REFUND_SCOPE_HOLD');
    need(s.coverageFresh===true,'REFUND_FRESH_COVERAGE_HOLD');
    const tr=transportFor(),p=scope.snapshot.plan,i=p.intent,invoiceId=scope.snapshot.remoteId;
-   const [row,branch,client,policy,ij,accounts]=await Promise.all([tr.readWarehouseInvoice(invoiceId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',invoiceId),tr.readAccountsByEntity('client',i.clientId)]);
-   const links=linked(scope,branch,client);
+   const [row,branch,client,policy,ij,accounts]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i)),refundRead('COVERAGE',()=>coverage(actor,body.issueId,body.revision)),refundRead('INVOICE_JOURNAL',()=>tr.readJournalHeaders('invoice',invoiceId)),refundRead('CLIENT_ACCOUNT',()=>tr.readAccountsByEntity('client',i.clientId))]);
+   const links=await refundRead('LINK_COMPARISON',()=>linked(scope,branch,client));
    need(links.refunds.length===0&&links.credits.length===0,'REFUND_LINKED_DOCUMENT_HOLD');
    need(await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows}),'REFUND_FRESH_COVERAGE_HOLD');
    const a=accounts?.rows?.[0],j=ij?.[0],clientLines=(j?.JournalTransaction??j?.journal_transaction??[]).filter(t=>t.subkey==='client');
@@ -51,9 +60,9 @@ export function createPaymentReversalPreview({authenticate,readStatus,readLater,
    const fresh=await read();
    need(fresh?.coverageFresh===true&&fresh.operation===null&&stable(fresh.scope)===stable(scope),'REFUND_SCOPE_CHANGED');
    if(localLater){const f=await readLater(actor,body.issueId,body.revision);need(stable(f)===stable(localLater),'REFUND_SCOPE_CHANGED');}
-   const finalBranch=await tr.readBranchLinkedDocuments(),finalClient=await tr.readLinkedDocuments(i),finalLinks=linked(scope,finalBranch,finalClient);
+   const finalBranch=await refundRead('FINAL_BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),finalClient=await refundRead('FINAL_CLIENT_LINKS',()=>tr.readLinkedDocuments(i)),finalLinks=await refundRead('FINAL_LINK_COMPARISON',()=>linked(scope,finalBranch,finalClient));
    need(finalLinks.refunds.length===0&&finalLinks.credits.length===0&&await operationCoverage({policy,branch:finalBranch,client:finalClient,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows}),'REFUND_SCOPE_CHANGED');
-   const finalRow=await tr.readWarehouseInvoice(invoiceId);
+   const finalRow=await refundRead('FINAL_INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId));
    const select=r=>({id:r.id,client_id:r.client_id,branch_id:r.branch_id,type:r.type,e_invoice_status:r.e_invoice_status,summary_total:r.summary_total,summary_paid:r.summary_paid,summary_unpaid:r.summary_unpaid,summary_refund:r.summary_refund,InvoicePayment:r.InvoicePayment??r.payment});
    need(stable(select(finalRow))===stable(select(row)),'REFUND_SCOPE_CHANGED');
    if(checkCorrection)await verifyCorrectionPreparation({scope,plan,row:finalRow,journals:ij,transport:tr});
