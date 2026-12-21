@@ -1,15 +1,15 @@
 {
-  "version": "18.56.213",
-  "build": 185813,
+  "version": "18.56.214",
+  "build": 185814,
   "forceUpdate": false,
-  "releaseDate": "2026-12-21",
-  "title": "إضافة الدفعات وحالة السداد",
-  "titleEn": "Receipt totals and payment status",
+  "releaseDate": "2026-12-22",
+  "title": "تسريع أزرار المرتجع وتشخيص الاسترداد",
+  "titleEn": "Progressive return actions and recovery diagnostics",
   "notes": [
-    "الحفاظ على الإيصالات الأصلية عند تعديل الخصم؛ احتساب الدفعات الجديدة وحالة السداد في المعاينة والتحقق من الحالة المحفوظة قبل الإصدار."
+    "إظهار أزرار المرتجع تدريجيًا بعد التحقق، وعرض سبب توقف الاسترداد، واستبعاد الملغاة من إجمالي المبيعات."
   ],
   "notesEn": [
-    "Preserve original receipt identity on discount edits; preview new receipts and payment status and verify persisted status before issuance."
+    "Progressive verified return actions, recovery diagnostics, and exclude cancelled invoices from sales total."
   ],
-  "cacheToken": "petatoe-pwa-18-56-213-receipt-status"
+  "cacheToken": "petatoe-pwa-18-56-214-return-recovery"
 }
