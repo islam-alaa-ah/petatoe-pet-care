@@ -1,7 +1,8 @@
 // Pooled customer credit evidence: do not infer an available balance from receipts minus invoices.
 // This audit observes documents, not source-specific allocation, journals or refund authority.
 import {verifyReceiptReadback} from './p10-receipt-candidate.mjs';
-import {collectionInvoiceNotes} from './p10-document-notes.mjs';
+import {calculateContractRefundEstimate} from './p10-contract-balance.mjs';
+import {collectionInvoiceNotes,contractReceiptNotes} from './p10-document-notes.mjs';
 const id=x=>["number","string"].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
 const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const same=(a,b)=>String(a)===String(b);
@@ -34,7 +35,11 @@ export function observePooledCredit(scope,invoices,receipts,payments){
   for(const k of scope.knownReceipts){
    if(!id(k.remoteId)||!uuid(k.contractId)||known.has(String(k.remoteId))||!same(k.plan?.client_id,client)||!same(k.plan?.branch_id,1))return hold("P10_POOLED_KNOWN_RECEIPT_HOLD");
    known.add(String(k.remoteId));const hits=receipts.filter(r=>same(r.id,k.remoteId)&&verifyReceiptReadback(k.plan,r));if(hits.length!==1)return hold("P10_POOLED_KNOWN_RECEIPT_MISMATCH");
-   const v=minor(k.plan.amount);matchedReceipts+=v;if(k.contractId===scope.contractId)contractReceiptTotal+=v;
+   const v=minor(k.plan.amount);matchedReceipts+=v;if(k.contractId===scope.contractId){
+    const marker=typeof k.plan.notes==="string"?k.plan.notes.match(/\| PETATOE-P10:([a-f0-9-]{36})$/):null;
+    if(!marker||!uuid(marker[1])||k.plan.notes!==contractReceiptNotes(scope.contractNumber,marker[1]))return hold("P10_POOLED_CONTRACT_RECEIPT_DESCRIPTION_HOLD");
+    contractReceiptTotal+=v;
+   }
   }
   for(const s of scope.sessions){
    if(!Number.isInteger(s.ordinal)||s.ordinal<1||s.ordinal>120||ord.has(s.ordinal)||minor(s.amount)<0n)return hold("P10_POOLED_SESSION_SCOPE_HOLD");
@@ -50,6 +55,9 @@ export function observePooledCredit(scope,invoices,receipts,payments){
    if(i.paid!==i.credit)return hold("P10_POOLED_SESSION_PAYMENT_REVIEW");
    linked.add(String(s.remoteId));linkedCount++;sessionGross+=i.gross;sessionOutstanding+=i.unpaid;sessionCredit+=i.credit;
   }
+  // A note can discover an unbound document; it cannot substitute for a durable link.
+  const ref="العقد رقم "+scope.contractNumber, mentions=x=>typeof x==="string"&&(x.endsWith(ref)||x.includes(ref+" | "));
+  if(invoices.some(x=>!linked.has(String(x.id))&&mentions(x.notes))||receipts.some(x=>!known.has(String(x.id))&&mentions(x.notes)))return hold("P10_POOLED_UNBOUND_CONTRACT_DOCUMENT");
   for(const [key,i] of sales)if(!linked.has(key)){otherOutstanding+=i.unpaid;otherCredit+=i.credit;}
   return {state:"review",reason:reviewCount||scope.pendingReceiptCount?"P10_POOLED_PENDING_LOCAL_EVIDENCE":"P10_POOLED_DOCUMENTS_OBSERVED",...base,observed:true,linkedCount,unissuedCount,reviewCount,pendingReceiptCount:scope.pendingReceiptCount,knownReceiptCount:known.size,otherReceiptCount:receipts.length-known.size,matchedReceipts:fmt(matchedReceipts),contractReceiptTotal:fmt(contractReceiptTotal),sessionGross:fmt(sessionGross),sessionOutstanding:fmt(sessionOutstanding),sessionCredit:fmt(sessionCredit),otherOutstanding:fmt(otherOutstanding),otherCredit:fmt(otherCredit)};
  }catch{return hold("P10_POOLED_EVIDENCE_HOLD")}
@@ -64,7 +72,20 @@ export function createPooledCreditHandler({authenticate,scope,transportFor}){
    if(a?.contractId!==body.contractId||a.ready!==true||!id(a.clientId))return reply(hold("P10_POOLED_SCOPE_HOLD"));
    const t=transportFor(),invoices=await t.readClientInvoicesForReceipt(a.clientId),receipts=await t.readClientPaymentsForReceipt(a.clientId),payments=await t.readClientCreditPayments(a.clientId);
    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold("P10_POOLED_SCOPE_CHANGED"));
-   return reply(observePooledCredit(a,invoices,receipts,payments));
+   const observed=observePooledCredit(a,invoices,receipts,payments);
+   if(observed.observed!==true)return reply(observed);
+   // The accounting credit is compared with matched contract amounts. It is
+   // not certified as unused cash and never grants a financial permission.
+   let balance;
+   try{
+    const to=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const first=await t.readContractLedger(a.clientId,"2000-01-01",to);
+    const second=await t.readContractLedger(a.clientId,"2000-01-01",to);
+    if(JSON.stringify(first)!==JSON.stringify(second))throw Error("P10_LEDGER_CHANGED");
+    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold("P10_POOLED_SCOPE_CHANGED"));
+    balance=calculateContractRefundEstimate(a,observed,second);
+   }catch{balance={state:"hold",reason:"P10_BALANCE_LEDGER_READ_HOLD",proposedRefund:null,customerDebit:null,customerCredit:null,contractRemaining:null,protectedValue:null,priorObservedRefund:null,contractRefundEstimate:null}}
+   return reply({...observed,balance});
   }catch{return reply(hold("P10_POOLED_READ_HOLD"))}
  };
 }
