@@ -1,6 +1,7 @@
 // P09.29A: inspect a completed invoice and prepare a bounded reversal review.
 // Read-only. No receipt, credit note, payment, stock move or unlock is created.
 import {canonicalLinkedRows} from './historical-linked-coverage.mjs';
+import {operationCoverage} from './general-execution.mjs';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const id=x=>['string','number'].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
 const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
@@ -41,9 +42,9 @@ export function linked(scope,branch,client){
  if(new Set([...refunds,...credits].map(x=>x[0])).size!==refunds.length+credits.length)throw Error('REFUND_LINK_SCOPE_HOLD');
  return {refunds,credits};
 }
-export function makeFullRefundReview(scope,row,audit,now=today()){
+export function makeFullRefundReview(scope,row,audit,now=today(),currentCoverageVerified=false){
  const {gross,net,vat,date}=original(scope,row,now),i=scope.snapshot.plan.intent;
- if(!audit||audit.status!=='REVIEW_REQUIRED'||audit.writeAttempts!==0||audit.dispatchAllowed!==false||audit.retryAllowed!==false||!['invoiceContentMatch','paymentContentMatch','electronicStatusValid','taxDetailMatch','journalArithmeticMatch','localLinkVerified','referenceSearchMatch','accountJournalMatch','linkedVisibleComplete','linkedHistoricalCoverageMatch'].every(k=>audit[k]===true)||audit.linkedCandidateCount!==0||audit.laterCollectionRemoteVerified===true)throw Error('REFUND_ORIGINAL_AUDIT_HOLD');
+ if(!audit||audit.status!=='REVIEW_REQUIRED'||audit.writeAttempts!==0||audit.dispatchAllowed!==false||audit.retryAllowed!==false||!['invoiceContentMatch','paymentContentMatch','electronicStatusValid','taxDetailMatch','journalArithmeticMatch','localLinkVerified','referenceSearchMatch','accountJournalMatch','linkedVisibleComplete'].every(k=>audit[k]===true)||!(audit.linkedHistoricalCoverageMatch===true||(i.roundingContract==='EXPANDED_COLLECTION_V4'&&currentCoverageVerified===true))||audit.linkedCandidateCount!==0||audit.laterCollectionRemoteVerified===true)throw Error('REFUND_ORIGINAL_AUDIT_HOLD');
  const paid=cents(row.summary_paid),due=cents(row.summary_unpaid),events=scope.snapshot.plan.paymentEvents;
  if(paid>gross||paid+due!==gross||events.reduce((n,e)=>n+cents(e.amount),0n)!==paid||cents(row.summary_refund)!==0n||(Object.hasOwn(row,'summary_credit_note')&&cents(row.summary_credit_note)!==0n))throw Error('REFUND_COLLECTION_HOLD');
  const rows=i.lines,legacy=scope.snapshot.plan.schemaVersion===1&&rows.length===1&&String(rows[0].productId)==='247'&&String(rows[0].quantity)==='1'&&!Object.hasOwn(rows[0],'stock');
@@ -64,7 +65,7 @@ const refundRead=async(stage,read)=>{
   throw Error('REFUND_'+stage+'_'+cause+'_HOLD');
  }
 };
-export function createRefundReviewHandler({authenticate,readScope,transportFor,auditOriginal,now=today}){
+export function createRefundReviewHandler({authenticate,readScope,transportFor,auditOriginal,coverage,usernameDigest,now=today}){
  const reply=(reason,status='HOLD',http=200,extra={})=>({http,data:{buildTag:'P0929_REFUND_REVIEW',status,reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,localConfirmationAllowed:false,refundPostingVerified:false,unlockAllowed:false,...extra}});
  return async(body,token)=>{
   if(typeof token!=='string'||!/^Bearer [^\s]+$/.test(token))return reply('AUTH_REQUIRED','HOLD',401);
@@ -84,7 +85,18 @@ export function createRefundReviewHandler({authenticate,readScope,transportFor,a
     return reply('REFUND_LINKED_DOCUMENTS_REVIEW','REVIEW_REQUIRED',200,{invoiceDate:o.date,proposedRefundDate:when,gross:fmt(o.gross),refundCount:links.refunds.length,creditCount:links.credits.length,observedRefundTotal:fmt(total),electronicValidRefundCount:observed.filter(x=>x.valid).length,originalFinancialReviewMatched:false});
    }
    const audit=await auditOriginal(body,token);
-   const preview=makeFullRefundReview(s,row,audit,when);
+   // V4 invoices use independently checked current branch/client coverage.
+   // Never assert a historical flag or skip original financial/local audit.
+   let currentCoverageVerified=false;
+   if(i.roundingContract==='EXPANDED_COLLECTION_V4'&&audit?.linkedHistoricalCoverageMatch!==true){
+    const policy=await refundRead('COVERAGE',()=>coverage(actor,body.issueId,body.revision));
+    const check=(b,c)=>operationCoverage({policy,branch:b,client:c,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows});
+    if(!await check(branch,client))return reply('REFUND_FRESH_COVERAGE_HOLD');
+    const [b,c]=await Promise.all([refundRead('FINAL_BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('FINAL_CLIENT_LINKS',()=>tr.readLinkedDocuments(i))]),l=linked(s,b,c);
+    if(l.refunds.length||l.credits.length||!await check(b,c))return reply('REFUND_SCOPE_CHANGED');
+    currentCoverageVerified=true;
+   }
+   const preview=makeFullRefundReview(s,row,audit,when,currentCoverageVerified);
    if(!await stable())return reply('REFUND_SCOPE_CHANGED');
    return reply('REFUND_FULL_PREVIEW_READY','PREVIEW_ONLY',200,preview);
   }catch(e){const reason=/^REFUND_[A-Z_]+_HOLD$/.test(e?.message??'')?e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD';return reply(reason);}
