@@ -36,12 +36,13 @@ export function createContractCustomerCreateHandler({authenticate,scope,readCust
     try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:"",...contact}})}catch{}
     after=await read();
    }else if(!uuid(a.operationId))return out("P10_CUSTOMER_CREATE_RECOVERY_ONLY","review");
+   const verifiedAfter=await read();if(JSON.stringify(after.canon)!==JSON.stringify(verifiedAfter.canon))return out("P10_CUSTOMER_COVERAGE_CHANGED","review",attempted?1:0);after=verifiedAfter;
    const remote=selectExactExistingCustomer(a.customer,after.c);
    if(!remote||(a.createState==="new"&&(first.c.rows.some(r=>String(r.id)===String(remote.id))||(remoteId!==null&&String(remoteId)!==String(remote.id)))))return out("P10_CUSTOMER_CREATE_RECOVERY_ONLY","review",attempted?1:0);
    const detail=await readIndividual(remote.id,Object.keys(contact));
    if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("P10_CUSTOMER_CREATE_RECOVERY_ONLY","review",attempted?1:0);
    // A known positive POST ID may finish against the durable claim; unknown POST
-   // results require a new independent coverage observation, never another POST.
+   // results require a new complete live coverage observation, never another POST.
    const action=a.createState==="new"&&remoteId!==null?"finish":"recover";
    const done=await request(after,action,{...remote,...detail});
    if(done?.state!=="linked"||done.postAllowed!==false||done.dispatchAllowed!==false)return out(done?.reason==="P10_CUSTOMER_RECOVERY_REFERENCE_HOLD"?done.reason:"P10_CUSTOMER_CREATE_RECOVERY_ONLY","review",attempted?1:0);
