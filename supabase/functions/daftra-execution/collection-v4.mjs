@@ -1,3 +1,4 @@
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 import {collectionInvoiceNotes,collectionReferenceMatches} from './p10-document-notes.mjs';
 // P09.28 collection contract. A receivable is not a payment.
 import {verifyMultiMath,unitMatchesPlan} from './multi-service-v2.mjs';
@@ -61,7 +62,7 @@ export function verifyCollectionDocuments(snapshot,inv,listed){
 }
 export function collectionAccountSpecs(plan){
  collectionContract(plan);
- return [['sales','0',0,69,'sales'],['income_tax','1',0,72,'vat'],['client',plan.intent.clientId,1,31,'client'],...[...new Set(plan.paymentEvents.map(e=>e.treasuryId))].sort().map(t=>['treasury',t,1,36,t])];
+ return [['sales','0',0,69,'sales'],['income_tax','1',0,72,'vat'],['client',plan.intent.clientId,1,31,'client'],...[...new Set(plan.paymentEvents.map(e=>e.treasuryId))].sort().map(t=>['treasury',t,1,approvedTreasuryCategory(t),t])];
 }
 export function collectionAccountIdentities(plan,groups){
  try{
@@ -114,7 +115,7 @@ export function verifyCollectionJournals(plan,doc,accounts,ij,pjs){
   const originalDoc=verifyCollectionDocuments(s,projected,original),accounts=collectionAccountIdentities(p,groups);
   if(!originalDoc||!accounts)return fail('LATER_COLLECTION_REVIEW_HOLD');
   for(const tid of [...new Set(later.map(x=>String(x.treasury_id)))])if(!accounts.treasuries[tid]){
-   const g=await transport.readAccountsByEntity('treasury',tid),x=g?.rows?.[0];if(g?.reason!=='ACCOUNT_NATIVE_MATCH'||g.rows.length!==1||!id(x?.id)||x.entity_type!=='treasury'||String(x.entity_id)!==tid||String(x.type)!=='1'||String(x.journal_cat_id)!=='36'||String(x.branch_id)!=='1'||String(x.is_hidden)!=='0'||x.disabled!=null&&String(x.disabled)!=='0')return fail('LATER_COLLECTION_ACCOUNT_HOLD');
+   const g=await transport.readAccountsByEntity('treasury',tid),x=g?.rows?.[0];if(g?.reason!=='ACCOUNT_NATIVE_MATCH'||g.rows.length!==1||!id(x?.id)||x.entity_type!=='treasury'||String(x.entity_id)!==tid||String(x.type)!=='1'||String(x.journal_cat_id)!==String(approvedTreasuryCategory(tid))||String(x.branch_id)!=='1'||String(x.is_hidden)!=='0'||x.disabled!=null&&String(x.disabled)!=='0')return fail('LATER_COLLECTION_ACCOUNT_HOLD');
    accounts.treasuries[tid]=String(x.id);
   }
   const accountIds=[accounts.sales,accounts.vat,accounts.client,...Object.values(accounts.treasuries)];if(!accountIds.every(id)||new Set(accountIds).size!==accountIds.length)return fail('LATER_COLLECTION_ACCOUNT_HOLD');
