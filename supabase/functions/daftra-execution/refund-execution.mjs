@@ -93,7 +93,7 @@ export function createRefundExecutionHandler({authenticate,port,transportFor,aud
    if(op?.state==='verified')return reply('REFUND_ALREADY_VERIFIED','COMPLETE',info());
    if((send||prepare)&&allowRetainedCredit!==true)return reply('REFUND_FULL_PAYMENT_REVERSAL_REQUIRED','HOLD',info());
    const tr=transportFor(),sc=s.scope,i=sc.snapshot.plan.intent,remoteId=sc.snapshot.remoteId;
-   async function scan(){const [original,branch,client]=await Promise.all([tr.readWarehouseInvoice(remoteId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i)]);return {original,branch,client,links:linked(sc,branch,client)};}
+   async function scan(){const [original,branch,client]=await Promise.all([tr.readWarehouseInvoice(remoteId,i),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i)]);return {original,branch,client,links:linked(sc,branch,client)};}
    async function finish(scanResult,expectedId=null){
     const {links,original}=scanResult;
     if(!op||links.credits.length||links.refunds.length!==1||expectedId!==null&&!same(links.refunds[0][0],expectedId))return reply('REFUND_RECONCILE_ONLY','HOLD',info());
