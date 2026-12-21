@@ -1,0 +1,41 @@
+DO $t$
+DECLARE a uuid; q public.daftra_invoice_issue_requests%ROWTYPE; rev bigint; st jsonb; o jsonb; m jsonb; plan jsonb; claim jsonb; verify jsonb; rel jsonb; proof jsonb; entries jsonb; day date; c uuid; rr text:='99999999999101'; rj text:='99999999999102'; i int:=0; z jsonb; services jsonb; draft_amount numeric; h jsonb; lines jsonb; queued jsonb; q2 public.daftra_invoice_issue_requests%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT q FROM public.daftra_invoice_issue_requests WHERE status='complete' AND snapshot->>'roundingContract'='EXPANDED_COLLECTION_V4' ORDER BY created_at DESC LIMIT 1;
+ a:=q.actor_id;SELECT revision INTO rev FROM public.daftra_integration_settings WHERE singleton;day:=(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date;
+ IF NOT petatoe_p0913.controlled_coverage_fresh() THEN RAISE EXCEPTION 'FIXTURE_COVERAGE_HOLD';END IF;
+ PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ st:=public.daftra_p0929_correction_execution_port(a,q.id,rev,'origin',null);o:=st->'origin';m:=o->'receipts';
+ SELECT coalesce(jsonb_agg(z||jsonb_build_object('clientAccount','99999999999103','treasuryAccount','99999999999104')),'[]'::jsonb) INTO entries FROM jsonb_array_elements(m) z;
+ plan:=jsonb_build_object('contract','FULL_RECEIPT_REVERSAL_V1','remoteInvoice',o#>>'{origin,finalization,remote_invoice}','originalInvoiceJournal',o#>>'{origin,finalization,invoice_journal}','clientId',o#>>'{origin,ledger,plan,intent,clientId}','gross',o->>'gross','reversedTotal',o->>'collected','uncollected',to_char((o->>'gross')::numeric-(o->>'collected')::numeric,'FM999999999999990.00'),'payments',entries);
+ claim:=public.daftra_p0929_correction_execution_port(a,q.id,rev,'reserve_claim',jsonb_build_object('date',day,'originSha256',o->>'originSha256','plan',plan,'reason','ROLLBACK ONLY replacement rehearsal'));
+ IF claim->>'state'<>'sent_unknown' OR claim->>'claimed'<>'true' THEN RAISE EXCEPTION 'CLAIM_REHEARSAL_HOLD';END IF;
+ c:=(claim->>'cycleId')::uuid;
+ IF (SELECT coalesce(sum((x->>'amount')::numeric),0) FROM jsonb_array_elements(coalesce(claim#>'{body,Payment}','[]'::jsonb)) x) IS DISTINCT FROM (o->>'collected')::numeric THEN RAISE EXCEPTION 'REVERSAL_BODY_SUM_HOLD';END IF;
+ entries:='[]';
+ FOR z IN SELECT value FROM jsonb_array_elements(m) LOOP
+ i:=i+1;
+ entries:=entries||jsonb_build_array(jsonb_build_object('amount',z->>'amount','date',day::text,'method',z->>'method','originalJournal',z->>'paymentJournal','originalPayment',z->>'remotePayment','reference','PETATOE-REV-'||c::text||'-'||(z->>'remotePayment'),'reverseJournal',(99999999999200+i)::text,'reversePayment',(99999999999300+i)::text,'treasuryId',z->>'treasuryId'));
+ END LOOP;
+ verify:=public.daftra_p0929_correction_execution_port(a,q.id,rev,'verify_financial',jsonb_build_object('cycleId',c,'payments',entries,'reference','PETATOE-RET-'||c::text,'refund',rr,'refundJournal',rj,'reversedTotal',o->>'collected'));
+ IF verify->>'financialVerified'<>'true' THEN RAISE EXCEPTION 'VERIFY_REHEARSAL_HOLD';END IF;
+ rel:=public.daftra_p0929_correction_execution_port(a,q.id,rev,'release',jsonb_build_object('cycleId',c));
+ IF rel->>'released'<>'true' OR rel->>'unlockAllowed'<>'true' THEN RAISE EXCEPTION 'RELEASE_REHEARSAL_HOLD';END IF;
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ proof:=public.daftra_p0931_confirmation_receipts(q.request_id,q.anchor_visit_id);
+ IF proof->>'state'<>'replacement_draft' OR proof->>'cycleId'<>c::text OR proof->>'total'<>'0.00' OR proof->'rows'<>'[]'::jsonb THEN RAISE EXCEPTION 'REPLACEMENT_READ_HOLD: %',proof->>'state';END IF;
+ IF EXISTS(SELECT 1 FROM public.sales_invoices i WHERE i.id=(o#>>'{origin,finalization,local_invoice}')::uuid AND i.status<>'ملغاة') THEN RAISE EXCEPTION 'ORIGINAL_NOT_CANCELLED';END IF;
+ SELECT jsonb_agg(jsonb_build_object('request_service_id',id,'service_type_id',service_type_id,'quantity',quantity,'unit_price',unit_price) ORDER BY id) INTO services FROM public.installation_request_services WHERE installation_request_id=q.request_id;
+ draft_amount:=least((o->>'gross')::numeric,10.00);
+ PERFORM public.update_installation_completion_workspace(q.request_id,q.anchor_visit_id,services,(q.snapshot->>'requestDiscount')::numeric,jsonb_build_object('amount_collected',draft_amount,'payment_method','نقدي','invoice_number',null,'collection_notes','ROLLBACK ONLY replacement collection'));
+ proof:=public.daftra_p0931_confirmation_receipts(q.request_id,q.anchor_visit_id);
+ IF proof->>'state'<>'replacement_draft' OR (proof->>'total')::numeric<>draft_amount OR proof->>'method'<>'نقدي' THEN RAISE EXCEPTION 'REPLACEMENT_DRAFT_SAVE_HOLD';END IF;
+ SELECT jsonb_agg(jsonb_build_object('requestServiceId',request_service_id,'scheduledQuantity',scheduled_quantity,'executedQuantity',scheduled_quantity) ORDER BY request_service_id) INTO lines FROM public.installation_execution_visit_services WHERE visit_id=q.anchor_visit_id;
+ IF NOT petatoe_p0913.controlled_coverage_fresh() THEN RAISE EXCEPTION 'FIXTURE_COVERAGE_HOLD';END IF;
+ h:=public.daftra_p0915_review_handoff(q.request_id,q.anchor_visit_id,q.visit_ids,lines);
+ IF h->>'generalEligible'<>'true' THEN RAISE EXCEPTION 'REPLACEMENT_REVIEW_HOLD: %, %, %',h->>'scopeReady',h->>'controlledCandidate',h->'blockers';END IF;
+ queued:=public.daftra_p0915_general_handoff(q.request_id,q.anchor_visit_id,q.visit_ids,rev,h->>'scopeSha256',lines,'completed',null,'ROLLBACK ONLY replacement','p0913:'||(h->>'scopeSha256'));
+ SELECT * INTO STRICT q2 FROM public.daftra_invoice_issue_requests WHERE id=(queued->>'id')::uuid;
+ IF q2.id=q.id OR q2.status<>'awaiting_issue' OR q2.snapshot->>'roundingContract'<>'EXPANDED_COLLECTION_V4' OR (q2.snapshot->>'cumulativeCollectionInformational')::numeric<>draft_amount OR jsonb_array_length(q2.snapshot->'receipts')<>1 OR (q2.snapshot#>>'{receipts,0,amount}')::numeric<>draft_amount THEN RAISE EXCEPTION 'REPLACEMENT_SNAPSHOT_HOLD';END IF;
+ IF NOT EXISTS(SELECT 1 FROM petatoe_p0913.correction_cycles WHERE id=c AND replacement_issue=q2.id AND state='released') THEN RAISE EXCEPTION 'REPLACEMENT_LINK_HOLD';END IF;
+END $t$;SELECT 'P09_RETURN_REPLACEMENT_ROLLBACK_PASS' result,9 checks;
