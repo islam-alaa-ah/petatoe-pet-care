@@ -12,7 +12,8 @@ const oc={...credit,id:92,invoice_id:9,amount:"100.00"};
 const scope={contractId,clientId:123,contractNumber:"CTR-FIXTURE",ready:true,sessions:[{ordinal:1,amount:"500.00",state:"linked",remoteId:8},{ordinal:2,amount:"1500.00",state:"unissued",remoteId:null}],knownReceipts:[{remoteId:77,plan,contractId}],pendingReceiptCount:0};
 let checks=0;const eq=(a,b)=>{checks++;assert.equal(a,b)};const evaluate=(s=scope,i=[inv,other],r=[p],pay=[credit,oc])=>observePooledCredit(s,i,r,pay);
 let x=evaluate();eq(x.observed,true);eq(x.sessionCredit,"500.00");eq(x.otherCredit,"100.00");eq(x.otherOutstanding,"200.00");eq(x.sessionOutstanding,"0.00");eq(x.matchedReceipts,"2000.00");eq(x.contractReceiptTotal,"2000.00");
-x=evaluate({...scope,knownReceipts:[{remoteId:77,plan,contractId:otherContract}]});eq(x.observed,true);eq(x.contractReceiptTotal,"0.00");eq(x.matchedReceipts,"2000.00");
+x=evaluate({...scope,knownReceipts:[{remoteId:77,plan,contractId:otherContract}]});eq(x.reason,"P10_POOLED_CONTRACT_RECEIPT_DESCRIPTION_HOLD");
+x=evaluate({...scope,knownReceipts:[]},[inv,other],[p],[credit,oc]);eq(x.reason,"P10_POOLED_UNBOUND_CONTRACT_DOCUMENT");
 x=evaluate({...scope,pendingReceiptCount:1});eq(x.reason,"P10_POOLED_PENDING_LOCAL_EVIDENCE");
 for(const [s,i,r,pa,why] of [
  [scope,[inv,other],[p],[credit,credit],"P10_POOLED_COVERAGE_HOLD"],
