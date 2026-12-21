@@ -2,6 +2,7 @@
 // Receipt match is not evidence of tax settlement or an available segregated balance.
 import {runReceiptCandidate,verifyReceiptReadback} from './p10-receipt-candidate.mjs';
 import {createReceiptDispatchPort} from './p10-receipt-dispatch-port.mjs';
+import {observeAccountReceiptJournal} from './p10-receipt-accounting.mjs';
 const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const money=x=>{if(!["number","string"].includes(typeof x)||!/^\d{1,12}(?:\.\d{1,2})?$/.test(String(x)))throw Error("P10_RECEIPT_MONEY_HOLD");const [a,b=""]=String(x).split(".");return BigInt(a)*100n+BigInt(b.padEnd(2,"0"))};
 const samePlan=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
@@ -61,7 +62,9 @@ async function auditReceipt(ctx,transport){
   if(!["0","1"].includes(String(x.draft))||!["0","5","6"].includes(String(x.type))||!Object.hasOwn(x,"deleted_at"))throw Error("P10_RECEIPT_AUDIT_INVOICE_HOLD");
   if(String(x.type)==="0"&&String(x.draft)==="0"&&x.deleted_at===null&&money(x.summary_unpaid)>0n)openSalesInvoices++;
  }
- return {receiptMatch,openSalesInvoices,outsideKnownReceipts,knownReceiptMismatches};
+ // Journal observation is separate from receipt identity and never authorizes allocation.
+ const journal=receiptMatch==="matched"?await observeAccountReceiptJournal(p,hits[0].id,transport):{status:"not_checked",journalId:null};
+ return {receiptMatch,openSalesInvoices,outsideKnownReceipts,knownReceiptMismatches,journalStatus:journal.status,journalId:journal.journalId};
 }
 export function createReceiptRuntimeHandler({authenticate,context,serviceDb,transportFor,readRoutes}){
  const reply=(state,reason,writeAttempts=0,extra={})=>({http:200,data:{state,reason,writeAttempts,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,...extra}});
@@ -74,7 +77,7 @@ export function createReceiptRuntimeHandler({authenticate,context,serviceDb,tran
   if(ctx?.receiptId!==body.receiptId||!["not_dispatched","sent_unknown","verified"].includes(ctx.state))return reply("held","P10_RECEIPT_CONTEXT_HOLD");
   if(body.action==="contract_receipt_audit"){
    const base={audit:true,ready:false,allocationAllowed:false,refundAllowed:false,availableCredit:null};
-   const unavailable=reason=>reply("review",reason,0,{...base,receiptMatch:"unknown",openSalesInvoices:null,outsideKnownReceipts:null,knownReceiptMismatches:null});
+   const unavailable=reason=>reply("review",reason,0,{...base,receiptMatch:"unknown",openSalesInvoices:null,outsideKnownReceipts:null,knownReceiptMismatches:null,journalStatus:"not_checked",journalId:null});
    if(!ctx.plan||!["sent_unknown","verified"].includes(ctx.state))return unavailable("P10_RECEIPT_AUDIT_SCOPE_HOLD");
    try{
     const observed=await auditReceipt(ctx,transportFor());

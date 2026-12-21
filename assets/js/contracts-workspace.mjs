@@ -92,9 +92,10 @@ function init(core){
     const metrics=[result.openSalesInvoices,result.outsideKnownReceipts,result.knownReceiptMismatches];
     const validCount=x=>Number.isSafeInteger(x)&&x>=0;
     if(result.audit!==true||result.state!=="review"||result.writeAttempts!==0||result.ready!==false||result.dispatchAllowed!==false||result.allocationAllowed!==false||result.refundAllowed!==false||result.availableCredit!==null||!["matched","absent","conflict","unknown"].includes(result.receiptMatch)||(result.receiptMatch==="unknown"?!metrics.every(x=>x===null):!metrics.every(validCount)))throw Error("P10_RECEIPT_AUDIT_READBACK");
+    if(!["not_checked","scope_hold","account_hold","read_hold","not_visible","conflict","structure_match"].includes(result.journalStatus)||(result.journalStatus==="structure_match"?(!Number.isSafeInteger(result.journalId)||result.journalId<=0||result.receiptMatch!=="matched"):result.journalId!==null))throw Error("P10_RECEIPT_JOURNAL_READBACK");
     const labels=en()?{matched:"Receipt document matches",absent:"Receipt not visible",conflict:"Receipt mismatch",unknown:"Read not verified"}:{matched:"مستند القبض مطابق",absent:"سند القبض غير ظاهر",conflict:"اختلاف في سند القبض",unknown:"لم يتم التحقق من القراءة"};
     const evidence=finance.receipts.find(x=>x.id===receiptId);
-    if(current())notice=evidence.reference+" · "+labels[result.receiptMatch]+(result.receiptMatch==="unknown"?"":(en()?" · Open sales invoices: ":" · فواتير مبيعات مستحقة: ")+metrics[0]+(en()?" · Receipts outside matched evidence: ":" · سندات خارج الإثباتات المطابقة: ")+metrics[1]+(en()?" · Previously known receipts not matched: ":" · سندات معروفة لم تتطابق: ")+metrics[2])+(en()?" · Not proof of journal posting or refundable credit.":" · لا يثبت القيد المحاسبي أو الرصيد المسترد.");
+    if(current())notice=evidence.reference+" · "+labels[result.receiptMatch]+(result.receiptMatch==="unknown"?"":(en()?" · Open sales invoices: ":" · فواتير مبيعات مستحقة: ")+metrics[0]+(en()?" · Receipts outside matched evidence: ":" · سندات خارج الإثباتات المطابقة: ")+metrics[1]+(en()?" · Previously known receipts not matched: ":" · سندات معروفة لم تتطابق: ")+metrics[2])+" · "+(en()?{not_checked:"Journal not checked",scope_hold:"Journal scope not verified",account_hold:"Account mapping not verified",read_hold:"Journal read unavailable",not_visible:"Candidate journal not visible",conflict:"Journal structure mismatch",structure_match:"Candidate journal structure matches #"+result.journalId}:{not_checked:"لم يُفحص القيد",scope_hold:"نطاق القيد غير متحقق",account_hold:"حسابات القيد غير متحققة",read_hold:"تعذرت قراءة القيد",not_visible:"القيد المرشح غير ظاهر",conflict:"عدم تطابق بنية القيد",structure_match:"بنية القيد المرشح مطابقة رقم "+result.journalId})[result.journalStatus]+(en()?" · Not financial acceptance or proof of refundable credit.":" · ليس اعتمادًا ماليًا أو إثباتًا للرصيد المسترد.");
     return;
    }
    const status=await invoke("contract_receipt_status");
@@ -156,7 +157,7 @@ function init(core){
      if(entry&&["not_dispatched","sent_unknown","verified"].includes(state)){
       const status=button(en()?"Check status":"فحص حالة القبض",()=>receiptAction(r.id,"contract_receipt_status"));
       item.append(status);
-      if(["verified","sent_unknown"].includes(state))item.append(button(en()?"Recheck Daftra receipt (read-only)":"إعادة فحص سند دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
+      if(["verified","sent_unknown"].includes(state))item.append(button(en()?"Check receipt and journal (read-only)":"فحص سند دفترة والقيد المحاسبي (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
       if(state==="not_dispatched"){
        item.append(button(en()?"Verify / link Daftra customer":"فحص وربط العميل بدفترة",()=>receiptAction(r.id,"contract_receipt_customer_prepare")),button(en()?"Create / recover individual customer":"إنشاء / استرداد عميل فردي",()=>receiptAction(r.id,"contract_receipt_customer_create")));
        item.append(button(en()?"Check Daftra readiness (read-only)":"فحص جاهزية دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_preflight")));
@@ -189,7 +190,7 @@ function init(core){
    for(const r of f.receipts){
     const entry=f.dispatch.receipts.find(x=>x.id===r.id);
     const item=card(r.reference,el("p",r.received_date+" · "+r.amount+" SAR · "+t(r.method)),el("p",entry?.state==="verified"?(en()?"Previously matched":"سبق مطابقته"):entry?.state==="sent_unknown"?(en()?"Dispatch uncertain":"نتيجة الإرسال غير مؤكدة"):(en()?"Not dispatched":"لم يرسل")));
-    if(["verified","sent_unknown"].includes(entry?.state))item.append(button(en()?"Recheck Daftra receipt (read-only)":"إعادة فحص سند دفترة (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
+    if(["verified","sent_unknown"].includes(entry?.state))item.append(button(en()?"Check receipt and journal (read-only)":"فحص سند دفترة والقيد المحاسبي (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
     receiptsReview.append(item);
    }
    panel.append(receiptsReview);

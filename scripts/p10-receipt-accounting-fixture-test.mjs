@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {verifyAccountReceiptJournal,observeAccountReceiptJournal} from '../supabase/functions/daftra-execution/p10-receipt-accounting.mjs';
+const p={branch_id:1,client_id:123,treasury_id:2,amount:'100.25',currency_code:'SAR',date:'2026-12-20'};
+const acc=(id,entity,entityId,cat)=>({reason:'ACCOUNT_NATIVE_MATCH',rows:[{id,entity_type:entity,entity_id:entityId,type:'1',journal_cat_id:cat,branch_id:'1',is_hidden:'0'}]});
+const c=acc(1078,'client',123,31),t=acc(370,'treasury',2,36);
+const line=(id,subkey,account,d,cr)=>({id,journal_id:99,journal_account_id:account,subkey,currency_code:'SAR',currency_rate:'1',debit:d,credit:cr,currency_debit:d,currency_credit:cr});
+const j={id:99,entity_type:'client_payment',entity_id:77,branch_id:1,date:p.date,currency_code:'SAR',currency_rate:'1',is_automatic:'1',draft:'0',total_debit:p.amount,total_credit:p.amount,currency_debit:p.amount,currency_credit:p.amount,JournalTransaction:[line(1,'treasury',370,p.amount,'0'),line(2,'client',1078,'0',p.amount)]};
+const check=(rows,status,client=c,treasury=t,plan=p)=>assert.deepEqual(verifyAccountReceiptJournal(plan,77,client,treasury,rows),{status,journalId:status==='structure_match'?99:null});
+check([j],'structure_match');
+check([],'not_visible');check([j,j],'conflict');check([j],'account_hold',{...c,rows:[]});check([j],'account_hold',c,{...t,rows:[{...t.rows[0],id:1078}]});
+for(const patch of [{entity_type:'invoice_payment'},{entity_id:78},{branch_id:2},{date:'2026-12-19'},{draft:1},{is_automatic:0},{currency_code:'USD'},{currency_rate:'2'},{total_credit:'100.24'},{currency_debit:'100.251'},{journal_transaction:j.JournalTransaction}])check([{...j,...patch}],'conflict');
+for(const patch of [{journal_account_id:1078},{journal_id:98},{debit:'100.24'},{currency_debit:'100.24'},{currency_code:'USD'},{subkey:'client'},{id:2}])check([{...j,JournalTransaction:[{...j.JournalTransaction[0],...patch},j.JournalTransaction[1]]}],'conflict');
+check([{...j,JournalTransaction:[...j.JournalTransaction,line(3,'other',3,'0','0')]}],'conflict');
+let calls=[];const tr={readAccountsByEntity:async(k,id)=>{calls.push(k+':'+id);return k==='client'?c:t},readClientReceiptJournalCandidate:async id=>{calls.push('journal:'+id);return [j]}};
+assert.deepEqual(await observeAccountReceiptJournal(p,77,tr),{status:'structure_match',journalId:99});assert.deepEqual(calls,['client:123','treasury:2','journal:77']);
+assert.deepEqual(await observeAccountReceiptJournal(p,77,{}),{status:'read_hold',journalId:null});
+console.log('P10_RECEIPT_ACCOUNTING_FIXTURE_PASS 27');

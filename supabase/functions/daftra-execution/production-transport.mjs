@@ -139,6 +139,12 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.invoice_id))throw Error("PAYMENT_DETAIL_SCOPE_HOLD");
   return r;
  }
+ // P10 accounting candidate: do not reuse an invoice_payment ID for a client payment.
+ // A missing or unsupported entity is a hold, never evidence of no accounting entry.
+ async function readClientReceiptJournalCandidate(remoteId){
+  const n=id(remoteId);
+  return list("/api2/journals.json","Journal",{entity_type:"client_payment",entity_id:n},true,r=>r.entity_type==="client_payment"&&same(r.entity_id,n));
+ }
  async function readJournalHeaders(type,remoteId){
   if(!["invoice","invoice_payment","requisition","refund_receipt"].includes(type))throw Error("JOURNAL_TYPE_HOLD");
   const n=id(remoteId);
@@ -443,7 +449,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
