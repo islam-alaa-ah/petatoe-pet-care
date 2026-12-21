@@ -1,3 +1,4 @@
+import {readExactInvoiceEnvelope} from './remote-audit-runtime.mjs';
 import {normalizeContractLedger} from './p10-contract-balance.mjs';
 import {createRefundReadAdapter} from './p10-account-refund-read-adapter.mjs';
 import {collectionReferenceMatches} from './p10-document-notes.mjs';
@@ -327,7 +328,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:branch.stores[store]},branchMovementCount:branch.total};
  }
  async function readWarehouseInvoice(invoiceId){
-  const n=id(invoiceId),detail=await request("/api2/invoices/"+n+".json",{},{}),r=detail.data?.Invoice;
+  const n=id(invoiceId),detail=await readExactInvoiceEnvelope(n,{apiKey,getToken,readJson,fetcher,timeoutSignal,timeoutMs}),r={...detail.data?.Invoice};
   if(!r||!same(r.id,n)||!same(r.branch_id,1))throw Error("WAREHOUSE_INVOICE_SCOPE");
   for(const k of ["InvoiceItem","InvoicePayment","InvoiceTax"]){if(Object.hasOwn(detail.data,k)){if(Object.hasOwn(r,k))throw Error("WAREHOUSE_ASSOCIATION");r[k]=detail.data[k];}}
   return r;
