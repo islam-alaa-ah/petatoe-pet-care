@@ -1,3 +1,4 @@
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 // P10.04 candidate only. No network I/O or financial authority. The available monetary credit and OAuth posting path remain unverified.
 export function buildAccountRefundCandidate(input,clientGroup,treasuryGroup){
  const id=x=>["number","string"].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
@@ -9,7 +10,7 @@ export function buildAccountRefundCandidate(input,clientGroup,treasuryGroup){
  const hold={state:"hold",reason:"P10_REFUND_CANDIDATE_HOLD",dispatchAllowed:false,refundAllowed:false,availableCredit:null,financialPostingVerified:false,writeAttempts:0};
  try{
   if(!input||input.branchId!==1||input.currency!=="SAR"||!id(input.clientId)||!id(input.treasuryId)||typeof input.operationId!=="string"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.operationId)||typeof input.contractNumber!=="string"||!/^[A-Za-z0-9/_-]{1,64}$/.test(input.contractNumber)||typeof input.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||new Date(input.date+"T00:00:00Z").toISOString().slice(0,10)!==input.date||typeof input.amount!=="string"||!/^(?:0|[1-9]\d{0,11})\.\d{2}$/.test(input.amount)||input.amount==="0.00")return hold;
-  const clientAccountId=account(clientGroup,"client",input.clientId,31),treasuryAccountId=account(treasuryGroup,"treasury",input.treasuryId,36);
+  const clientAccountId=account(clientGroup,"client",input.clientId,31),treasuryAccountId=account(treasuryGroup,"treasury",input.treasuryId,approvedTreasuryCategory(input.treasuryId));
   if(!clientAccountId||!treasuryAccountId||clientAccountId===treasuryAccountId)return {...hold,reason:"P10_REFUND_ACCOUNT_HOLD"};
   const note="رد رصيد حساب العميل — العقد رقم "+input.contractNumber+" | PETATOE-P10-REFUND:"+input.operationId;
   return {...hold,state:"candidate",reason:"P10_REFUND_PREVIEW_ONLY",plan:{operationId:input.operationId,clientId:Number(input.clientId),treasuryId:Number(input.treasuryId),clientAccountId,treasuryAccountId,branchId:1,currency:"SAR",date:input.date,amount:input.amount,note},preview:{Expense:{amount:input.amount,date:input.date,currency_code:"SAR",journal_account_id:clientAccountId,treasury_id:Number(input.treasuryId),note,unique_id:input.operationId}}};
