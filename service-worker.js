@@ -338,7 +338,7 @@ self.addEventListener("fetch", event => {
     return;
   }
   // Financial dispatch UI must not use an older cached script while online.
-  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installation-completion|daftra-invoice-workspace|daftra-foundation|sales-invoices|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
+  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installations-service-contract|installation-completion|daftra-invoice-workspace|daftra-foundation|sales-invoices|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
     event.respondWith((async()=>{
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
