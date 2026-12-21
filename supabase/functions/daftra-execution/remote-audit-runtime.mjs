@@ -27,6 +27,43 @@ export function createAuditHandler({fallback,authenticate,readScope,audit}){
   }catch{return reply("AUTH_SCOPE_OR_UPSTREAM_HOLD",403);}
  };
 }
+// Read one known invoice only. Legacy key and OAuth are both configured
+// read credentials; no fallback for a mismatched record or a failed write.
+export async function readExactInvoiceEnvelope(value,{apiKey,getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms),timeoutMs=12000}){
+ const n=String(value);
+ if(!/^[1-9]\d{0,14}$/.test(n))throw Error("ID_HOLD");
+ const url="https://petatoecare.daftra.com/api2/invoices/"+n+".json?request_branch_id=1";
+ async function get(headers){
+  const r=await fetcher(url,{method:"GET",headers:{Accept:"application/json",...headers},redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+  if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){
+   await r.body?.cancel();
+   // Do not retry a rate limit, server fault or unknown transport failure.
+   if([401,403,404,405].includes(r.status)||r.status===200)return null;
+   throw Error("HTTP_OR_FORMAT_HOLD");
+  }
+  const b=await readJson(r,4194304),i=b?.data?.Invoice;
+  if(!b||typeof b!=="object"||Array.isArray(b)||b.success===false||
+     (Object.hasOwn(b,"result")&&b.result!=="successful")||
+     (Object.hasOwn(b,"code")&&Number(b.code)!==200)||
+     !i||typeof i!=="object"||Array.isArray(i)||String(i.id)!==n||String(i.branch_id)!=="1")throw Error("WAREHOUSE_INVOICE_SCOPE");
+  for(const k of ["InvoiceItem","InvoicePayment","InvoiceTax"]){
+   if(Object.hasOwn(b.data,k)&&Object.hasOwn(i,k))throw Error("WAREHOUSE_ASSOCIATION");
+  }
+  if(!Array.isArray(i.InvoiceItem??b.data.InvoiceItem)||!Array.isArray(i.InvoicePayment??b.data.InvoicePayment))throw Error("WAREHOUSE_ASSOCIATION");
+  return b;
+ }
+ const key=apiKey();
+ if(typeof key==="string"&&key&&!/\s/.test(key)){
+  const found=await get({apikey:key});
+  if(found)return found;
+ }
+ const t=await getToken();
+ if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))throw Error("OAUTH_HOLD");
+ const found=await get({Authorization:"Bearer "+t.token});
+ if(!found)throw Error("HTTP_OR_FORMAT_HOLD");
+ return found;
+}
+
 export function createRemoteAuditReader({apiKey,getToken,readJson,fetcher=fetch,timeoutMs=12000}){
  const id=v=>{if(!["number","string"].includes(typeof v)||!/^[1-9]\d{0,14}$/.test(String(v)))throw Error("ID");return String(v);};
  const allowed={invoice:{path:n=>`/api2/invoices/${n}.json`,oauth:false},payment:{path:n=>`/api2/invoice_payments/${n}.json`,oauth:true},journal:{path:n=>`/v2/api/entity/journal/${n}/1`,oauth:true}};
@@ -41,5 +78,5 @@ export function createRemoteAuditReader({apiKey,getToken,readJson,fetcher=fetch,
   if(!body||typeof body!=="object"||Array.isArray(body)||body.success===false||body.result==="failed"||Number(body.code)>=400)throw Error("ENVELOPE");
   return body;
  }
- return {readInvoice:v=>read("invoice",v),readPayment:v=>read("payment",v),readJournal:v=>read("journal",v)};
+ return {readInvoice:v=>readExactInvoiceEnvelope(v,{apiKey,getToken,readJson,fetcher,timeoutMs}),readPayment:v=>read("payment",v),readJournal:v=>read("journal",v)};
 }
