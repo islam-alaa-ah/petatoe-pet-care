@@ -385,7 +385,7 @@
      if(!validView())return;
      if(error||data?.buildTag!=='P0929D3_CORRECTION_REFUND'||data.writeAttempts!==0||data.dispatchAllowed!==false||data.retryAllowed!==false)throw Error('unsafe');
      const code=typeof data.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.reason)?data.reason:'';
-     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){closeReview();await load();return;}stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')+' '+code));
+     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){closeReview();await load();return;}const recoveryCode=typeof data.recoveryReason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.recoveryReason)?data.recoveryReason:code;const recoveryStage=typeof data.recoveryStage==='string'&&/^[A-Z_]{1,40}$/.test(data.recoveryStage)?data.recoveryStage:'';stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')));if(recoveryCode)stateOut.append(el('p',[recoveryCode,recoveryStage].filter(Boolean).join(' · ')));
     }catch{if(validView())stateOut.replaceChildren(el('p',t('refundUnavailable')));}
     finally{pending=false;if(validView())controls.forEach(x=>x.disabled=false);}
    });
