@@ -35,7 +35,7 @@ export function createPaymentReversalPreview({authenticate,readStatus,readLater,
    need(validScope(scope,body.issueId,body.revision)&&scope.queueState==='complete'&&s.operation===null,'REFUND_SCOPE_HOLD');
    need(s.coverageFresh===true,'REFUND_FRESH_COVERAGE_HOLD');
    const tr=transportFor(),p=scope.snapshot.plan,i=p.intent,invoiceId=scope.snapshot.remoteId;
-   const [row,branch,client,policy,ij,accounts]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i)),refundRead('COVERAGE',()=>coverage(actor,body.issueId,body.revision)),refundRead('INVOICE_JOURNAL',()=>tr.readJournalHeaders('invoice',invoiceId)),refundRead('CLIENT_ACCOUNT',()=>tr.readAccountsByEntity('client',i.clientId))]);
+   const [row,branch,client,policy,ij,accounts]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId,i)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i)),refundRead('COVERAGE',()=>coverage(actor,body.issueId,body.revision)),refundRead('INVOICE_JOURNAL',()=>tr.readJournalHeaders('invoice',invoiceId)),refundRead('CLIENT_ACCOUNT',()=>tr.readAccountsByEntity('client',i.clientId))]);
    const links=await refundRead('LINK_COMPARISON',()=>linked(scope,branch,client));
    need(links.refunds.length===0&&links.credits.length===0,'REFUND_LINKED_DOCUMENT_HOLD');
    need(await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows}),'REFUND_FRESH_COVERAGE_HOLD');
@@ -62,7 +62,7 @@ export function createPaymentReversalPreview({authenticate,readStatus,readLater,
    if(localLater){const f=await readLater(actor,body.issueId,body.revision);need(stable(f)===stable(localLater),'REFUND_SCOPE_CHANGED');}
    const finalBranch=await refundRead('FINAL_BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),finalClient=await refundRead('FINAL_CLIENT_LINKS',()=>tr.readLinkedDocuments(i)),finalLinks=await refundRead('FINAL_LINK_COMPARISON',()=>linked(scope,finalBranch,finalClient));
    need(finalLinks.refunds.length===0&&finalLinks.credits.length===0&&await operationCoverage({policy,branch:finalBranch,client:finalClient,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows}),'REFUND_SCOPE_CHANGED');
-   const finalRow=await refundRead('FINAL_INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId));
+   const finalRow=await refundRead('FINAL_INVOICE_DETAIL',()=>tr.readWarehouseInvoice(invoiceId,i));
    const select=r=>({id:r.id,client_id:r.client_id,branch_id:r.branch_id,type:r.type,e_invoice_status:r.e_invoice_status,summary_total:r.summary_total,summary_paid:r.summary_paid,summary_unpaid:r.summary_unpaid,summary_refund:r.summary_refund,InvoicePayment:r.InvoicePayment??r.payment});
    need(stable(select(finalRow))===stable(select(row)),'REFUND_SCOPE_CHANGED');
    if(checkCorrection)await verifyCorrectionPreparation({scope,plan,row:finalRow,journals:ij,transport:tr});
