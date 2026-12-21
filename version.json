@@ -1,15 +1,15 @@
 {
-  "version": "18.56.199",
-  "build": 185799,
+  "version": "18.56.200",
+  "build": 185800,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — مراجعة سند القبض والقيد المحاسبي",
-  "titleEn": "Contracts — receipt and journal evidence",
+  "title": "العقود — مراجعة الرصيد العام وفواتير الجلسات",
+  "titleEn": "Contracts — pooled credit and session invoice review",
   "notes": [
-    "فحص سند الحساب والقيد المرشح وحساب العميل والخزنة للقراءة فقط، دون اعتماد مالي أو تسوية تلقائية. الإرسال المالي لا يزال مقيدًا."
+    "مراجعة مستندات رصيد العميل المطبق على فواتير الجلسات والفواتير الأخرى دون تحصيل جديد أو تسوية تلقائية. لا يثبت الفحص الرصيد القابل للرد، والإرسال المالي لا يزال مقيدًا."
   ],
   "notesEn": [
-    "Read-only receipt and candidate journal review, customer and treasury account checks. No financial approval or automated allocation; dispatch remains gated."
+    "Read-only pooled customer credit and contract session invoice evidence. No new cash receipt, automatic allocation or refundable balance assertion; dispatch remains gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-199-contract-receipt-journal"
+  "cacheToken": "petatoe-pwa-18-56-200-contract-pooled-credit"
 }

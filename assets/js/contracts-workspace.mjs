@@ -51,6 +51,24 @@ function init(core){
  function calc(){try{let sum=0;for(const s of draft.payload.sessions)sum+=core.sessionValue(s).total;draft.payload.expected_total=core.decimal(sum);return draft.payload.expected_total}catch{return "—"}}
  async function rpc(name,args={}){if(!allowed()||navigator.onLine===false)throw Error("P10_ACCESS_OR_NETWORK");const id=owner;const {data:d,error}=await window.customerSupabase.rpc(name,args);if(id!==uid()||!allowed())throw Error("P10_SESSION_CHANGED");if(error)throw Error(error.message);return d}
  // Receipt actions never auto-dispatch from a local capture or contract approval.
+ async function pooledCreditAudit(){
+  const requestView=view,actor=owner,seq=serial,ds=detailSerial,id=detailId;
+  if(busy||pendingChange||requestView!=="contractsSettlements"||!allowed()||navigator.onLine===false||!detail||!id)return;
+  const current=()=>requestView===view&&actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&id===detailId&&allowed();
+  busy=true;render();
+  try{
+   const {data:r,error}=await window.customerSupabase.functions.invoke("daftra-execution",{body:{action:"contract_pooled_credit_audit",contractId:id}});
+   if(!current())return;
+   if(error||r?.state!=="review"||r.writeAttempts!==0||r.availableCredit!==null||r.refundDue!==null||r.allocationAllowed!==false||r.refundAllowed!==false||r.financialPostingVerified!==false||r.dispatchAllowed!==false||typeof r.reason!=="string")throw Error("P10_POOLED_READBACK");
+   if(r.observed===true){
+    const values=["matchedReceipts","contractReceiptTotal","sessionGross","sessionOutstanding","sessionCredit","otherOutstanding","otherCredit"];
+    const counts=["linkedCount","unissuedCount","reviewCount","pendingReceiptCount","knownReceiptCount","otherReceiptCount"];
+    if(values.some(k=>typeof r[k]!=="string"||!/^\d{1,16}\.\d{2}$/.test(r[k]))||counts.some(k=>!Number.isSafeInteger(r[k])||r[k]<0))throw Error("P10_POOLED_READBACK");
+    notice=(en()?"Observed documents only — ":"مستندات مرصودة فقط — ")+(en()?"Matched receipts for customer: ":"قبض مطابق للعميل: ")+r.matchedReceipts+" SAR · "+(en()?"Matched receipts for this contract: ":"قبض مطابق لهذا العقد: ")+r.contractReceiptTotal+" SAR · "+(en()?"Credit applied to session invoices: ":"رصيد مطبق على فواتير الجلسات: ")+r.sessionCredit+" SAR · "+(en()?"Session invoices outstanding: ":"متبقي فواتير الجلسات: ")+r.sessionOutstanding+" SAR · "+(en()?"Credit applied to other invoices: ":"رصيد مطبق على فواتير أخرى: ")+r.otherCredit+" SAR · "+(en()?"Other invoices outstanding: ":"متبقي الفواتير الأخرى: ")+r.otherOutstanding+" SAR · "+(en()?"Pending receipt / invoice evidence: ":"إثباتات قبض / فواتير معلقة: ")+r.pendingReceiptCount+"/"+r.reviewCount+" · "+(en()?"Available credit and refund not established.":"الرصيد المتاح والرد غير مثبتين.");
+   }else notice=(en()?"Credit review incomplete: ":"مراجعة الرصيد غير مكتملة: ")+r.reason;
+  }catch(e){if(current())notice=en()?"Credit review could not be verified.":"تعذر التحقق من مراجعة الرصيد.";}
+  finally{if(current()){busy=false;render()}}
+ }
  async function receiptAction(receiptId,action){
   const audit=action==="contract_receipt_audit",requestView=view;
   if(busy||pendingChange||!(requestView==="contractsReceipts"||(audit&&requestView==="contractsSettlements"))||!allowed()||navigator.onLine===false||!detail||!finance||!data)return;
@@ -185,7 +203,7 @@ function init(core){
   if(mode==="contractsSettlements"){
    const ev=f.settlementEvidence;if(!ev)throw Error("P10_SETTLEMENT_EVIDENCE_REQUIRED");
    const future=d.sessions.filter(s=>ev.sessions.some(x=>x.id===s.id&&x.category==="eligible_future")),protectedSessions=d.sessions.filter(s=>!future.some(x=>x.id===s.id));
-   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));panel.append(summary);
+   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));summary.append(button(en()?"Review pooled customer credit (read-only)":"مراجعة الرصيد العام للعميل (قراءة فقط)",pooledCreditAudit));panel.append(summary);
    const receiptsReview=card(en()?"Daftra receipt review":"مراجعة سندات القبض في دفترة",el("p",en()?"Recheck previous receipts without posting, allocating or refunding. Credit belongs to the customer account, not an individual contract; these observations do not prove the available balance.":"أعد فحص السندات السابقة دون ترحيل أو تخصيص أو رد. الرصيد عام للعميل وليس محجوزًا للعقد؛ ولا تثبت هذه المؤشرات الرصيد المتاح."));
    for(const r of f.receipts){
     const entry=f.dispatch.receipts.find(x=>x.id===r.id);

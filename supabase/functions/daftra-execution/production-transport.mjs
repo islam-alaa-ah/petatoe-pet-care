@@ -115,6 +115,11 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const client=id(clientId);
   return list("/api2/client_payments.json","ClientPayment",{client_id:client,include_starting_balance:1},true,r=>same(r.client_id,client)&&Object.hasOwn(r,"invoice_id")&&Object.hasOwn(r,"notes")&&Object.hasOwn(r,"transaction_id"),10);
  }
+ // Explicit client_credit filter: Daftra can exclude this method in general payment lists.
+ async function readClientCreditPayments(clientId){
+  const client=id(clientId);
+  return list("/api2/invoice_payments.json","InvoicePayment",{client_id:client,payment_method:"client_credit"},true,r=>r.payment_method==="client_credit"&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)),10);
+ }
  async function readClientInvoicesForReceipt(clientId){
   const client=id(clientId);
   return list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"summary_unpaid")&&Object.hasOwn(r,"draft")&&Object.hasOwn(r,"type")&&Object.hasOwn(r,"deleted_at"),10);
@@ -449,7 +454,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientCreditPayments,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
