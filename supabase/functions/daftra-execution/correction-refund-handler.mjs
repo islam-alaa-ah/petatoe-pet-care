@@ -13,7 +13,7 @@ const eq=(a,b)=>canon(a)===canon(b);
 const same=(a,b)=>/^[1-9]\d{0,14}$/.test(String(a))&&String(a)===String(b);
 export function createCorrectionRefundHandler({authenticate,preview,port,readScope,transportFor,coverage,usernameDigest,now=today,allowDispatch=false,verifyPreparation=verifyCorrectionPreparation,rebuildPayments=preparePaymentReversals,verifyReadback=verifyCorrectionReadback,checkClaim=validateCorrectionClaim,wireBody=correctionWireBody,checkCoverage=correctionReadbackCoverage}){
  return async(body,token)=>{
-  let rec=null,attemptedClaim=false,writes=0,verified=false;
+  let rec=null,attemptedClaim=false,writes=0,verified=false,recoveryStage='STATUS';
   const info=()=>({cycleState:rec?.state??'unknown',claimRecorded:rec?.claimRecorded===true,financialVerified:verified||['financial_verified','released'].includes(rec?.state),released:rec?.state==='released',canSend:false});
   const reply=(reason,status='HOLD',extra={},http=200)=>({http,data:{buildTag:'P0929D3_CORRECTION_REFUND',reason,status,writeAttempts:writes,dispatchAllowed:false,retryAllowed:false,unlockAllowed:false,localConfirmationAllowed:false,...info(),...extra}});
   const action=body?.action,send=action==='correction_refund_send',recover=action==='correction_refund_recover',status=action==='correction_refund_status',prepare=action==='correction_refund_prepare';
@@ -63,27 +63,28 @@ export function createCorrectionRefundHandler({authenticate,preview,port,readSco
    }else if(!recover)return reply('REFUND_INPUT_HOLD');
    // Never send from recovery, even if the branch scan returns no refund.
    need(rec.claimRecorded===true&&['sent_unknown','financial_verified'].includes(rec.state),'REFUND_RECONCILE_ONLY');
-   wireBody(rec);
-   const scope=await readScope(actor,body.issueId,body.revision),i=scope?.snapshot?.plan?.intent;
+   recoveryStage='FROZEN_BODY';wireBody(rec);
+   recoveryStage='READ_SCOPE';const scope=await readScope(actor,body.issueId,body.revision),i=scope?.snapshot?.plan?.intent;
    need(validScope(scope,body.issueId,body.revision)&&eq(scope.snapshot.plan,rec.originalPlan),'REFUND_SCOPE_CHANGED');
    const tr=transportFor(),originalId=scope.snapshot.remoteId;
-   const [original,branch,client,policy,originalJournals]=await Promise.all([tr.readWarehouseInvoice(originalId,i),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',originalId)]);
+   recoveryStage='READ_ORIGINAL_LINKS';const [original,branch,client,policy,originalJournals]=await Promise.all([tr.readWarehouseInvoice(originalId,i),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',originalId)]);
    const links=linked(scope,branch,client);need(links.refunds.length===1&&links.credits.length===0,'REFUND_RECONCILE_ONLY');
    const refundId=links.refunds[0][0];need(acceptedId===null||same(acceptedId,refundId),'REFUND_REMOTE_ID_HOLD');
-   await checkCoverage({scope,policy,branch,client,refundId,usernameDigest});
-   const [remote,refundJournals]=await Promise.all([tr.readRefundReceiptDetail(refundId),tr.readJournalHeaders('refund_receipt',refundId)]);
-   const proof=await verifyReadback({record:rec,scope,original,remote,originalJournals,refundJournals,transport:tr});
+   recoveryStage='COVERAGE';await checkCoverage({scope,policy,branch,client,refundId,usernameDigest});
+   recoveryStage='READ_REFUND';const [remote,refundJournals]=await Promise.all([tr.readRefundReceiptDetail(refundId),tr.readJournalHeaders('refund_receipt',refundId)]);
+   recoveryStage='VERIFY_READBACK';const proof=await verifyReadback({record:rec,scope,original,remote,originalJournals,refundJournals,transport:tr});
    need(proof.cycleId===rec.cycleId&&proof.reference===rec.reference&&same(proof.refund,refundId),'REFUND_PROOF_HOLD');
-   const fresh=await read();need(eq(fresh,rec),'REFUND_SCOPE_CHANGED');
-   const f=await rpc('verify_financial',proof);need(f?.financialVerified===true,'REFUND_FINANCIAL_PROOF_HOLD');verified=true;
+   recoveryStage='RECHECK_STATUS';const fresh=await read();need(eq(fresh,rec),'REFUND_SCOPE_CHANGED');
+   recoveryStage='VERIFY_LOCAL';const f=await rpc('verify_financial',proof);need(f?.financialVerified===true,'REFUND_FINANCIAL_PROOF_HOLD');verified=true;
    rec=await read();need(rec.state==='financial_verified'&&rec.claimRecorded===true&&same(rec.refund,proof.refund)&&same(rec.refundJournal,proof.refundJournal),'REFUND_FINANCIAL_PROOF_HOLD');
-   const release=await rpc('release',{cycleId:rec.cycleId});need(release?.released===true,'REFUND_RELEASE_HOLD');
+   recoveryStage='RELEASE_LOCAL';const release=await rpc('release',{cycleId:rec.cycleId});need(release?.released===true,'REFUND_RELEASE_HOLD');
    rec=await read();need(rec.state==='released','REFUND_RELEASE_HOLD');
    return reply('REFUND_CORRECTION_RELEASED','COMPLETE',{refundPostingVerified:true,unlockAllowed:true});
   }catch(e){
    const safe=/^REFUND_[A-Z_]+$/.test(e?.message??'')?e.message:['HTTP_OR_FORMAT_HOLD','RESPONSE_HOLD','PAGINATION_HOLD','ROW_SCOPE_HOLD','ACCOUNT_DETAIL_HOLD'].includes(e?.message)?'REFUND_'+e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD';
+   if(recover)console.warn('PETATOE_REFUND_RECOVERY_HOLD',recoveryStage,safe);
    // Never turn an uncertain send into a retry; report bounded recovery evidence.
-   return reply(attemptedClaim||writes||recover?'REFUND_RECONCILE_ONLY':safe,'HOLD',{pending:attemptedClaim||writes>0||rec?.claimRecorded===true,recoveryReason:safe});
+   return reply(attemptedClaim||writes||recover?'REFUND_RECONCILE_ONLY':safe,'HOLD',{pending:attemptedClaim||writes>0||rec?.claimRecorded===true,recoveryReason:safe,recoveryStage});
   }
  };
 }
