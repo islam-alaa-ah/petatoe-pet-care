@@ -65,7 +65,7 @@ function init(core){
    else if(r.status==="not_registered"&&r.observed===false)notice=en()?"No refund review operation is registered for this contract.":"لا توجد عملية مراجعة رد رصيد مسجلة لهذا العقد.";
    else notice=en()?"Refund review remains on hold; no money was sent.":"مراجعة رد الرصيد معلقة؛ لم يتم إرسال أي مبلغ.";
   }catch{if(current())notice=en()?"Refund review could not be verified.":"تعذر التحقق من مراجعة رد الرصيد."}
-  finally{if(current()){busy=false;render()}}
+  finally{if(owner===actor&&uid()===actor){busy=false;render()}}
  }
  async function pooledCreditAudit(){
   const requestView=view,actor=owner,seq=serial,ds=detailSerial,id=detailId;
