@@ -3,13 +3,13 @@
   "build": 185808,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "فواتير المبيعات — إجراءات المرتجعات",
-  "titleEn": "Sales invoices — return actions",
+  "title": "استكمال الإصدار والتجديد التلقائي",
+  "titleEn": "Automatic invoice authorization continuation",
   "notes": [
-    "قصر تعديل السجل على الحالات بدون فاتورة، وربط المرتجع بالمراجعة المعتمدة في دفترة دون إرسال تلقائي."
+    "استكمال تأكيد الموعد وطلب الإصدار المحفوظ تلقائيًا بعد تجديد التصريح، دون إنشاء طلب جديد أو إعادة إرسال غير مؤكدة."
   ],
   "notesEn": [
-    "Restrict edit to no-invoice rows; route verified linked returns to existing review without automatic dispatch."
+    "Continue the confirmed appointment and saved issue request after automatic authorization renewal; no new issue or uncertain resend."
   ],
-  "cacheToken": "petatoe-pwa-18-56-207-sales-return-actions"
+  "cacheToken": "petatoe-pwa-18-56-208-automatic-authorization"
 }
