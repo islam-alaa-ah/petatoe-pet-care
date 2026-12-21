@@ -1,5 +1,10 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.03 — ربط الخزن مثبت؛ طلب نشر 18.56.196؛ قرار الدفعات المقدمة
+آخر تحديث: 2026-12-21 الرياض | P10.03 — 18.56.196 منشور؛ قرار المعالجة الضريبية للدفعات المقدمة
+
+## P10.03 — 18.56.196 TREASURY_MAPPING_DEPLOYED / ADVANCE_TAX_DECISION_REQUIRED (2026-12-21)
+
+- GitHub Pages [50744269558](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50744269558) build/deploy/report-build-status completed/success for commit d27f5c48e85c6c5d34033eba26dd09dbf1309ebe, version 18.56.196/build185796. Supabase migration 20261221063339 p1003_contract_receipt_treasury_routes confirmed. P10_AUTHENTICATED_RECEIPT_ROUTES_PASS and P10_ROUTE_UI_TARGETED_PASS. No independent authenticated production browser test; no repeated prior regression matrix.
+- Decision required before further financial writes: ZATCA detailed e-invoicing guide section 8 pp41–44, advance payment invoice 386 for taxable supplies and subsequent settlement in invoice 388. Daftra official docs confirm separate advance invoices and distribution across multiple invoices: https://docs.daftra.com/tutorial/إضافة-دفعة-مقدمة/ and https://docs.daftra.com/tutorial/الدفعة-المقدمة-للفاتورة/ . No duplicate cash payment or tax, no assumed capability for issuing a 386 through current API. Must agree with owner/accountant how taxable contract advances are documented and how remaining balance is allocated; general customer credit preference unchanged pending this decision. First advance for unlinked customer requires verified customer matching/creation before the advance document. Financial/session invoice/dispatch gates remain closed; no real or fictitious financial transaction created. Local contract operation remains live. Continue from 18.56.196 and installed routes, not from prior candidate/preparation stages.
 
 ## P10.03 — RECEIPT_TREASURY_ROUTES_INSTALLED / VAT_ADVANCE_DECISION_REQUIRED (2026-12-21)
 
