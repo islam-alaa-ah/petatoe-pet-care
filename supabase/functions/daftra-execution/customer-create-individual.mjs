@@ -19,7 +19,7 @@ export function verifyCustomerContactFields(detail,expected){
  return Boolean(detail)&&Object.entries(expected).every(([key,value])=>key==="email"?canon(detail[key]).toLowerCase()===canon(value).toLowerCase():canon(detail[key])===canon(value));
 }
 
-export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,readCustomers,digest,step,sendOnce,readIndividual}){
+export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,readCustomers,digest,step,sendOnce,readIndividual,recoveryOnly=false}){
  const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0925D_INDIVIDUAL_CUSTOMER_CREATE",status:"HOLD",reason,dispatchAllowed:false,retryPostAllowed:false,...extra}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  return async(body,token)=>{
@@ -43,6 +43,7 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    const saved=await readScope(body.requestNumber,actor);if(String(saved?.linkedId)!==String(remote.id)||saved?.request?.customer_id!==a.request.customer_id)return out("CUSTOMER_LINK_READBACK_HOLD",200,{status:"RECOVERY_REQUIRED",remoteWrites:0});
     return out("CUSTOMER_RECOVERED_LINKED",200,{status:"LINKED",remoteWrites:0});
    }
+   if(recoveryOnly)return out("CUSTOMER_RECOVERY_MATCH_REQUIRED");
    if(review.reason!=="CUSTOMER_CREATION_REVIEW_READY"||review.verifiedCandidateCount!==0||review.phoneCandidateCount!==0||review.nameCandidateCount!==0)return out("CUSTOMER_DUPLICATE_HOLD");
    const primary=normalizeCustomerPhone(a.customer.phone)||normalizeCustomerPhone(a.customer.normalized_phone),secondary=normalizeCustomerPhone(a.customer.secondary_phone);
    const name=String(a.customer.customer_name??"").trim().replace(/\s+/gu," ");
