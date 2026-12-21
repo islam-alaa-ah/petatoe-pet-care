@@ -357,15 +357,16 @@ function init(core){
   input.id="p10ContractCustomerSearch";input.type="search";input.autocomplete="off";input.placeholder=loc("ابحث بالاسم أو رقم الجوال أو رقم العميل","Search by name, mobile or customer number");input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");input.setAttribute("aria-controls","p10ContractCustomerResults");input.required=true;
   results.id="p10ContractCustomerResults";results.setAttribute("role","listbox");
   const rows=cat.customers,selectedRow=rows.find(x=>x.id===p.customer_id);
-  if(picker&&selectedRow)input.value=picker.label(selectedRow);
+  if(selectedRow)input.value=picker?.label({...selectedRow,customer_name:selectedRow.customer_name??selectedRow.name})??selectedRow.name??"";
   const hide=()=>{results.classList.add("hidden");input.setAttribute("aria-expanded","false")};
   const translate=(key,fallback)=>window.PetatoeLocalization?.t?.(key)&&window.PetatoeLocalization.t(key)!=="["+key+"]"?window.PetatoeLocalization.t(key):({ "appointmentNew.customer.noMatches":loc("لا توجد نتائج مطابقة","No matching results."),"appointmentNew.customer.noPhone":loc("بدون جوال","No phone"),"appointmentNew.customer.noNumber":loc("بدون رقم عميل","No customer number"),"appointmentNew.customer.unnamed":loc("عميل","Customer")}[key]??fallback);
   const show=q=>{if(picker&&cat.customerSearchReady)picker.render(results,input,rows,q,translate)};
-  const selectCustomer=id=>{const c=rows.find(x=>x.id===id);if(!c||!allowed()||busy)return;const different=p.customer_id!==id;set("customer_id",id);if(different){set("neighborhood_id",c.neighborhood_id??"");set("map_url",c.google_maps_url??"")}hide();render()};
+  const selectCustomer=id=>{const c=rows.find(x=>x.id===id);if(!c||draft?.payload!==p||view!=="contractsNew"||!allowed()||busy)return;const different=p.customer_id!==id;set("customer_id",id);if(different){set("neighborhood_id",c.neighborhood_id??"");set("map_url",c.google_maps_url??"")}hide();render()};
   input.addEventListener("focus",()=>show(p.customer_id?"":input.value));
-  input.addEventListener("input",()=>{if(!allowed()||busy)return;const old=p.customer_id;if(old){set("customer_id","");set("neighborhood_id","");set("map_url","")}input.setCustomValidity("");show(input.value);const exact=picker?.exactPhone(rows,input.value);if(exact)selectCustomer(exact.id)});
+  input.addEventListener("input",()=>{if(!allowed()||busy)return;if(draft?.payload!==p||view!=="contractsNew")return;const old=p.customer_id;if(old){set("customer_id","");set("neighborhood_id","");set("map_url","")}input.setCustomValidity("");show(input.value);const exact=picker?.exactPhone(rows,input.value);if(exact)selectCustomer(exact.id)});
   results.addEventListener("click",e=>{const opt=e.target.closest("[data-installation-customer-id]");if(opt)selectCustomer(opt.dataset.installationCustomerId)});
-  combo.addEventListener("focusout",e=>{if(!combo.contains(e.relatedTarget))hide()});
+  results.addEventListener("mousedown",e=>{if(e.target.closest("[data-installation-customer-id]"))e.preventDefault()});
+  combo.addEventListener("focusout",e=>{if(e.relatedTarget&&!combo.contains(e.relatedTarget))hide();else if(!e.relatedTarget)setTimeout(()=>{if(!combo.contains(document.activeElement))hide()},150)});
   input.addEventListener("keydown",e=>{if(e.key==="Escape"){hide();return}if(e.key==="ArrowDown"&&!results.classList.contains("hidden")){e.preventDefault();results.querySelector("button")?.focus()}if(e.key==="Enter"&&!results.classList.contains("hidden")){const matches=picker?.matches(rows,input.value)??[];if(matches.length===1){e.preventDefault();selectCustomer(matches[0].id)}}});
   combo.append(input,results);label.append(title,combo);
   if(!picker||!cat.customerSearchReady){input.disabled=true;label.append(el("small",loc("تعذر تحميل بحث العملاء، أعد المحاولة.","Customer search unavailable. Retry.")),button(t("reload"),()=>reloadContractCustomers(true)))}
@@ -471,7 +472,7 @@ function init(core){
   const footer=el("footer",undefined,"p10-wfooter"),nav=el("div",undefined,"p10-wfootnav"),forward=el("div",undefined,"p10-wfootnext");
   const back=button(step>0?loc("السابق: ","Back: ")+steps[step-1]:t("back"),()=>{step--;render()});back.disabled=step===0||busy||Boolean(draft.approval);
   const saveBtn=button(t("save"),save);saveBtn.disabled=busy||Boolean(draft.approval);nav.append(back,button(t("cancel"),close),saveBtn);
-  const next=button(loc("التالي: ","Next: ")+(steps[step+1]??""),()=>{if(step>=5)return;if(step===0&&!p.customer_id)throw Error(en()?"Select a customer from the search results.":"اختر العميل من نتائج البحث أولًا.");step++;if(step===4){calendar=true;calMode="month";calAnchor=p.sessions[0]?.date??p.start_date;calTeam="";return loadCalendar()}render()},true);next.disabled=step>=5||busy||Boolean(draft.approval);
+  const next=button(loc("التالي: ","Next: ")+(steps[step+1]??""),()=>{if(step>=5)return;if(step===0&&(!p.customer_id||!cat.customers.some(c=>c.id===p.customer_id)))throw Error(en()?"Select a customer from the search results.":"اختر العميل من نتائج البحث أولًا.");step++;if(step===4){calendar=true;calMode="month";calAnchor=p.sessions[0]?.date??p.start_date;calTeam="";return loadCalendar()}render()},true);next.disabled=step>=5||busy||Boolean(draft.approval);
   forward.append(el("span",loc("الخطوة ","Step ")+(step+1)+loc(" من 7"," of 7"),"p10-wmuted"));if(approve)forward.append(approve);else if(step<5)forward.append(next);
   if(step<6){footer.append(nav,forward);shell.append(footer)}
 
