@@ -1,15 +1,15 @@
 {
-  "version": "18.56.204",
-  "build": 185804,
+  "version": "18.56.205",
+  "build": 185805,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — معالج سبع مراحل ومراجعة الرصيد",
-  "titleEn": "Contracts — seven-step wizard and balance review",
+  "title": "العقود — شاشة أساسية واختيار العميل الموحد",
+  "titleEn": "Contracts — inline workspace and shared customer picker",
   "notes": [
-    "إعادة بناء معالج العقد وفق المرجع البصري، خطة الدفعات المتبقية، ومراجعة حد رد الرصيد من كشف حساب العميل والمستندات المطابقة دون صرف آلي."
+    "إلغاء النافذة المنبثقة لمعالج العقد وإعادة استخدام بحث عميل الموعد بالاسم والجوال ورقم العميل ونموذج إضافة العملاء الحالي."
   ],
   "notesEn": [
-    "Seven-step contract wizard, planned remaining installments, and a proposed refund ceiling based on ledger and matched documents; no automatic payout."
+    "Remove the contract wizard overlay, reuse appointment customer search by name, phone and number, and the existing customer creation dialog."
   ],
-  "cacheToken": "petatoe-pwa-18-56-204-contract-wizard-reference"
+  "cacheToken": "petatoe-pwa-18-56-205-inline-customer-picker"
 }
