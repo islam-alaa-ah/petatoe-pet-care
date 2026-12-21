@@ -1,15 +1,15 @@
 {
-  "version": "18.56.210",
-  "build": 185810,
+  "version": "18.56.211",
+  "build": 185811,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "ربط المرتجع بمعرف الفاتورة",
-  "titleEn": "Exact linked invoice return lookup",
+  "title": "التحصيل الجديد بعد المرتجع",
+  "titleEn": "Replacement invoice collection draft",
   "notes": [
-    "إظهار المرتجع للفواتير المرتبطة المثبتة عبر معرف الفاتورة المحلي بدل رقم الطلب النصي أو حد أحدث 50 فاتورة."
+    "إعادة إتاحة إدخال مبلغ وطريقة التحصيل الجديد بعد مرتجع مثبت بالكامل، مع الحفاظ على إيصالات الأصل ومنع الحجز عند تغير حالة الدورة."
   ],
   "notesEn": [
-    "Show verified linked returns using the exact local invoice ID rather than a text request number or the latest 50 invoices."
+    "Restore collection amount and method entry after a fully verified return, preserving original receipts and requiring replacement-state readback before handoff."
   ],
-  "cacheToken": "petatoe-pwa-18-56-210-exact-return-lookup"
+  "cacheToken": "petatoe-pwa-18-56-211-replacement-collection"
 }
