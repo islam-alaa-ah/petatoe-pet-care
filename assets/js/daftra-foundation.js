@@ -173,7 +173,7 @@
   const warehouseDetailCache=new Map(),warehouseWorkflowCache=new Map();let warehouseDetailBusy=null,warehouseDetailSerial=0,warehouseWorkflowBusy=false,warehouseWorkflowSerial=0;
   let warehouseActive=false,warehouseOwner=null,warehouseSeq=0,warehouseRows=null,warehouseBusy=false,warehouseOffset=0,warehouseError=false;
   const warehouseAuth=()=>window.CustomerAuth?.getState?.();
-  const warehouseCan=()=>Boolean(identity()&&warehouseAuth()?.profile?.role==='super_admin'&&window.PermissionEngine?.can?.(warehouseScreen,'view')&&!warehouseAuth()?.offline);
+  const warehouseCan=()=>Boolean(identity()&&window.PermissionEngine?.can?.(warehouseScreen,'view')&&!warehouseAuth()?.offline);
   const warehouseCurrent=(seq,owner)=>warehouseActive&&warehouseSeq===seq&&warehouseOwner===owner&&identity()===owner&&warehouseCan();
   const warehouseClear=()=>{warehouseSeq++;warehouseDetailSerial++;warehouseWorkflowSerial++;warehouseDetailCache.clear();warehouseWorkflowCache.clear();warehouseDetailBusy=null;warehouseWorkflowBusy=false;warehouseRows=null;warehouseBusy=false;warehouseError=false;warehouseOffset=0;};
   const warehouseValidRow=r=>r&&typeof r.invoiceNumber==='string'&&/^[A-Za-z0-9/_-]{1,64}$/.test(r.invoiceNumber)&&typeof r.remoteInvoice==='string'&&/^[1-9][0-9]{0,14}$/.test(r.remoteInvoice)&&['2','3'].includes(r.storeId)&&['pending','review_required','posted_verified'].includes(r.dispatchState)&&Array.isArray(r.lines)&&r.lines.length>=1&&r.lines.length<=100&&r.lines.every(l=>l&&typeof l.name==='string'&&/^[1-9][0-9]{0,14}$/.test(l.productId)&&Number.isSafeInteger(l.quantity)&&l.quantity>0);
@@ -212,12 +212,14 @@
       if(b.stores.some(s=>s.available===null))item.append(node('p',tr('المتاح بعد الحجوزات غير مثبت؛ لا يُعتمد تحويل أو صرف من هذه الأرقام وحدها.','Available after reservations is unverified; these figures alone cannot authorize transfer or dispatch.')));card.append(item);
     }
   }
-  const warehouseEdit=()=>warehouseCan()&&window.PermissionEngine?.can?.(warehouseScreen,'edit')===true;
+  const warehousePermit=(screen,action)=>window.PermissionEngine?.can?.(screen,'view')===true&&window.PermissionEngine?.can?.(screen,action)===true;
+  const warehouseActionAllowed=action=>warehouseCan()&&(action==='warehouse_workflow'||(['warehouse_request_transfer','warehouse_request_dispatch'].includes(action)?warehousePermit('daftraStockRequest','add'):['warehouse_approve_action','warehouse_cancel_action','warehouse_create_transfer'].includes(action)?warehousePermit('daftraStockApprove','edit'):['warehouse_verify_transfer','warehouse_verify_dispatch'].includes(action)?warehousePermit('daftraStockReceive','edit'):false));
+  const warehouseEdit=()=>['warehouse_request_dispatch','warehouse_approve_action','warehouse_verify_dispatch'].some(warehouseActionAllowed);
   const warehouseActionValid=(a,r)=>a&&warehouseIssueId(a.id)&&['transfer','dispatch'].includes(a.kind)&&['requested','approved','verified','cancelled'].includes(a.state)&&a.plan?.destinationStore===r.storeId&&/^\d{1,15}$/.test(a.plan.requisitionId??'')&&(a.kind==='dispatch'||(['1','2','3'].includes(a.plan.sourceStore)&&a.plan.sourceStore!==r.storeId&&a.reference==='PETATOE-TRANSFER-'+a.id&&Array.isArray(a.plan.lines)&&a.plan.lines.length>=1&&a.plan.lines.length<=100&&a.plan.lines.every(l=>r.lines.some(x=>x.productId===l.productId&&l.quantity<=x.quantity)&&Number.isSafeInteger(l.quantity)&&l.quantity>0)));
   async function warehouseWorkflowRun(r,action,extra={}){
-    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy||warehouseDetailBusy||warehouseWorkflowBusy||!warehouseIssueId(r.issueId)||!warehouseRows?.includes(r)||action!=='warehouse_workflow'&&!warehouseEdit())return;
+    if(!warehouseActive||!warehouseCan()||warehouseOwner!==identity()||warehouseBusy||warehouseDetailBusy||warehouseWorkflowBusy||!warehouseIssueId(r.issueId)||!warehouseRows?.includes(r)||!warehouseActionAllowed(action))return;
     const seq=warehouseSeq,owner=warehouseOwner,serial=++warehouseWorkflowSerial;warehouseWorkflowBusy=true;warehouseRender();
-    const current=()=>warehouseCurrent(seq,owner)&&serial===warehouseWorkflowSerial&&(action==='warehouse_workflow'||warehouseEdit());
+    const current=()=>warehouseCurrent(seq,owner)&&serial===warehouseWorkflowSerial&&warehouseActionAllowed(action);
     try{
       if(action==='warehouse_approve_action'||action==='warehouse_create_transfer'){
         const approve=window.DaftraInvoiceWorkspace?.confirm;
@@ -240,7 +242,7 @@
   function warehouseWorkflowRender(card,r){
     if(!warehouseIssueId(r.issueId))return;
     const wrap=node('div',undefined,'daftra-settings-actions'),busy=warehouseWorkflowBusy||!!warehouseDetailBusy;
-    const button=(label,action,extra={},disabled=false)=>{const b=node('button',label,'secondary-btn');b.type='button';b.disabled=busy||disabled;b.addEventListener('click',()=>warehouseWorkflowRun(r,action,extra));return b;};
+    const button=(label,action,extra={},disabled=false)=>{const b=node('button',label,'secondary-btn');b.type='button';b.hidden=!warehouseActionAllowed(action);b.disabled=busy||disabled||b.hidden;b.addEventListener('click',()=>warehouseWorkflowRun(r,action,extra));return b;};
     wrap.append(button(tr('إجراءات الصرف والتحويل','Dispatch and transfer workflow'),'warehouse_workflow'));card.append(wrap);
     const result=warehouseWorkflowCache.get(r.issueId);if(!result)return;
     if(result.error)card.append(node('p',tr('لم يكتمل الإجراء المحلي أو التحقق. أعد قراءة الحالة؛ لا تكرر أي حركة في دفترة.','Local action or verification did not complete. Refresh state; do not repeat a Daftra movement.'),'daftra-settings-status'));
