@@ -542,7 +542,7 @@
   }
 
   function p09ReplacementDraftAllowed(w,d=w?.receiptEvidence){
-    return Boolean(w&&p0931ValidateReceiptRead(d)&&d.state==='replacement_draft'&&w.route==='invoice'&&w.mode.policy.kind!=='contract_credit'&&!w.pendingReceipts.length&&!w.receiptUncertain);
+    return Boolean(w&&p0931ValidateReceiptRead(d)&&d.state==='replacement_draft'&&['invoice','no'].includes(w.route)&&w.mode.policy.kind!=='contract_credit'&&!w.pendingReceipts.length&&!w.receiptUncertain);
   }
   function p09ReplacementReadback(d,prior,amount,method){
     return p0931ValidateReceiptRead(d)&&d.state==='replacement_draft'&&d.cycleId===prior?.cycleId&&moneyCents(d.total)===moneyCents(amount)&&normalizePaymentMethod(d.method||'')===normalizePaymentMethod(method||'');
@@ -682,7 +682,7 @@
     if(d?.state==='replacement_draft'){
       const editable=p09ReplacementDraftAllowed(w,d)&&!w.busy&&p09ReviewAllowed()&&can('edit','installationExecution');
       $('installationQuantityAmountCollected').readOnly=!editable;$('installationQuantityPaymentMethod').disabled=!editable;
-      box.append(p0931El('p','field-hint',tr('تم عكس الفاتورة الأصلية والتحصيل المثبت. سجّل مبلغ التحصيل الجديد وطريقته حسب العملية الفعلية؛ سيتم إثباته عند تأكيد الفاتورة البديلة، دون إعادة استخدام الإيصالات السابقة.','The original invoice and verified collection were reversed. Enter the new actual collection amount and method; it will be recorded on replacement confirmation without reusing prior receipts.')));return;
+      box.append(p0931El('p','field-hint',tr('تم عكس الفاتورة الأصلية والتحصيل المثبت. سجّل التحصيل الجديد حسب العملية الفعلية، واختر تأكيد الموعد بفاتورة جديدة أو بدون فاتورة. لن يعاد استخدام الإيصالات السابقة.','The original invoice and verified collection were reversed. Enter the new actual collection and confirm with a new invoice or without an invoice. Previous receipts will not be reused.')));return;
     }
     if(!d||d.state==='review_required'){if(w.route==='invoice'){$('installationQuantityAmountCollected').readOnly=true;$('installationQuantityPaymentMethod').disabled=true;}box.append(p0931El('p','field-hint',tr('سجل التحصيل يحتاج مراجعة؛ لا يتم إنشاء إيصال من المبلغ الإجمالي وحده.','Receipt history requires review; no receipt is created from the total alone.')));return}
     if(d.state==='uncollected'){box.append(p0931El('p','field-hint',tr('لا توجد إيصالات قبض مثبتة حتى الآن.','No verified collection receipts yet.')));p0931PaintNewReceipts(w,box);return}
