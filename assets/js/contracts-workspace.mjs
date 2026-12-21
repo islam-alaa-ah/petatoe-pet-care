@@ -188,9 +188,10 @@ function init(core){
    a.append(el("p",(en()?"Proposed refund: ":"مبلغ الرد المقترح: ")+r.amount+" SAR"),el("p",(en()?"Review date: ":"تاريخ المراجعة: ")+r.date),el("p",r.state==="stale_review"?(en()?"Original review closed; withdraw this draft before a new review.":"أُغلقت المراجعة الأصلية؛ اسحب هذا الطلب قبل مراجعة جديدة."):(en()?"Awaiting verified balance; payout disabled.":"بانتظار إثبات الرصيد؛ الصرف غير متاح.")));
    const b=button(en()?"Withdraw local draft":"سحب الطلب المحلي",()=>refundDraftAction("withdraw",r.reviewId));b.disabled=busy||Boolean(pendingChange);a.append(b);return a;
   }
+  if(r.state==="review_withdrawn"&&open?.id===r.reviewId){a.append(el("p",en()?"This local draft was withdrawn. Close the original settlement review before opening a new one.":"تم سحب هذا الطلب المحلي. أغلق مراجعة التسوية الأصلية قبل فتح مراجعة جديدة."));return a}
   if(!open||!["cancel","amend"].includes(open.kind)){a.append(el("p",en()?"Open a cancellation or amendment review first.":"افتح مراجعة إلغاء أو تعديل أولًا."));return a}
   const form={amount:"",method:"",treasury_label:""};
-  a.append(field(en()?"Proposed amount (SAR)":"المبلغ المقترح (ريال)",form.amount,v=>form.amount=v,"number"),receiptRouteFields(form));
+  const routeFields=receiptRouteFields(form);a.append(field(en()?"Proposed amount (SAR)":"المبلغ المقترح (ريال)",form.amount,v=>form.amount=v,"number"),routeFields.method,routeFields.treasury);
   const b=button(en()?"Register local review":"تسجيل طلب مراجعة محلي",()=>refundDraftAction("register",open.id,form),true);b.disabled=busy||Boolean(pendingChange);a.append(b);return a;
  }
  async function change(kind,input,confirmLabel){
