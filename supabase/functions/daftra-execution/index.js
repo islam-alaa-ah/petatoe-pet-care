@@ -303,7 +303,9 @@ const refundReviewHandler=createRefundReviewHandler({
  authenticate:authenticateGeneral,
  readScope:(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0913_execution_port",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_action:"audit",p_revision:revision}});},
  transportFor:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}),
- auditOriginal:async(body,token)=>(await auditHandler({action:"audit",issueId:body.issueId,revision:body.revision},token)).data
+ auditOriginal:async(body,token)=>(await auditHandler({action:"audit",issueId:body.issueId,revision:body.revision},token)).data,
+  coverage:(actor,issue,revision)=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0915_dispatch_coverage",{token:"Bearer "+service,key:service,body:{p_actor:actor,p_issue:issue,p_revision:revision}});},
+  usernameDigest:async()=>{const name=env("DAFTRA_OAUTH_USERNAME");if(!name)return "";return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name.trim().toLowerCase()))),b=>b.toString(16).padStart(2,"0")).join("");}
 });
 const refundExecutionHandler=createRefundExecutionHandler({
  authenticate:authenticateGeneral,
