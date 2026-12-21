@@ -332,6 +332,50 @@ function init(core){
   for(const s of d.sessions.filter(x=>x.unstarted)){const ck=el("input");ck.type="checkbox";ck.addEventListener("change",()=>{if(ck.checked)rows.set(s.id,JSON.parse(JSON.stringify(s.snapshot)));else rows.delete(s.id);rebuild()});const label=el("label");label.append(ck,el("span",t("sessions")+" "+s.ordinal));a.append(label)}
   a.append(editor,summary,submit);calcValue();return a;
  }
+ // Use the same customer search renderer and exact-phone selection as appointments.
+ async function contractCustomerRows(catalog,force=false){
+  const base=catalog.customers;if(!Array.isArray(base))throw Error("P10_CUSTOMER_CATALOG_HOLD");
+  const rows=await window.CustomersService.listCustomers({force});
+  if(!Array.isArray(rows))throw Error("P10_CUSTOMER_SEARCH_READBACK");
+  const byId=new Map(rows.map(r=>[String(r.id),r]));
+  return base.map(c=>{const r=byId.get(String(c.id));return {...c,customer_name:c.name,phone:r?.phone??"",customer_number:r?.customerNumber??"",google_maps_url:r?.googleMapsUrl??""}});
+ }
+ async function reloadContractCustomers(force=false){
+  const d=draft,actor=owner,n=serial;
+  const current=()=>draft===d&&view==="contractsNew"&&actor===owner&&actor===uid()&&serial===n&&allowed();
+  try{
+   const next=await rpc("p10_contract_catalog");
+   const rows=await contractCustomerRows(next,force);
+   if(!current())return;
+   cat.customers=rows;cat.customerSearchReady=true;render();
+  }catch(e){if(current()){notice=(en()?"Unable to refresh customers: ":"تعذر تحديث العملاء: ")+String(e.message);render()}}
+ }
+ function contractCustomerPicker(p){
+  const picker=window.PetatoeAppointmentCustomerPicker,loc=(ar,eng)=>en()?eng:ar;
+  const label=el("div",undefined,"p10-field installation-customer-search-field"),title=el("label",loc("اسم العميل *","Customer name *"));title.htmlFor="p10ContractCustomerSearch";
+  const combo=el("div",undefined,"installation-customer-combobox"),input=el("input"),results=el("div",undefined,"installation-customer-results hidden");
+  input.id="p10ContractCustomerSearch";input.type="search";input.autocomplete="off";input.placeholder=loc("ابحث بالاسم أو رقم الجوال أو رقم العميل","Search by name, mobile or customer number");input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");input.setAttribute("aria-controls","p10ContractCustomerResults");input.required=true;
+  results.id="p10ContractCustomerResults";results.setAttribute("role","listbox");
+  const rows=cat.customers,selectedRow=rows.find(x=>x.id===p.customer_id);
+  if(selectedRow)input.value=picker?.label({...selectedRow,customer_name:selectedRow.customer_name??selectedRow.name})??selectedRow.name??"";
+  const hide=()=>{results.classList.add("hidden");input.setAttribute("aria-expanded","false")};
+  const translate=(key,fallback)=>window.PetatoeLocalization?.t?.(key)&&window.PetatoeLocalization.t(key)!=="["+key+"]"?window.PetatoeLocalization.t(key):({ "appointmentNew.customer.noMatches":loc("لا توجد نتائج مطابقة","No matching results."),"appointmentNew.customer.noPhone":loc("بدون جوال","No phone"),"appointmentNew.customer.noNumber":loc("بدون رقم عميل","No customer number"),"appointmentNew.customer.unnamed":loc("عميل","Customer")}[key]??fallback);
+  const show=q=>{if(picker&&cat.customerSearchReady)picker.render(results,input,rows,q,translate)};
+  const selectCustomer=id=>{const c=rows.find(x=>x.id===id);if(!c||draft?.payload!==p||view!=="contractsNew"||!allowed()||busy)return;const different=p.customer_id!==id;set("customer_id",id);if(different){set("neighborhood_id",c.neighborhood_id??"");set("map_url",c.google_maps_url??"")}hide();render()};
+  input.addEventListener("focus",()=>show(p.customer_id?"":input.value));
+  input.addEventListener("input",()=>{if(!allowed()||busy)return;if(draft?.payload!==p||view!=="contractsNew")return;const old=p.customer_id;if(old){set("customer_id","");set("neighborhood_id","");set("map_url","")}input.setCustomValidity("");show(input.value);const exact=picker?.exactPhone(rows,input.value);if(exact)selectCustomer(exact.id)});
+  results.addEventListener("click",e=>{const opt=e.target.closest("[data-installation-customer-id]");if(opt)selectCustomer(opt.dataset.installationCustomerId)});
+  results.addEventListener("mousedown",e=>{if(e.target.closest("[data-installation-customer-id]"))e.preventDefault()});
+  combo.addEventListener("focusout",e=>{if(e.relatedTarget&&!combo.contains(e.relatedTarget))hide();else if(!e.relatedTarget)setTimeout(()=>{if(!combo.contains(document.activeElement))hide()},150)});
+  input.addEventListener("keydown",e=>{if(e.key==="Escape"){hide();return}if(e.key==="ArrowDown"&&!results.classList.contains("hidden")){e.preventDefault();results.querySelector("button")?.focus()}if(e.key==="Enter"&&!results.classList.contains("hidden")){const matches=picker?.matches(rows,input.value)??[];if(matches.length===1){e.preventDefault();selectCustomer(matches[0].id)}}});
+  combo.append(input,results);label.append(title,combo);
+  if(!picker||!cat.customerSearchReady){input.disabled=true;label.append(el("small",loc("تعذر تحميل بحث العملاء، أعد المحاولة.","Customer search unavailable. Retry.")),button(t("reload"),()=>reloadContractCustomers(true)))}
+  if(window.CustomerPermissions?.requireAction?.("customers","add",{silent:true})&&window.CustomerPermissions?.requireAction?.("customers","edit",{silent:true})){
+   const add=button(loc("إضافة عميل جديد +","Add new customer +"),()=>{if(!allowed()||busy||navigator.onLine===false)return;const dialog=document.getElementById("customerDialog"),trigger=document.getElementById("addCustomerBtn");if(!dialog||!trigger||dialog.open)throw Error("P10_CUSTOMER_DIALOG_HOLD");const d=draft,actor=owner;trigger.click();if(!dialog.open)throw Error("P10_CUSTOMER_DIALOG_HOLD");dialog.addEventListener("close",()=>{if(view==="contractsNew"&&draft===d&&actor===owner&&actor===uid()&&allowed())void reloadContractCustomers(true)},{once:true})});
+   label.append(add);
+  }
+  return label;
+ }
  function wizard(h){
   if(!draft)fresh();const p=draft.payload,loc=(ar,enText)=>en()?enText:ar;
   const steps=[loc("بيانات العقد","Contract details"),loc("السداد والتحصيل","Payment & receipts"),t("step3"),loc("آلية الجدولة","Scheduling"),loc("مواعيد الجلسات","Session dates"),loc("المراجعة النهائية","Final review"),loc("نتيجة الإنشاء","Result")];
@@ -347,18 +391,15 @@ function init(core){
   const rerender=()=>{changed();render()};
   const blank=()=>({date:p.start_date,time:"12:00",team_id:"",car_id:"",duration:60,discount:"0.00",services:[],animals:[]});
   const close=()=>{if(draft.dirty&&!draft.approval&&!window.confirm(loc("الخروج دون حفظ التعديلات؟","Leave without saving changes?")))return;go("contractsList")};
-  const backdrop=el("div",undefined,"p10-wbackdrop");backdrop.setAttribute("aria-hidden","true");h.append(backdrop);
-  const shell=el("section",undefined,"p10-wizard"),header=el("header",undefined,"p10-wheader"),head=el("div");const heading=el("h2",t("contractsNew"));heading.id="p10-wizard-title";head.append(heading,el("p",steps[step]??steps[0]));shell.setAttribute("role","dialog");shell.setAttribute("aria-modal","true");shell.setAttribute("aria-labelledby",heading.id);const x=button("×",close);x.className+=" p10-wclose";x.setAttribute("aria-label",loc("إغلاق","Close"));header.append(head,x);shell.append(header);
-  shell.addEventListener("keydown",e=>{if(e.key==="Escape"&&!busy){e.preventDefault();close();return}if(e.key!=="Tab")return;const nodes=[...shell.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(q=>q.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
+  const shell=el("section",undefined,"p10-wizard"),header=el("header",undefined,"p10-wheader"),head=el("div");
+  const heading=el("h2",steps[step]??steps[0]);heading.id="p10-wizard-title";head.append(heading);shell.setAttribute("aria-labelledby",heading.id);header.append(head);shell.append(header);
   const progress=el("nav",undefined,"p10-wprogress");progress.setAttribute("aria-label",loc("خطوات إنشاء العقد","Contract creation steps"));
   for(let i=0;i<7;i++){const item=el("div",undefined,"p10-wstep"+(i===step?" is-current":i<step?" is-done":""));if(i===step)item.setAttribute("aria-current","step");item.append(el("span",i<step?"✓":i+1,"p10-wnum"),el("strong",steps[i]));progress.append(item)}shell.append(progress);
   const body=el("div",undefined,"p10-wbody");shell.append(body);h.append(shell);
   let approve=null;
   if(step===0){
-   const c=card(loc("بيانات العميل","Customer details")),customers=opts(cat.customers),chooser=sel(t("customer"),p.customer_id,customers,v=>{set("customer_id",v);const a=cat.customers.find(x=>x.id===v);if(a?.neighborhood_id)set("neighborhood_id",a.neighborhood_id)}),select=chooser.querySelector("select");
-   const search=field(loc("البحث باسم العميل","Search customer name"),draft.customerSearch??"",v=>{draft.customerSearch=v;const value=p.customer_id,needle=v.trim().toLocaleLowerCase();select.replaceChildren();const empty=el("option",t("none"));empty.value="";select.append(empty);for(const o of customers.filter(o=>o.value===value||o.label.toLocaleLowerCase().includes(needle))){const z=el("option",o.label);z.value=o.value;select.append(z)}select.value=value});
-   search.querySelector("input").placeholder=loc("ابحث باسم العميل","Search customer name");c.append(search,chooser);
-   const cust=cat.customers.find(x=>x.id===p.customer_id);if(cust)c.append(el("div",cust.name,"p10-wclient"));
+   const c=card(loc("بيانات العميل","Customer details"),contractCustomerPicker(p));
+   const cust=cat.customers.find(x=>x.id===p.customer_id);if(cust){const details=el("div",undefined,"p10-wclient");details.append(el("strong",cust.name),el("small",[cust.phone,cust.customer_number].filter(Boolean).join(" — ")));c.append(details)}
    const b=card(loc("بيانات العقد","Contract details"));
    const readonly=field(loc("رقم العقد","Contract number"),loc("يولد عند الاعتماد","Generated on approval"),()=>{});readonly.querySelector("input").readOnly=true;
    const st=field(loc("حالة العقد","Status"),loc("مسودة","Draft"),()=>{});st.querySelector("input").readOnly=true;
@@ -431,10 +472,10 @@ function init(core){
   const footer=el("footer",undefined,"p10-wfooter"),nav=el("div",undefined,"p10-wfootnav"),forward=el("div",undefined,"p10-wfootnext");
   const back=button(step>0?loc("السابق: ","Back: ")+steps[step-1]:t("back"),()=>{step--;render()});back.disabled=step===0||busy||Boolean(draft.approval);
   const saveBtn=button(t("save"),save);saveBtn.disabled=busy||Boolean(draft.approval);nav.append(back,button(t("cancel"),close),saveBtn);
-  const next=button(loc("التالي: ","Next: ")+(steps[step+1]??""),()=>{if(step>=5)return;step++;if(step===4){calendar=true;calMode="month";calAnchor=p.sessions[0]?.date??p.start_date;calTeam="";return loadCalendar()}render()},true);next.disabled=step>=5||busy||Boolean(draft.approval);
+  const next=button(loc("التالي: ","Next: ")+(steps[step+1]??""),()=>{if(step>=5)return;if(step===0&&(!p.customer_id||!cat.customers.some(c=>c.id===p.customer_id)))throw Error(en()?"Select a customer from the search results.":"اختر العميل من نتائج البحث أولًا.");step++;if(step===4){calendar=true;calMode="month";calAnchor=p.sessions[0]?.date??p.start_date;calTeam="";return loadCalendar()}render()},true);next.disabled=step>=5||busy||Boolean(draft.approval);
   forward.append(el("span",loc("الخطوة ","Step ")+(step+1)+loc(" من 7"," of 7"),"p10-wmuted"));if(approve)forward.append(approve);else if(step<5)forward.append(next);
   if(step<6){footer.append(nav,forward);shell.append(footer)}
-  queueMicrotask(()=>{if(shell.isConnected&&!shell.contains(document.activeElement)&&!busy)x.focus()});
+
  }
  function render(){
   const h=root();if(!h)return;h.replaceChildren();
@@ -456,10 +497,10 @@ function init(core){
  if(view==="contractsReports"){const c=admin.counts;h.append(row(card(t("contracts"),el("strong",c.contracts)),card(t("sessions"),el("strong",c.sessions)),card(t("completed"),el("strong",c.completed)),card(t("contracted"),el("strong",c.contracted_value+" SAR"))),el("p",t("receiptHold")))}
  if(["contractsReceipts","contractsRenewals","contractsSettlements"].includes(view)){contractPicker(h);detailPanel(h,view)}
  if(view==="contractsSettings"){h.append(card(t("contractsSettings"),el("p",t("bookingGate")+": "+t(data.booking_ready===true?"gateOn":"gateOff")),el("p",t("financialGate")+": "+t(data.financial_ready===true?"gateOn":"gateOff")),el("p",t("role")+": "+t("adminRole")),button(t("reload"),()=>activate(view))))}
- if(view==="contractsNew")wizard(h);if(busy)h.querySelectorAll("input,select,button").forEach(x=>x.disabled=true);else if(pendingChange&&["contractsList","contractsReceipts","contractsRenewals","contractsSettlements"].includes(view)){h.querySelectorAll("button,input,select").forEach(x=>x.disabled=true);h.append(button(t("pendingAction"),()=>sendChange(pendingChange),true))}
+ if(view==="contractsNew")wizard(h);if(busy)h.querySelectorAll("input,select,textarea,button").forEach(x=>x.disabled=true);else if(pendingChange&&["contractsList","contractsReceipts","contractsRenewals","contractsSettlements"].includes(view)){h.querySelectorAll("button,input,select").forEach(x=>x.disabled=true);h.append(button(t("pendingAction"),()=>sendChange(pendingChange),true))}
  }
  function translate(){document.querySelectorAll("[data-p10-nav]").forEach(e=>e.textContent=t(e.dataset.p10Nav));if(keys.has(view)){const title=document.getElementById("pageTitle");if(title)title.textContent=t(view)}}
- async function activate(k){const n=++serial;const oldView=view;view=k;if(oldView!==k&&!pendingChange){detail=null;detailId="";dueRows=null;finance=null;detailSerial++}if(owner!==uid()){reset();owner=uid()}translate();if(!keys.has(k))return;if(!allowed()){render();return}data=cat=admin=null;calData=null;calSeq++;calTeam="";if(k==="contractsSessions"){calAnchor=serviceToday();await loadCalendar();return}render();try{const [a,b,c,alerts]=await Promise.all([rpc("p10_contract_workspace"),rpc("p10_contract_catalog"),rpc("p10_contract_admin_read"),k==="contractsDashboard"?rpc("p10_contract_alerts",{p_days:14}):Promise.resolve(null)]);if(n!==serial||owner!==uid()||!allowed())return;if(!Array.isArray(a?.drafts)||!Array.isArray(a?.contracts)||!Array.isArray(b?.services)||!Array.isArray(b?.receipt_routes)||new Set(b.receipt_routes.map(r=>r?.method)).size!==b.receipt_routes.length||b.receipt_routes.some(r=>!["cash","bank","card","online","cheque"].includes(r?.method)||typeof r.treasury_label!=="string"||!r.treasury_label.trim()))throw Error("P10_READBACK");if(!Array.isArray(c?.templates)||!Array.isArray(c?.sessions)||!c?.counts)throw Error("P10_ADMIN_READBACK");if(k==="contractsDashboard"&&!Array.isArray(alerts?.alerts))throw Error("P10_ALERTS_READBACK");data=a;cat=b;admin={...c,alerts};render()}catch(e){if(n===serial){const h=root();h.replaceChildren(el("p",e.message),button(t("reload"),()=>activate(k)))}}}
+ async function activate(k){const n=++serial;const oldView=view;view=k;if(oldView!==k&&!pendingChange){detail=null;detailId="";dueRows=null;finance=null;detailSerial++}if(owner!==uid()){reset();owner=uid()}translate();if(!keys.has(k))return;if(!allowed()){render();return}data=cat=admin=null;calData=null;calSeq++;calTeam="";if(k==="contractsSessions"){calAnchor=serviceToday();await loadCalendar();return}render();try{const [a,b,c,alerts]=await Promise.all([rpc("p10_contract_workspace"),rpc("p10_contract_catalog"),rpc("p10_contract_admin_read"),k==="contractsDashboard"?rpc("p10_contract_alerts",{p_days:14}):Promise.resolve(null)]);if(n!==serial||owner!==uid()||!allowed())return;if(!Array.isArray(a?.drafts)||!Array.isArray(a?.contracts)||!Array.isArray(b?.services)||!Array.isArray(b?.receipt_routes)||new Set(b.receipt_routes.map(r=>r?.method)).size!==b.receipt_routes.length||b.receipt_routes.some(r=>!["cash","bank","card","online","cheque"].includes(r?.method)||typeof r.treasury_label!=="string"||!r.treasury_label.trim()))throw Error("P10_READBACK");if(!Array.isArray(c?.templates)||!Array.isArray(c?.sessions)||!c?.counts)throw Error("P10_ADMIN_READBACK");if(k==="contractsDashboard"&&!Array.isArray(alerts?.alerts))throw Error("P10_ALERTS_READBACK");if(k==="contractsNew"){try{b.customers=await contractCustomerRows(b);b.customerSearchReady=true}catch{b.customerSearchReady=false}if(n!==serial||owner!==uid()||!allowed())return}data=a;cat=b;admin={...c,alerts};render()}catch(e){if(n===serial){const h=root();h.replaceChildren(el("p",e.message),button(t("reload"),()=>activate(k)))}}}
  window.addEventListener("kyum-view-changed",e=>void activate(e.detail?.view??""));window.addEventListener("kyum-permissions-refreshed",()=>{if(owner!==uid()){reset();owner=uid()}calData=null;calSeq++;if(keys.has(view))void activate(view)});
  new MutationObserver(()=>{translate();if(keys.has(view))render()}).observe(document.documentElement,{attributes:true,attributeFilter:["lang","dir"]});translate();const current=window.KYUMNavigation?.current?.();if(keys.has(current))void activate(current);
 }
