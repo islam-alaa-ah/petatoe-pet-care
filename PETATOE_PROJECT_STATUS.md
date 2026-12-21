@@ -1,5 +1,11 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.03 — قاعدة التجهيز مثبتة؛ طلب نشر 18.56.194 ببوابات مغلقة
+آخر تحديث: 2026-12-21 الرياض | P10.03 — نشر 18.56.194 بوضع التجهيز؛ تفعيل الحجز والمالية معلق
+
+## P10.03 — PREPARATION_DEPLOYED_18.56.194 / OPERATIONAL_FINANCIAL_ACTIVATION_HOLD (2026-12-21)
+
+- تم نشر واجهة قسم العقود والاشتراكات بوضع التجهيز من main، commit 7a8d6458ebd5ed6e1ab3f602e161ef3efc8dcac1، إصدار 18.56.194/build185794/cacheToken petatoe-pwa-18-56-194-contracts-preparation. [GitHub Pages 50700650493](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50700650493) event dynamic: build/deploy/report-build-status completed/success. تعذر طلب version.json عبر أداة الويب مباشرة، لذلك دليل النشر هو Workflow، وليس تحقق HTTP مستقل أو اختبار متصفح مستخدم إنتاج.
+- ترحيلات Supabase مثبتة وموثقة: 20261221002112 p1003_contracts_additive_install_closed و20261221002207 p1003_contract_workspace_preparation، إجمالي migrations=73. فحص بعد التثبيت anon_rpc_grants=0، browser_table_grants=0، sessions=0، dispatches=0. بوابات الحجز/القبض/الإرسال/التشغيل/تعديل القيمة مغلقة. لا Edge deployment جديد، ولا تركيب فهرس/trigger مشترك أو تغليف P09؛ بصمات P09 وrevision=6 ثابتة بعد التثبيت.
+- النطاق المنشور تجهيز المسودات والقوالب وعرض التقويم والتقارير للمدير حسب الصلاحيات؛ ليس Go Live مالي أو اعتماد حجز فعلي. لا تكرار الترحيلات المثبتة أو 120/398 اختبار سابق. عناصر تفعيل لاحقة: slot guard/index، shared triggers، session credit، protection wrapper وdocument notes، Edge bundle، ربط بوابات التشغيل بعد اعتمادها، قبول القبض/القيد/التخصيص والضريبة والرد. لا معاملة مالية حية أو تسجيل عقود تجريبية. تُراجع النسخة المنشورة بعد تسجيل دخول حقيقي؛ لم يتوفر اختبار مستقل من هذه الجلسة. لا إنشاء Staging مدفوع بقرار المالك. الاستكمال من إصدار 18.56.194 وحالة قاعدة الإنتاج المثبتة، مع الاحتفاظ بـ9583417 مرجعًا للكود المرشح الكامل.
 
 ## P10.03 — PRODUCTION_PREPARATION_INSTALLED / UI_RELEASE_REQUESTED (2026-12-21)
 
