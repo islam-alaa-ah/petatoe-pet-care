@@ -29,26 +29,37 @@
   const currentActor=()=>window.CustomerAuth?.getState?.()?.profile?.id||null;
   const canReviewReturn=()=>Boolean(currentActor()&&window.CustomerAuth?.getState?.()?.profile?.role==="super_admin"&&window.CustomerPermissions?.canAction?.("salesInvoices","edit")&&window.PermissionEngine?.can?.("daftraIssueInvoice","view")&&window.PermissionEngine?.can?.("installationCompletion","view")&&navigator.onLine!==false);
   const canEditRow=r=>Boolean(r&&r.isWithoutInvoice===true&&!r.readOnly&&!r.isHistorical&&r.sourceType!=="historical"&&r.status!=="ملغاة"&&window.CustomerPermissions?.canAction?.("salesInvoices","edit"));
+  const returnUuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+  const returnCandidate=r=>Boolean(r&&returnUuid(r.id)&&r.isWithoutInvoice===false&&!r.isHistorical&&!r.readOnly&&r.sourceType==="installation"&&r.status==="صادرة"&&r.storedInvoiceNumber);
   function matchReturn(r,workspace){
-    if(!r||r.isWithoutInvoice!==false||r.isHistorical||r.readOnly||r.sourceType!=="installation"||r.status!=="صادرة"||!r.storedInvoiceNumber||!r.requestNumber||workspace?.code!=="P0914_INVOICE_WORKSPACE"||workspace.dispatchAllowed!==false||!Number.isSafeInteger(workspace.revision)||!Array.isArray(workspace.completed))return null;
-    const matches=workspace.completed.filter(x=>x.status==="complete"&&x.executionState==="complete"&&x.requestNumber===r.requestNumber&&x.verifiedNumber===r.storedInvoiceNumber&&typeof x.issueId==="string"&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x.issueId));
+    if(!returnCandidate(r)||workspace?.code!=="P0914_RETURN_ROWS"||workspace.dispatchAllowed!==false||!Number.isSafeInteger(workspace.revision)||!Array.isArray(workspace.completed))return null;
+    const matches=workspace.completed.filter(x=>x.status==="complete"&&x.executionState==="complete"&&x.localInvoiceId===r.id&&x.verifiedNumber===r.storedInvoiceNumber&&returnUuid(x.issueId)&&typeof x.requestNumber==="string"&&["nonstock","review_required"].includes(x.stockReturnState));
     return matches.length===1?matches[0]:null;
   }
-  async function readReturnWorkspace(){
-    const owner=currentActor();if(!canReviewReturn())return null;
-    try{const {data,error}=await window.customerSupabase.rpc("daftra_p0914_workspace");if(!error&&owner===currentActor()&&canReviewReturn()&&data?.code==="P0914_INVOICE_WORKSPACE"&&data.dispatchAllowed===false)return data;}catch(_){}
-    return null;
+  async function readReturnWorkspace(ids,stillCurrent=()=>true){
+    const owner=currentActor();if(!canReviewReturn()||!ids.length)return null;
+    const completed=[];let revision=null;
+    try{
+      for(let i=0;i<ids.length;i+=100){
+        if(owner!==currentActor()||!canReviewReturn()||!stillCurrent())return null;
+        const batch=ids.slice(i,i+100),{data,error}=await window.customerSupabase.rpc("daftra_p0914_return_rows",{p_invoice_ids:batch});
+        if(error||owner!==currentActor()||!canReviewReturn()||!stillCurrent()||data?.code!=="P0914_RETURN_ROWS"||data.dispatchAllowed!==false||!Number.isSafeInteger(data.revision)||revision!==null&&revision!==data.revision||!Array.isArray(data.completed)||data.completed.length>batch.length||data.completed.some(r=>!batch.includes(r.localInvoiceId)||!returnUuid(r.issueId)))return null;
+        revision=data.revision;completed.push(...data.completed);
+      }
+      return {code:"P0914_RETURN_ROWS",revision,completed,dispatchAllowed:false};
+    }catch(_){return null}
   }
   async function refreshReturnActions(){
     const seq=++returnSeq,owner=currentActor();returnWorkspace=null;returnOwner=null;render();
-    const data=await readReturnWorkspace();if(seq!==returnSeq||owner!==currentActor())return;
+    const ids=[...new Set(rows.filter(returnCandidate).map(r=>r.id))];
+    const data=await readReturnWorkspace(ids,()=>seq===returnSeq);if(seq!==returnSeq||owner!==currentActor())return;
     returnWorkspace=data;returnOwner=owner;render();
   }
   async function openReturn(r){
-    const owner=currentActor(),workspace=await readReturnWorkspace(),match=matchReturn(r,workspace);
+    const owner=currentActor(),workspace=await readReturnWorkspace([r.id]),match=matchReturn(r,workspace);
     const unavailable=()=>status(lang()==="en"?"Verified linked return is unavailable. Refresh or use the Daftra invoice workspace.":"تعذّر التحقق من المرتجع المرتبط. حدّث البيانات أو راجع شاشة فواتير دفترة.","error");
     if(!canReviewReturn()||owner!==currentActor()||!match||typeof window.KYUMNavigation?.open!=="function")return unavailable();
-    if(window.DaftraInvoiceWorkspace?.beginHandoff?.({issueId:match.issueId,revision:workspace.revision,actor:owner,reviewReturn:true,requestNumber:r.requestNumber,verifiedNumber:r.storedInvoiceNumber})!==true)return unavailable();
+    if(window.DaftraInvoiceWorkspace?.beginHandoff?.({issueId:match.issueId,localInvoiceId:r.id,revision:workspace.revision,actor:owner,reviewReturn:true,requestNumber:match.requestNumber,verifiedNumber:match.verifiedNumber})!==true)return unavailable();
     window.KYUMNavigation.open("daftraIssueInvoice",{trustedNavigation:true});
   }
   function render(){

@@ -220,11 +220,37 @@
 
  function beginHandoff(x){
   if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run||inlineRun)return false;
+  if(x.reviewReturn===true&&(!uuid(x.localInvoiceId)||typeof x.requestNumber!=='string'||typeof x.verifiedNumber!=='string'||x.issue===true))return false;
   handoff={...x};focusIssue=x.issueId;progress=null;return true;
+ }
+ function exactReturnMatch(data,x){
+  if(data?.code!=='P0914_RETURN_ROWS'||data.dispatchAllowed!==false||data.revision!==x.revision||!Array.isArray(data.completed)||data.completed.length!==1)return null;
+  const r=data.completed[0];
+  return safeRow(r,'completed')&&r.localInvoiceId===x.localInvoiceId&&r.issueId===x.issueId&&r.requestNumber===x.requestNumber&&r.verifiedNumber===x.verifiedNumber&&r.executionState==='complete'&&['nonstock','review_required'].includes(r.stockReturnState)?r:null;
+ }
+ async function openExactReturn(x){
+  const who=owner,n=seq;
+  if(!current(who,n)||model?.revision!==x.revision||x.actor!==who||!window.CustomerPermissions?.canAction?.('salesInvoices','edit'))return;
+  busy=true;render();
+  try{
+   const {data,error}=await window.customerSupabase.rpc('daftra_p0914_return_rows',{p_invoice_ids:[x.localInvoiceId]});
+   if(!current(who,n)||model?.revision!==x.revision)return;
+   const r=!error&&exactReturnMatch(data,x);
+   busy=false;
+   if(!r){render();root()?.append(el('p',document.documentElement.lang?.startsWith('en')?'Verified return link is unavailable.':'تعذر التحقق من رابط المرتجع.','daftra-foundation-warning'));return;}
+   model={...model,completed:[r,...model.completed.filter(z=>z.issueId!==r.issueId)].slice(0,50)};
+   focusIssue=r.issueId;query='';tab='completed';render();openReview(r,null);schedulePoll(0);
+  }catch{if(current(who,n)){busy=false;render();root()?.append(el('p',t('failed'),'daftra-foundation-warning'));}}
+  finally{if(current(who,n)&&busy){busy=false;render();}}
  }
  function afterLoad(){
   if(!active||!can()||!online()||!model)return;
-  if(handoff&&handoff.actor===owner){const x=handoff;handoff=null;focusIssue=x.issueId;query='';tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else if(x.reviewReturn===true){const matches=model.completed.filter(r=>r.issueId===x.issueId&&r.executionState==='complete'&&r.status==='complete'&&r.requestNumber===x.requestNumber&&r.verifiedNumber===x.verifiedNumber);if(matches.length===1&&model.revision===x.revision)openReview(matches[0],null);schedulePoll(0);}else schedulePoll(0);return;}
+  if(handoff&&handoff.actor===owner){
+   const x=handoff;handoff=null;focusIssue=x.issueId;query='';
+   if(x.reviewReturn===true){void openExactReturn(x);return;}
+   tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();
+   if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else schedulePoll(0);return;
+  }
   if(!focusIssue||!rowById(focusIssue)){focusIssue=model.queue[0]?.issueId||model.completed[0]?.issueId||null;progress=null;if(focusIssue&&model.queue.length===0&&tab==='queue')tab='completed';render();}
   schedulePoll(0);
  }
@@ -242,6 +268,7 @@
   const details=el('dl',undefined,'diw-details');
   detail(details,'request',r.requestNumber);detail(details,'customer',r.customerName);detail(details,'date',r.executionDate);detail(details,'visits',r.visitCount);detail(details,'net',r.net.toFixed(2)+' '+t('currency'));detail(details,'vat',((Math.round(r.gross*100)-Math.round(r.net*100))/100).toFixed(2)+' '+t('currency'));detail(details,'gross',r.gross.toFixed(2)+' '+t('currency'));detail(details,'execution',state(r));
   if(r.verifiedNumber)detail(details,'complete',r.verifiedNumber);
+  if(r.stockReturnState==='review_required')notice.textContent+=' '+(document.documentElement.lang?.startsWith('en')?'Stock reversal evidence must be reviewed before dispatch.':'يلزم التحقق من عكس المخزون قبل إرسال المرتجع.');
   if(r.sameDay===false&&r.executionState==='none')notice.textContent+=' '+t('expired');
   const actions=el('div',undefined,'diw-review-actions'),result=el('div',undefined,'diw-audit-result');result.setAttribute('role','status');result.setAttribute('aria-live','polite');
   const close=el('button',t('close'),'secondary-btn');close.type='button';close.autofocus=true;close.addEventListener('click',closeReview);
