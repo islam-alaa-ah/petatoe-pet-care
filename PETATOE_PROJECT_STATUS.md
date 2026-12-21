@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | إصلاح مطابقة وإنشاء العملاء دون انتهاء مرجع؛ Edge v64 منشور
+آخر تحديث: 2026-12-21 الرياض | استرداد ربط العميل 641 وإصلاح المطابقة بعد إنشاء غير مؤكد؛ Edge v65
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,11 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09 — CUSTOMER_CREATE_UNKNOWN_RECOVERED / MATCH_RECOVERY_ONLY / EDGE_V65_DEPLOYED (2026-12-21)
+
+- Incident INS-2026-000794-01 after v64: ledger operation d6ceeb42-0b69-42f9-8c0f-bcb820eb668d claimed 11:27:09 UTC, create_unknown; actual Daftra client 641 created same time, subsequent match at 11:30:23 UTC returned CUSTOMER_LINK_CONFLICT. Two independent complete administrative connector reads (639 customers each, identical canonical coverage) and exact unique match, branch1, active individual type2, tax IDs empty, name/phone/address/city/email verified. Recovered existing operation using server recovery RPC and recorded actor/actual coverage hash; committed local link only, verified ledger linked and daftra_id=641 at 11:34:28 UTC. No repeat customer POST or invoice. Original failure after creation before save is not proven; no assumption that expiry still caused it.
+- General P09 fix: existing-customer match handler falls back to authenticated individual recovery-only path if commit holds/errors; this path cannot reserve or POST, requires current exact match and contact readback plus SQL validation of prior claim; normal matching and creation unchanged. 24 mock-port checks passed (successful recovery, normal match, changed coverage, failed recovery, detail mismatch, saved ID mismatch; no new claims or POST). Edge v65 ACTIVE/JWT=true, 50 files, changed 3 only, match verified 3/3, [PR #9](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/9) merged a10aab3d4a5588b168bad6bd5abaf2b257ab06c7. No schema, UI, financial gates or permissions changes. Original appointment is linked; next confirmation and invoice require actual user workflow. Automatic recovery tested in mock ports, not a second live creation. UI baseline 18.56.206.
 
 ## P09/P10 — CUSTOMER_DIRECT_LIVE_MATCH_CREATE / NO_REFERENCE_EXPIRY / EDGE_V64_DEPLOYED (2026-12-21)
 
