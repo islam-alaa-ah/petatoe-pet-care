@@ -1,15 +1,15 @@
 {
-  "version": "18.56.203",
-  "build": 185803,
+  "version": "18.56.204",
+  "build": 185804,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — حفظ دليل مطابقة رد الرصيد",
-  "titleEn": "Contracts — durable refund observation",
+  "title": "العقود — معالج سبع مراحل ومراجعة الرصيد",
+  "titleEn": "Contracts — seven-step wizard and balance review",
   "notes": [
-    "حفظ دليل مطابقة سند الصرف والقيد ومنع تكرار استخدام المستند أو سحب الطلب بعد المطابقة، دون إصدار سند أو اعتماد تسوية مالية."
+    "إعادة بناء معالج العقد وفق المرجع البصري، خطة الدفعات المتبقية، ومراجعة حد رد الرصيد من كشف حساب العميل والمستندات المطابقة دون صرف آلي."
   ],
   "notesEn": [
-    "Persist matching refund document and journal evidence, prevent reuse or withdrawal after observation. No payout or financial approval."
+    "Seven-step contract wizard, planned remaining installments, and a proposed refund ceiling based on ledger and matched documents; no automatic payout."
   ],
-  "cacheToken": "petatoe-pwa-18-56-203-refund-observation"
+  "cacheToken": "petatoe-pwa-18-56-204-contract-wizard-reference"
 }
