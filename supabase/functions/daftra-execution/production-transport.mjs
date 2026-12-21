@@ -327,7 +327,18 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   ]);
   return {requisitions:{complete:true,storeId:store,rows:headers},movements:{complete:true,storeId:store,rows:branch.stores[store]},branchMovementCount:branch.total};
  }
- async function readWarehouseInvoice(invoiceId){
+ async function readWarehouseInvoice(invoiceId,refundIntent){
+  // Refund paths use the proven client/date-scoped recursive invoice list.
+  // No fallback from a failed detail request, and no change to warehouse callers.
+  if(refundIntent!==undefined){
+   const n=id(invoiceId),{client,date}=validScope(refundIntent),invoiceDay=day(refundIntent.invoiceDate??date);
+   const rows=await list("/api2/invoices","Invoice",{client_id:client,date_from:invoiceDay,date_to:invoiceDay,recursive:1},false,r=>same(r.client_id,client)&&r.date===invoiceDay);
+   const referenced=rows.filter(r=>r.po_number===refundIntent.reference||r.notes===refundIntent.reference);
+   if(referenced.length!==1||!same(referenced[0].id,n))throw Error("WAREHOUSE_INVOICE_SCOPE");
+   const r=referenced[0];
+   if(!Array.isArray(r.InvoiceItem)||!r.InvoiceItem.length||!Array.isArray(r.InvoicePayment)||!Array.isArray(r.InvoiceTax))throw Error("WAREHOUSE_ASSOCIATION");
+   return r;
+  }
   const n=id(invoiceId),detail=await readExactInvoiceEnvelope(n,{apiKey,getToken,readJson,fetcher,timeoutSignal,timeoutMs}),r={...detail.data?.Invoice};
   if(!r||!same(r.id,n)||!same(r.branch_id,1))throw Error("WAREHOUSE_INVOICE_SCOPE");
   for(const k of ["InvoiceItem","InvoicePayment","InvoiceTax"]){if(Object.hasOwn(detail.data,k)){if(Object.hasOwn(r,k))throw Error("WAREHOUSE_ASSOCIATION");r[k]=detail.data[k];}}
