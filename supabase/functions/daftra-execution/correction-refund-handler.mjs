@@ -71,7 +71,8 @@ export function createCorrectionRefundHandler({authenticate,preview,port,readSco
    const links=linked(scope,branch,client);need(links.refunds.length===1&&links.credits.length===0,'REFUND_RECONCILE_ONLY');
    const refundId=links.refunds[0][0];need(acceptedId===null||same(acceptedId,refundId),'REFUND_REMOTE_ID_HOLD');
    recoveryStage='COVERAGE';await checkCoverage({scope,policy,branch,client,refundId,usernameDigest});
-   recoveryStage='READ_REFUND';const [remote,refundJournals]=await Promise.all([tr.readRefundReceiptDetail(refundId),tr.readJournalHeaders('refund_receipt',refundId)]);
+   recoveryStage='READ_REFUND_DETAIL';const remote=await tr.readRefundReceiptDetail(refundId,true);
+   recoveryStage='READ_REFUND_JOURNAL';const refundJournals=await tr.readJournalHeaders('refund_receipt',refundId);
    recoveryStage='VERIFY_READBACK';const proof=await verifyReadback({record:rec,scope,original,remote,originalJournals,refundJournals,transport:tr});
    need(proof.cycleId===rec.cycleId&&proof.reference===rec.reference&&same(proof.refund,refundId),'REFUND_PROOF_HOLD');
    recoveryStage='RECHECK_STATUS';const fresh=await read();need(eq(fresh,rec),'REFUND_SCOPE_CHANGED');
