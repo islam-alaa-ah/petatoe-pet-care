@@ -79,3 +79,37 @@
 .p10-workspace .p10-wizard .installation-customer-result{text-align:start;min-height:44px;padding:9px 12px}
 .p10-wizard .installation-customer-search-field>.secondary-btn{justify-self:start}
 @media(max-width:640px){.p10-wizard .p10-wfooter{padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}.p10-wizard .installation-customer-combobox>input[type=search]{min-height:44px}}
+
+/* P10.06 full-width wizard stages; override generic application table minimum and control stretching locally. */
+#contractsNewView .p10-wbody{grid-template-columns:minmax(0,1fr)}
+#contractsNewView .p10-wbody>.p10-card{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#contractsNewView .p10-wizard .p10-card>button:not(.p10-wchoice):not(.installation-customer-result){width:fit-content!important;max-width:100%;justify-self:start;flex:none}
+#contractsNewView .p10-wizard .p10-row{justify-content:flex-start;align-items:end}
+#contractsNewView .p10-wizard .p10-row>button{width:auto!important;flex:0 0 auto}
+#contractsNewView .p10-wizard .p10-row>.p10-field{flex:0 1 240px}
+#contractsNewView .p10-wizard .p10-row>.p10-field:has(input[type=number]){flex-basis:150px}
+#contractsNewView .p10-wizard .p10-row>.p10-field:has(input[type=date]){flex-basis:185px}
+#contractsNewView .p10-wizard .p10-row>.p10-field:has(select){flex-basis:260px}
+#contractsNewView .p10-wizard .p10-field :is(input,select){height:36px!important;min-height:36px!important;min-block-size:36px!important;padding:5px 9px!important;box-sizing:border-box}
+#contractsNewView .p10-wizard .p10-wtable{width:100%;min-width:0!important;min-inline-size:0!important;table-layout:auto}
+#contractsNewView .p10-wizard .p10-wtable :is(td,th){min-width:0!important;min-inline-size:0!important;white-space:normal;overflow-wrap:anywhere;padding:6px 8px;vertical-align:middle}
+#contractsNewView .p10-wizard .p10-wtable th{background:var(--surface-2,var(--pw-surface))!important;color:var(--text-primary,var(--text))!important;font-weight:700}
+#contractsNewView .p10-wizard .p10-wtable .p10-field{width:100%}
+#contractsNewView .p10-wizard .p10-wtable .p10-field :is(input,select){height:34px!important;min-height:34px!important;min-block-size:34px!important}
+#contractsNewView .p10-wizard .p10-wtable td:has(input[type=number]){width:110px}
+#contractsNewView .p10-wizard .p10-wtable td:has(input[type=date]){width:155px}
+#contractsNewView .p10-wizard .p10-wtable td:has(.p10-wselect),#contractsNewView .p10-wizard .p10-wtable td:has(button){width:44px;text-align:center}
+#contractsNewView .p10-wizard input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;min-block-size:18px!important;max-width:18px!important;padding:0!important;accent-color:var(--pw-gold);vertical-align:middle}
+#contractsNewView .p10-wizard .p10-wtable input[type=date]{min-width:110px!important}
+#contractsNewView .p10-wizard .p10-wtable-index :is(td,th):first-child{width:56px}
+#contractsNewView .p10-wizard .p10-wmetrics{min-width:0}
+#contractsNewView .p10-wizard .p10-wmetric{padding:8px 12px}
+#contractsNewView .p10-wizard .p10-wtabs button{width:auto!important;flex:none}
+#contractsNewView .p10-wizard .p10-wchoice[aria-pressed=true]{border-color:var(--pw-gold)!important;background:color-mix(in srgb,var(--pw-gold) 12%,var(--pw-surface))!important}
+@media(max-width:767px){
+ #contractsNewView .p10-wizard .p10-row>.p10-field{flex:1 1 140px;max-width:100%}
+ #contractsNewView .p10-wizard .p10-field :is(input,select){height:44px!important;min-height:44px!important;min-block-size:44px!important}
+ #contractsNewView .p10-wizard .p10-wtable{min-width:0!important}
+ #contractsNewView .p10-wizard .p10-wtable :is(td,th){padding:5px 6px}
+ #contractsNewView .p10-wizard .p10-wtable td:has(.p10-field select){min-width:105px!important}
+}

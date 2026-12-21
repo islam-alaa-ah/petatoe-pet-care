@@ -17,7 +17,27 @@ function createContractCore(){
   function normalizeAnimals(rows=[]){if(!Array.isArray(rows)||rows.length>100)throw Error("P10_INVALID_ANIMALS");return rows.map(a=>{if(!a||typeof a!=="object"||Array.isArray(a)||Object.keys(a).some(k=>!["pet_name","pet_type","breed","pet_size","quantity"].includes(k)))throw Error("P10_INVALID_ANIMAL_ROW");for(const k of ["pet_name","pet_type","breed","pet_size"])if(a[k]!=null&&typeof a[k]!=="string")throw Error("P10_INVALID_ANIMAL_ROW");const nm=(a.pet_name??"").trim(),typ=(a.pet_type??"").trim(),breed=(a.breed??"").trim(),sz=(a.pet_size??"").trim(),q=Number(a.quantity);if((!nm&&!typ)||nm.length>120||typ.length>80||breed.length>120||sz.length>80||!Number.isInteger(q)||q<1||q>999)throw Error("P10_INVALID_ANIMAL_ROW");return {pet_name:nm,pet_type:typ,breed:breed||null,pet_size:sz||null,quantity:q}})}
   function validate(p){if(!p||!uuid(p.customer_id)||!uuid(p.neighborhood_id)||typeof p.name!=="string"||!p.name.trim()||p.name.length>180)throw Error("CONTRACT_REQUIRED");const start=date(p.start_date),end=date(p.end_date);if(start>end)throw Error("INVALID_TERM");if(!Array.isArray(p.sessions)||!p.sessions.length||p.sessions.length>120)throw Error("INVALID_SESSION_COUNT");const keys=new Set();let total=0;const sessions=p.sessions.map((s,i)=>{const day=date(s.date);if(day<start||day>end||!slots.includes(s.time)||!uuid(s.team_id)||!uuid(s.car_id)||!Number.isInteger(s.duration)||s.duration<1||s.duration>120)throw Error("INVALID_SCHEDULE");const k=day+"|"+s.time+"|"+s.team_id,car=day+"|"+s.time+"|"+s.car_id+"|car";if(keys.has(k)||keys.has(car))throw Error("DUPLICATE_SLOT");keys.add(k);keys.add(car);const v=sessionValue(s);total+=v.total;if(!Number.isSafeInteger(total)||total>999999999999)throw Error("AMOUNT_LIMIT");return {...s,animals:normalizeAnimals(s.animals),ordinal:i+1,expected_total:decimal(v.total)}});if(minor(p.expected_total)!==total)throw Error("TOTAL_MISMATCH");return {...p,sessions,expected_total:decimal(total)}}
   function applyWeekday(sessions,indexes,target,term){if(!Number.isInteger(target)||target<0||target>6)throw Error("INVALID_WEEKDAY");const selected=new Set(indexes),used=new Set(sessions.filter((s,i)=>!selected.has(i)).map(s=>s.date+"|"+s.time+"|"+s.team_id));return sessions.map((s,i)=>{if(!selected.has(i))return {...s};let d=addDays(s.date,(target-weekday(s.date)+7)%7);while(used.has(d+"|"+s.time+"|"+s.team_id))d=addDays(d,7);if(d<term.start_date||d>term.end_date)throw Error("OUTSIDE_TERM");used.add(d+"|"+s.time+"|"+s.team_id);return {...s,date:d}})}
+  // Generate dates only; actual reservation remains the existing server operation.
+  function recurringDates({first,frequency,perPeriod,count,start,end}){
+    date(first);date(start);date(end);
+    if(first<start||first>end||start>end)throw Error("OUTSIDE_TERM");
+    if(!["weekly","monthly"].includes(frequency)||!Number.isInteger(count)||count<1||count>120||!Number.isInteger(perPeriod)||perPeriod<1||perPeriod>(frequency==="weekly"?7:28))throw Error("INVALID_RECURRENCE");
+    const anchor=new Date(first+"T00:00:00Z"),anchorDay=anchor.getUTCDate();
+    const monthAt=n=>{const d=new Date(anchor);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(d);last.setUTCMonth(last.getUTCMonth()+1);last.setUTCDate(0);d.setUTCDate(Math.min(anchorDay,last.getUTCDate()));return d.toISOString().slice(0,10)};
+    const out=[];
+    for(let i=0;i<count;i++){
+      const period=Math.floor(i/perPeriod),index=i%perPeriod;
+      const base=frequency==="weekly"?addDays(first,period*7):monthAt(period);
+      const next=frequency==="weekly"?addDays(base,7):monthAt(period+1);
+      const span=Math.round((Date.parse(next+"T00:00:00Z")-Date.parse(base+"T00:00:00Z"))/86400000);
+      const d=addDays(base,Math.floor(index*span/perPeriod));
+      if(d<start||d>end)throw Error("OUTSIDE_TERM");
+      if(out.length&&d<=out[out.length-1])throw Error("INVALID_RECURRENCE");
+      out.push(d);
+    }
+    return out;
+  }
   function receiptState(contractMinor,actualMinor,verifiedMinor){if(![contractMinor,actualMinor,verifiedMinor].every(Number.isSafeInteger)||contractMinor<0||actualMinor<0||verifiedMinor<0||verifiedMinor>actualMinor||actualMinor>contractMinor)throw Error("INVALID_RECEIPT");return {payment:actualMinor===0?"unpaid":actualMinor===contractMinor?"full":"partial",remaining:contractMinor-actualMinor,verified:verifiedMinor,pending:actualMinor-verifiedMinor}}
-  return Object.freeze({slots,minor,decimal,date,receiptDate,addDays,weekday,grossText,grossToNet,sessionValue,normalizeAnimals,validate,applyWeekday,receiptState});
+  return Object.freeze({slots,minor,decimal,date,receiptDate,addDays,weekday,grossText,grossToNet,sessionValue,normalizeAnimals,validate,applyWeekday,recurringDates,receiptState});
 }
 export const ContractCore = createContractCore();
