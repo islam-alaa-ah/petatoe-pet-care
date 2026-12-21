@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | استرداد ربط العميل 641 وإصلاح المطابقة بعد إنشاء غير مؤكد؛ Edge v65
+آخر تحديث: 2026-12-21 الرياض | تصحيح تصنيف الخزينة النقدية؛ Edge v66 والفاتورة 101844 مكتملة
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,12 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09/P10 — CASH_TREASURY_CATEGORY_FIX / EDGE_V66 / LIVE_INVOICE_101844_COMPLETE (2026-12-21)
+
+- Incident INS-2026-000794-01: issue 33477006-f0c5-45c8-af22-6c91477a6991 held CURRENT_ACCOUNTS_HOLD before reservation; actual Daftra branch1 native account reads confirmed treasury 1 cash account333 category35, treasury2 bank account370 category36, sales28/category69, VAT366/category72, client641/account1079/category31. Code incorrectly required category36 for cash as well. Shared strict mapping approvedTreasuryCategory (1→35, 2→36, other IDs held) applied to general-execution, collection-v4, extended-financial-audit, p10-receipt-accounting, p10-account-refund-evidence; no other route or permission relaxed. Edge v66 ACTIVE verify_jwt=true, 51 files; six changed/added verified against GitHub. 21 isolated checks passed (account validation with collectionContract stub; not a full end-to-end suite). [PR #10](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/10) merged f990ef17f6568d50a9287a876cd330a2b40ef56c.
+- Actual post-fix live acceptance: subsequent user-side operation finished 11:52:36 UTC; one dispatch claim, ledger complete, remote invoice1855 / number101844, client641, amount351.99 SAR, issued not draft, Supabase issue complete, visit مؤكدة, local collection351.99 نقدي محصل بالكامل, finalization evidence count1. Verified actual Daftra client invoice listing and local saved linkage. No assistant-initiated remote invoice or duplicate POST in this batch.
+- User additionally requested edit collected amount during confirmation. Existing installation-completion.js explicitly locks verified receipt amounts and method, and draft rejects changes; immutable positive receipt event/evidence chain and issue queue status awaiting_issue/complete only require separate auditable correction and unissued snapshot retirement if necessary, not a UI-only unlock. No change to collection amount or original invoice. Current invoice now issued; use existing authorized correction/refund flow if actual amount needs change. General pre-issue receipt correction remains OPEN; no UI/SQL change in this batch, UI baseline 18.56.206. Do not mark collection-edit request complete or retry existing invoice.
 
 ## P09 — CUSTOMER_CREATE_UNKNOWN_RECOVERED / MATCH_RECOVERY_ONLY / EDGE_V65_DEPLOYED (2026-12-21)
 
