@@ -1,15 +1,15 @@
 {
-  "version": "18.56.201",
-  "build": 185801,
+  "version": "18.56.202",
+  "build": 185802,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — مراجعة رد رصيد الحساب",
-  "titleEn": "Contracts — account refund review",
+  "title": "العقود — تسجيل طلب مراجعة رد الرصيد",
+  "titleEn": "Contracts — register refund review",
   "notes": [
-    "إضافة مراجعة سند رد رصيد العميل والقيد المحاسبي للقراءة فقط دون إرسال مالي أو اعتماد رصيد قابل للرد."
+    "تسجيل وسحب طلب مراجعة محلي لرد رصيد الحساب وربطه بمراجعة إلغاء أو تعديل دون اعتماد مبلغ أو إرسال مالي."
   ],
   "notesEn": [
-    "Read-only review of account refund documents and journals; no financial dispatch or refundable balance authorization."
+    "Register and withdraw a local account refund review linked to a cancellation or amendment; no balance or payout approval."
   ],
-  "cacheToken": "petatoe-pwa-18-56-201-contract-refund-review"
+  "cacheToken": "petatoe-pwa-18-56-202-refund-review-registration"
 }
