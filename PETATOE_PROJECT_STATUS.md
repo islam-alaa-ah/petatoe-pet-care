@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | v71 معالجة قراءة تفاصيل فاتورة المرتجع؛ المعاينة الفعلية مفتوحة
+آخر تحديث: 2026-12-21 الرياض | v71 وUI 18.56.213 تحقق النشر؛ المعاينة الفعلية مفتوحة
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,13 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09 — V71_POST_DEPLOY_VERIFIED / RETURN_PREVIEW_ACCEPTANCE_OPEN (2026-12-21 23:55 الرياض)
+
+- استكمال مباشر من main `874bb957bc62e93382ef071efbe81ee8c8790c73` وفق AGENTS.md، دون إعادة مراحل أو اختبارات مغلقة. version.json=18.56.213/build185813/cache petatoe-pwa-18-56-213-receipt-status. **تم حل غياب إثبات نشر الواجهة**: Pages event=dynamic (وليس push)، [run #868 / 50892492461](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50892492461) على نفس HEAD، completed/success، build/deploy/report-build-status 3/3 success. Run #860 للدمج السابق cancelled بسبب النشرات اللاحقة؛ #868 هو الإثبات الأحدث. لا HTTP byte-match أو اختبار متصفح مصادق عليه مستقل.
+- Supabase ACTIVE_HEALTHY؛ daftra-execution v71 ACTIVE verify_jwt=true، deployed 20:30:47 UTC. تحقق مباشر من نص الملفين المنشورين production-transport.mjs وremote-audit-runtime.mjs مقابل HEAD: 2/2 byte-for-byte match (blobs 886c6b23572571ff50db4af07a37396891a1921a وc51c60949056f623a3f0ff9e970a79a8b55ed5de). SQL read-only 20:54:39 UTC: requested_mode=manual revision=6؛ controlled.enabled=true settings_revision=6 generation=3؛ issue complete=11، لا حالة issue أخرى؛ ledger complete=11/cancelled=1؛ correction_cycles=0/refund_operations=0. لا تغيير وضع التشغيل أو SQL أو صلاحيات أو Edge أو UI.
+- Logs read-only منذ 20:30:48 إلى 20:54:39 UTC: سجلان function_edge_logs يطابقان daftra-execution، صفر refund/HOLD markers في event_message؛ غياب العلامة ليس إثباتًا لنجاح المعاينة أو عدم حدوثها. لا يوجد دليل قبول حي جديد. المرحلة المفتوحة هي إعادة معاينة قراءة فقط للفاتورة 101844/1855 في جلسة المالك؛ عند نجاحها يُستكمل اختبار المرتجع الحقيقي بإرادته ثم إثبات عكس التحصيل/القيد وعودة نفس الموعد للتأكيد بالخيارين. عند HOLD يُعالج الرمز الجديد تحديدًا. لا إنشاء مستخدم مصطنع أو تجاوز JWT أو تنفيذ مرتجع تجريبي أو إعادة إرسال.
+- متابعة توحيد خانات العملاء ما زالت PARTIAL؛ لا إعادة PUT للسجلات المطابقة أو تعميم whole-record غير مثبت الحماية. لم تُكتب أي بيانات عملاء/مالية في هذه الدفعة. هذه دفعة تحقق نشر وإثبات خط أساس، لا إصلاح برمجي جديد لغياب فشل مثبت بعد v71؛ لا تدّعِ إغلاق المرتجعات أو اكتمال توحيد العملاء. التالي من نقطة القبول المفتوحة، مع الحفاظ على بقية النطاقات المعتمدة.
 
 ## P09 — EXACT_RETURN_INVOICE_DETAIL_READ_COMPATIBILITY_V71_LIVE (2026-12-21)
 
