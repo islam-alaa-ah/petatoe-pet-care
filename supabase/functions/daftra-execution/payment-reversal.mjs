@@ -2,6 +2,7 @@
 // independently verified original payment IDs and journal accounts.
 // Never executes a POST or treats an accounting reversal as a bank transfer.
 import {cents} from './refund-review.mjs';
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 const id=x=>['string','number'].includes(typeof x)&&/^[1-9]\d{0,14}$/.test(String(x));
 const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
 const need=(v,reason)=>{if(!v)throw Error(reason);};
@@ -78,7 +79,7 @@ export async function preparePaymentReversals({scope,row,originalClientAccount,l
   const [detail,js,accounts]=await Promise.all([transport.readInvoicePaymentDetail(x.remotePayment),transport.readJournalHeaders('invoice_payment',x.remotePayment),transport.readAccountsByEntity('treasury',x.treasuryId)]);
   need(matches(payment(detail,inv),x,fields.filter(k=>k!=='paymentJournal')),'REFUND_PAYMENT_DETAIL_HOLD');
   const j=journal(js,x);
-  need(same(j.paymentJournal,x.paymentJournal)&&same(j.client,originalClientAccount)&&accounts?.reason==='ACCOUNT_NATIVE_MATCH'&&Array.isArray(accounts.rows)&&accounts.rows.length===1&&same(accounts.rows[0].id,j.treasury)&&String(accounts.rows[0].entity_id)===x.treasuryId&&accounts.rows[0].entity_type==='treasury'&&String(accounts.rows[0].branch_id)==='1'&&String(accounts.rows[0].type)==='1'&&String(accounts.rows[0].journal_cat_id)==='36'&&String(accounts.rows[0].is_hidden)==='0','REFUND_PAYMENT_ACCOUNT_HOLD');
+  need(same(j.paymentJournal,x.paymentJournal)&&same(j.client,originalClientAccount)&&accounts?.reason==='ACCOUNT_NATIVE_MATCH'&&Array.isArray(accounts.rows)&&accounts.rows.length===1&&same(accounts.rows[0].id,j.treasury)&&String(accounts.rows[0].entity_id)===x.treasuryId&&accounts.rows[0].entity_type==='treasury'&&String(accounts.rows[0].branch_id)==='1'&&String(accounts.rows[0].type)==='1'&&String(accounts.rows[0].journal_cat_id)===String(approvedTreasuryCategory(x.treasuryId))&&String(accounts.rows[0].is_hidden)==='0','REFUND_PAYMENT_ACCOUNT_HOLD');
   out.push({...x,clientAccount:j.client,treasuryAccount:j.treasury});
  }
  return {contract:'FULL_RECEIPT_REVERSAL_V1',remoteInvoice:inv,clientId:String(p.intent.clientId),originalInvoiceJournal:String(f.invoiceJournal),gross:fmt(gross),reversedTotal:fmt(total),uncollected:fmt(gross-total),payments:out};
