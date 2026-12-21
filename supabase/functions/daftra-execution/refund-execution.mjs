@@ -27,6 +27,16 @@ function exactReadbackDecimal(v,scale,maxWhole,reason){
  need(scaled>0n&&scaled<=BigInt(Number.MAX_SAFE_INTEGER),reason);
  return Number(scaled)/10**scale;
 }
+// Native invoice-item associations may be expanded objects rather than scalar IDs.
+// Only recognize a verified VAT identity or a truly empty association.
+const plainAssociation=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const emptyAssociation=x=>plainAssociation(x)&&Object.hasOwn(x,'id')&&x.id===null&&Object.values(x).every(v=>v===null);
+function readbackVatIdentity(x){
+ if(!plainAssociation(x))return String(x)==='1';
+ return String(x.id)==='1'&&String(x.branch_id)==='1'&&String(x.included)==='1'&&['number','string'].includes(typeof x.value)&&/^15(?:\.0+)?$/.test(String(x.value));
+}
+const readbackNoTax=x=>zero(x)||emptyAssociation(x);
+const readbackNoFactor=x=>x==null||emptyAssociation(x);
 function correctionLineData(row,store,side){
  const reason=k=>'REFUND_'+side+'_LINE_'+k+'_HOLD';
  need(!(Array.isArray(row?.InvoiceItem)&&Array.isArray(row?.invoice_item)),reason('ASSOCIATION'));
@@ -35,9 +45,9 @@ function correctionLineData(row,store,side){
  const normalized=ls.map(l=>{
   need(l&&typeof l==='object'&&!Array.isArray(l)&&id(l.product_id),reason('PRODUCT'));
   need(same(l.store_id,store),reason('STORE'));
-  need(String(l.tax1)==='1'&&zero(l.tax2),reason('TAX'));
+  need(readbackVatIdentity(l.tax1)&&readbackNoTax(l.tax2)&&zero(l.summary_tax2),reason('TAX'));
   need(zero(l.discount),reason('DISCOUNT'));
-  need(l.unit_factor==null&&l.unit_factor_id==null,reason('UNIT'));
+  need(readbackNoFactor(l.unit_factor)&&l.unit_factor_id==null,reason('UNIT'));
   const quantity=exactReadbackDecimal(l.quantity,0,6,reason('QUANTITY'));
   const unit_price=exactReadbackDecimal(l.unit_price,4,12,reason('PRICE'));
   return {product_id:Number(l.product_id),quantity,unit_price,tax1:1,tax2:null,store_id:Number(store)};
