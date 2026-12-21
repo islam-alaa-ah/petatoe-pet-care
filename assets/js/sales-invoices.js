@@ -1,7 +1,7 @@
 (()=>{
   "use strict";
   let rows=[];
-  let returnWorkspace=null,returnOwner=null,returnSeq=0;
+  let returnWorkspace=null,returnOwner=null,returnSeq=0,returnRun=null;
   let editingInvoice=null;
   let editingWorkspace=null;
   let editRemovedAttachmentIds=new Set();
@@ -50,10 +50,26 @@
     }catch(_){return null}
   }
   async function refreshReturnActions(){
-    const seq=++returnSeq,owner=currentActor();returnWorkspace=null;returnOwner=null;render();
-    const ids=[...new Set(rows.filter(returnCandidate).map(r=>r.id))];
-    const data=await readReturnWorkspace(ids,()=>seq===returnSeq);if(seq!==returnSeq||owner!==currentActor())return;
-    returnWorkspace=data;returnOwner=owner;render();
+    const owner=currentActor(),ids=[...new Set([...filtered(),...rows].filter(returnCandidate).map(r=>r.id))],key=ids.slice().sort().join(",");
+    if(canReviewReturn()&&returnRun?.owner===owner&&returnRun.key===key)return returnRun.promise;
+    const seq=++returnSeq;returnWorkspace=null;returnOwner=null;render();
+    if(!canReviewReturn()||!ids.length)return;
+    const current=()=>seq===returnSeq&&owner===currentActor()&&canReviewReturn();
+    const run={owner,key,promise:null};returnRun=run;
+    run.promise=(async()=>{
+      const completed=[];let revision=null;
+      // First visible candidates first, then bounded groups; publish each verified group.
+      for(let i=0;i<ids.length;){
+        const size=i===0?1:3,batches=[];
+        for(let j=0;j<size&&i<ids.length;j++,i+=100)batches.push(ids.slice(i,i+100));
+        const results=await Promise.all(batches.map(batch=>readReturnWorkspace(batch,current)));
+        if(!current())return;
+        if(results.some(x=>!x||!Number.isSafeInteger(x.revision)||revision!==null&&x.revision!==revision)||new Set(results.map(x=>x.revision)).size!==1){returnWorkspace=null;returnOwner=null;render();return;}
+        revision=results[0].revision;completed.push(...results.flatMap(x=>x.completed));
+        returnWorkspace={code:"P0914_RETURN_ROWS",revision,completed:completed.slice(),dispatchAllowed:false};returnOwner=owner;render();
+      }
+    })();
+    try{await run.promise}finally{if(returnRun===run)returnRun=null}
   }
   async function openReturn(r){
     const owner=currentActor(),workspace=await readReturnWorkspace([r.id]),match=matchReturn(r,workspace);
@@ -66,7 +82,7 @@
     const list=filtered();
     const hasHistorical=list.some(r=>r.isHistorical||r.sourceType==="historical");
     $("salesInvoicesCount").textContent=String(list.length);
-    $("salesInvoicesAmount").textContent=wholeMoney(list.reduce((s,r)=>s+Number(r.invoiceAmountInclTax||0),0));
+    $("salesInvoicesAmount").textContent=wholeMoney(list.filter(r=>r.status!=="ملغاة").reduce((s,r)=>s+Number(r.invoiceAmountInclTax||0),0));
     const costEl=$("salesInvoicesInstallationCost");
     if(costEl){
       costEl.textContent=hasHistorical?"—":money(list.reduce((s,r)=>s+Number(r.installationExpenses||0),0));
