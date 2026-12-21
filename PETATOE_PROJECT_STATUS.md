@@ -1,5 +1,11 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.03 — مانع موافقة تكلفة بيئة الاختبار الحية؛ الإنتاج 18.56.193 دون تغيير
+آخر تحديث: 2026-12-21 الرياض | P10.03 — قاعدة التجهيز مثبتة؛ طلب نشر 18.56.194 ببوابات مغلقة
+
+## P10.03 — PRODUCTION_PREPARATION_INSTALLED / UI_RELEASE_REQUESTED (2026-12-21)
+
+- بقرار المالك يتم النشر المرحلي على Supabase الحالي دون Staging إضافي أو تكلفة جديدة، وعدم إعادة اختبارات المرشح الناجحة. مرجع التنفيذ 958341745df86d5bd2f5475fc3e67085af21e2bc؛ 120 حالة متصفح و398 Regression وتثبيت/تراجع المرشح مثبتة سابقًا، وليست إعادة اختبار في هذه الدفعة.
+- تم تطبيق p1003_contracts_additive_install_closed على الإنتاج (7 أجزاء: foundation/admin/lifecycle/appointment_markers/finance_evidence/receipt_dispatch/initial_receipt_approval)، ثم p1003_contract_workspace_preparation (operational دون تركيب triggerَي الحجز الموقوف، protection_alerts بدءًا من جدول schedule amendments دون تغليف P09 أو trigger ledger، calendar_permissions/value_amend/settlement_evidence). معاملتان ذرّيتان بمهلة أقفال قصيرة. النتيجة: 21 جدولًا، 32 دالة P10، 10 شاشات، RLS مفعّل لجميع الجداول الجديدة، 0 صلاحيات إضافية، 0 trigger P10 على الجداول القائمة، 0 عقود، revision=6. بصمات دوال P09 الثلاث كما كانت قبل التثبيت. P10_PRODUCTION_AUTHENTICATED_READ_PASS: تحقق من RPC workspace/catalog/admin/alerts/calendar بحالة auth مدير داخل transaction قراءة فقط على الإنتاج دون حفظ بيانات. بوابات booking/financial/capture/dispatch/operational/value_amend مغلقة.
+- فصل واجهة التجهيز عن التفعيل: لم يتم تثبيت slot_guard/unique index أو session_credit أو document_notes أو تغليف P09/trigger ledger؛ هذه عناصر تفعيل لاحقة. لا نشر Edge جديد ولا تغيير منطق المواعيد أو التحصيل الحالي. النشر المطلوب من main إصدار 18.56.194/build185794 (واجهة العقود والقوالب والمسودات والتقويم والتقارير للمدير، مع عناوين صريحة لوضع التجهيز، تحديث cache/version/app/permission engine فقط). لا ادعاء أن Pages اكتمل قبل تحقق workflow، ولا تفعيل اعتماد الحجز/الفوترة/القبض أو التسويات المالية. تحفظ جميع ملفات SQL المرشحة وأدلة التثبيت في فرع p10-02-contracts؛ عند التفعيل لا يعاد تطبيق الأجزاء المثبتة.
 
 ## P10.03 — STAGING_COST_CONFIRMATION_REQUIRED / LIVE_RELEASE_HOLD (2026-12-21)
 

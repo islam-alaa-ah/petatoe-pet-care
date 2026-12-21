@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-193-confirmation-wizard";
+const CACHE_VERSION = "petatoe-pwa-18-56-194-contracts-preparation";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -106,6 +106,10 @@ const CORE_APP_SHELL = [
   "./assets/js/sea-vibe-service.js",
   "./assets/js/installations-service-contract.js",
   "./assets/js/app.js",
+  "./assets/css/contracts-workspace.css",
+  "./assets/js/contracts-core.mjs",
+  "./assets/js/contracts-calendar.mjs",
+  "./assets/js/contracts-workspace.mjs",
   "./assets/js/sales-reports.js",
   "./assets/js/customer-excel-actions-hotfix.js",
   "./assets/js/notification-center.js",
@@ -328,7 +332,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (url.searchParams.get("v")==="18.56.193-P0931" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (url.searchParams.get("v")==="18.56.194-P10" ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;

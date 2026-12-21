@@ -1,15 +1,15 @@
 {
-  "version": "18.56.193",
-  "build": 185793,
+  "version": "18.56.194",
+  "build": 185794,
   "forceUpdate": false,
-  "releaseDate": "2026-12-20",
-  "title": "معالج تأكيد الموعد والتكامل الفعلي",
-  "titleEn": "Controlled live confirmation wizard",
+  "releaseDate": "2026-12-21",
+  "title": "العقود والاشتراكات — وضع التجهيز",
+  "titleEn": "Contracts & subscriptions — preparation mode",
   "notes": [
-    "معالج تأكيد الموعد بأربع خطوات في وضع التكامل الفعلي، والتحصيل متعدد الطرق والإصدار داخل النافذة."
+    "تجهيز شاشات العقود والاشتراكات وإتاحة المسودات والقوالب للمدير؛ الحجز والتكامل المالي للعقود غير مفعّلين بعد. نظام المواعيد والفوترة الحالي دون تغيير."
   ],
   "notesEn": [
-    "Four-step controlled live appointment confirmation, split receipts and inline invoice issuance."
+    "Contracts workspace preparation, including drafts and templates for administrators. Contract booking and financial dispatch remain disabled; existing appointments and billing remain unchanged."
   ],
-  "cacheToken": "petatoe-pwa-18-56-193-confirmation-wizard"
+  "cacheToken": "petatoe-pwa-18-56-194-contracts-preparation"
 }

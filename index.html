@@ -153,6 +153,7 @@
         </section>
 
 
+        <section class="nav-group is-collapsed" data-nav-group="contracts-management"><button class="nav-group-toggle" type="button" aria-expanded="false"><span class="nav-group-label"><svg class="nav-group-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span data-p10-nav="group">العقود والاشتراكات</span></span></button><div class="nav-group-content"><button class="nav-item" data-view="contractsDashboard" data-p10-nav="contractsDashboard" type="button">لوحة تحكم العقود</button><button class="nav-item" data-view="contractsNew" data-p10-nav="contractsNew" type="button">إنشاء عقد جديد</button><button class="nav-item" data-view="contractsList" data-p10-nav="contractsList" type="button">إدارة العقود</button><button class="nav-item" data-view="contractsTemplates" data-p10-nav="contractsTemplates" type="button">قوالب العقود والباقات</button><button class="nav-item" data-view="contractsSessions" data-p10-nav="contractsSessions" type="button">متابعة الجلسات</button><button class="nav-item" data-view="contractsReceipts" data-p10-nav="contractsReceipts" type="button">التحصيل والاستحقاقات</button><button class="nav-item" data-view="contractsRenewals" data-p10-nav="contractsRenewals" type="button">تجديد العقود</button><button class="nav-item" data-view="contractsSettlements" data-p10-nav="contractsSettlements" type="button">الإلغاءات والتسويات</button><button class="nav-item" data-view="contractsReports" data-p10-nav="contractsReports" type="button">تقارير العقود</button><button class="nav-item" data-view="contractsSettings" data-p10-nav="contractsSettings" type="button">إعدادات العقود</button></div></section>
         <section class="nav-group installations-nav-group is-collapsed" data-nav-group="installations-management">
           <button class="nav-group-toggle" type="button" aria-expanded="false">
             <span class="nav-group-label"><svg class="nav-group-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v4M17 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-petatoe-i18n="sidebar.group.appointments">إدارة المواعيد</span></span>
@@ -3871,6 +3872,16 @@
       </section>
 
 
+      <section id="contractsDashboardView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsDashboard"></div></section>
+      <section id="contractsNewView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsNew"></div></section>
+      <section id="contractsListView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsList"></div></section>
+      <section id="contractsTemplatesView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsTemplates"></div></section>
+      <section id="contractsSessionsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsSessions"></div></section>
+      <section id="contractsReportsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsReports"></div></section>
+      <section id="contractsSettingsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsSettings"></div></section>
+      <section id="contractsReceiptsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsReceipts"></div></section>
+      <section id="contractsRenewalsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsRenewals"></div></section>
+      <section id="contractsSettlementsView" class="view-section hidden" aria-hidden="true" inert><div class="panel p10-workspace" data-p10-root="contractsSettlements"></div></section>
     </main>
     <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="التنقل السريع على الهاتف" data-petatoe-i18n-aria="shared.mobile.bottomNav">
       <button class="mobile-nav-item is-active" type="button" data-mobile-view="dashboard" aria-label="الرئيسية" data-petatoe-i18n-aria="sidebar.dashboard">
@@ -5081,7 +5092,7 @@
   <script src="assets/js/supabase-client.js?v=18.56.141"></script>
   <script src="assets/js/geographic-address.js?v=18.56.141"></script>
   <script src="assets/js/permissions.js?v=18.56.141"></script>
-  <script src="assets/js/permission-engine.js?v=18.56.141"></script>
+  <script src="assets/js/permission-engine.js?v=18.56.194-P10"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
   <script src="assets/js/localization-center.js?v=P090607A"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
@@ -5139,7 +5150,9 @@
   <script src="assets/js/daftra-read-sync.js?v=18.56.164-P0906-RC"></script>
   <script src="assets/js/daftra-foundation.js?v=P0927C2C"></script>
   <script src="assets/js/daftra-invoice-workspace.js?v=P0931"></script>
-  <script src="assets/js/app.js?v=P0917-SETTINGS-HEADER"></script>
+  <script src="assets/js/app.js?v=18.56.194-P10"></script>
+  <script type="module" src="assets/js/contracts-workspace.mjs?v=18.56.194-P10"></script>
+  <link rel="stylesheet" href="assets/css/contracts-workspace.css?v=18.56.194-P10">
   <script src="assets/js/obligations-service.js?v=18.56.151-OBL05"></script>
   <script src="assets/js/obligations-export.js?v=18.56.151-OBL05"></script>
   <script src="assets/js/obligations.js?v=18.56.151-OBL05"></script>
@@ -5177,7 +5190,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.193-P0931"></script>
+  <script src="assets/js/pwa.js?v=18.56.194-P10"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>
