@@ -1,15 +1,15 @@
 {
-  "version": "18.56.217",
-  "build": 185817,
+  "version": "18.56.218",
+  "build": 185818,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "عرض فواتير دفترة حسب الصلاحيات",
-  "titleEn": "Scoped Daftra invoice workspace visibility",
+  "title": "صلاحيات التأكيد المحلي والتحصيل",
+  "titleEn": "Scoped local confirmation and receipts",
   "notes": [
-    "تمكين العرض والمتابعة حسب صلاحيات الشاشة ونطاق المواعيد، مع بقاء إجراءات الإرسال المالي غير المفوضة مقيدة."
+    "اعتماد صلاحيات التأكيد بدون فاتورة والتحصيل المحلي ونطاق الموعد؛ إرسال دفترة لغير المدير ما زال مقيدًا."
   ],
   "notesEn": [
-    "Permit scoped invoice workspace reading with existing view permissions; non-admin financial actions remain locked."
+    "Enforce scoped no-invoice confirmation and local receipt permissions; non-admin Daftra dispatch remains gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-217-scoped-daftra-read"
+  "cacheToken": "petatoe-pwa-18-56-218-local-confirmation"
 }
