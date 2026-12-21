@@ -1,15 +1,15 @@
 {
-  "version": "18.56.200",
-  "build": 185800,
+  "version": "18.56.201",
+  "build": 185801,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — مراجعة الرصيد العام وفواتير الجلسات",
-  "titleEn": "Contracts — pooled credit and session invoice review",
+  "title": "العقود — مراجعة رد رصيد الحساب",
+  "titleEn": "Contracts — account refund review",
   "notes": [
-    "مراجعة مستندات رصيد العميل المطبق على فواتير الجلسات والفواتير الأخرى دون تحصيل جديد أو تسوية تلقائية. لا يثبت الفحص الرصيد القابل للرد، والإرسال المالي لا يزال مقيدًا."
+    "إضافة مراجعة سند رد رصيد العميل والقيد المحاسبي للقراءة فقط دون إرسال مالي أو اعتماد رصيد قابل للرد."
   ],
   "notesEn": [
-    "Read-only pooled customer credit and contract session invoice evidence. No new cash receipt, automatic allocation or refundable balance assertion; dispatch remains gated."
+    "Read-only review of account refund documents and journals; no financial dispatch or refundable balance authorization."
   ],
-  "cacheToken": "petatoe-pwa-18-56-200-contract-pooled-credit"
+  "cacheToken": "petatoe-pwa-18-56-201-contract-refund-review"
 }
