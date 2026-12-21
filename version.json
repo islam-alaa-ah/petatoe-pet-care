@@ -1,15 +1,15 @@
 {
-  "version": "18.56.195",
-  "build": 185795,
+  "version": "18.56.196",
+  "build": 185796,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "إدارة العقود والاشتراكات — التشغيل المحلي",
-  "titleEn": "Contracts & subscriptions — local operations",
+  "title": "العقود — ربط طرق السداد بالخزنة والبنك",
+  "titleEn": "Contracts — approved receipt treasury mapping",
   "notes": [
-    "تفعيل الحجز وإدارة العقود وإثبات القبض المحلي، وربط جلسات العقود بالمواعيد. إصدار فواتير الجلسات وإرسال الدفعات ورد الأموال إلى دفترة مقيد لحين التحقق المالي."
+    "تحديد الخزنة والبنك تلقائيًا حسب طريقة السداد المعتمدة، مع استمرار التسجيل المحلي وإبقاء إرسال المستندات المالية للعقود مقيدًا."
   ],
   "notesEn": [
-    "Local contract booking, management and receipt evidence; contract sessions linked to appointments. Daftra session invoices, receipt dispatch and refunds remain gated pending financial verification."
+    "Automatic treasury selection for approved receipt methods. Local recording remains active; contract financial dispatch remains gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-195-contracts-operations"
+  "cacheToken": "petatoe-pwa-18-56-196-contract-treasuries"
 }
