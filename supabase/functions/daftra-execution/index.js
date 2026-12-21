@@ -241,19 +241,18 @@ async function readAppointmentPreflightScope(requestNumber,actor){
  const clean=(x,max=500)=>{if(x==null)return "";if(typeof x!=="string"||x.length>max)throw Error("P0931_ADDRESS_VALUE_HOLD");return x.trim()};
  return {...scope,customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
 }
+async function canManageInvoiceCustomer(actor){
+ const {service}=config();return (await call("/rest/v1/rpc/daftra_p0932_customer_actor_check",{token:"Bearer "+service,key:service,body:{p_actor:actor}}))===true;
+}
 const appointmentPreflight=createAppointmentPreflight({
  authenticate:authenticateGeneral,
- isAdmin:async actor=>{
-  const {service}=config();
-  const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});
-  return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;
- },
+ isAdmin:canManageInvoiceCustomer,
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage()
 });
 const customerMatchLink=createExistingCustomerLink({
  authenticate:authenticateGeneral,
- isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
+ isAdmin:canManageInvoiceCustomer,
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join(""),
@@ -263,7 +262,7 @@ const customerMatchLink=createExistingCustomerLink({
 const individualCustomerHandler=(body,token,recoveryOnly=false)=>createIndividualCustomerHandler({
  recoveryOnly,
  authenticate:authenticateGeneral,
- isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
+ isAdmin:canManageInvoiceCustomer,
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join(""),
@@ -273,7 +272,7 @@ const individualCustomerHandler=(body,token,recoveryOnly=false)=>createIndividua
 })(body,token);
 const linkedCustomerUpdate=(body,token)=>createLinkedCustomerUpdateHandler({
  authenticate:authenticateGeneral,
- isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
+ isAdmin:canManageInvoiceCustomer,
  readScope:readAppointmentPreflightScope,
  readMode:(token,id)=>{const {anon}=config();return call("/rest/v1/rpc/daftra_p0931_confirmation_mode",{token,key:anon,body:{p_request:id}});},
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
