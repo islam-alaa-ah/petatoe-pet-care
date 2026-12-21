@@ -14,6 +14,10 @@ begin
  or exists(select 1 from public.p10_receipt_dispatch)
  or exists(select 1 from petatoe_p10_refund.operations)
  then raise exception 'P1005_RELEASE_BASELINE_CHANGED';end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.p10_contract_release_gate'::regclass and conname='p10_contract_release_gate_financial_ready_check' and pg_get_constraintdef(oid)='CHECK ((NOT financial_ready))') then raise exception 'P1005_RELEASE_LOCK_CHANGED';end if;
+ -- Replace the development-only false constraint with an operational invariant.
+ alter table public.p10_contract_release_gate drop constraint p10_contract_release_gate_financial_ready_check;
+ alter table public.p10_contract_release_gate add constraint p10_contract_release_gate_financial_ready_check check(not financial_ready or booking_ready);
  update public.p10_contract_release_gate set financial_ready=true where singleton;
  update public.p10_receipt_dispatch_gate set ready=true where singleton;
  update public.p10_session_invoice_gate set ready=true where singleton;
