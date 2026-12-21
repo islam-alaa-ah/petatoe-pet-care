@@ -1,3 +1,4 @@
+import {normalizeContractLedger} from './p10-contract-balance.mjs';
 import {createRefundReadAdapter} from './p10-account-refund-read-adapter.mjs';
 import {collectionReferenceMatches} from './p10-document-notes.mjs';
 import {normalizeAdvanceReport} from './p10-advance-report.mjs';
@@ -455,7 +456,13 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({...createRefundReadAdapter({list,request}),readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientCreditPayments,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ async function readContractLedger(clientId,from,to){
+  const group=await readAccountsByEntity("client",id(clientId)),a=group?.rows?.[0];
+  if(group?.reason!=="ACCOUNT_NATIVE_MATCH"||group.rows.length!==1||a.entity_type!=="client"||String(a.entity_id)!==id(clientId)||String(a.branch_id)!=="1"||String(a.journal_cat_id)!=="31"||String(a.type)!=="1"||String(a.is_hidden)!=="0"||(a.disabled!=null&&String(a.disabled)!=="0"))throw Error("P10_LEDGER_ACCOUNT_HOLD");
+  const x=await request("/api2/reports/ledger",{date_from:day(from),date_to:day(to),journal_account_id:id(a.id),display_all_accounts:"1",fy_id:"0",currency:"SAR",journals_branch_id:"1"},{oauth:true});
+  return normalizeContractLedger(x.data,a.id,from,to);
+ }
+ return Object.freeze({...createRefundReadAdapter({list,request}),readContractLedger,readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientCreditPayments,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
