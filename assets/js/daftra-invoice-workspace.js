@@ -43,7 +43,7 @@
  const state=r=>['none','reserved','sent_unknown','hold','remote_verified','complete','reversed'].includes(r.executionState)?t(r.executionState):t('missing');
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
  let active=false,owner=null,seq=0,model=null,busy=false,failed=false,tab='queue',query='',reviewDialog=null;
- let handoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
+ let handoff=null,returnHandoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
  const autoRecoverySeen=new Set();
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
  const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean'));
@@ -181,8 +181,23 @@
   if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||profile()?.role!=='super_admin'||run||inlineRun)return false;
   handoff={...x};focusIssue=x.issueId;progress=null;return true;
  }
+ function beginReturnHandoff(x,who){
+  if(who!==actor()||profile()?.role!=='super_admin'||!can()||run||inlineRun||!uuid(x?.localInvoiceId)||x.code!=='P09_SALES_RETURN_TARGET'||x.dispatchAllowed!==false||!Number.isSafeInteger(x.revision)||!safeRow(x.row,'completed')||x.row.executionState!=='complete')return false;
+  returnHandoff={actor:who,localInvoiceId:x.localInvoiceId,issueId:x.row.issueId};return true;
+ }
+ async function openReturnTarget(x){
+  const who=owner,n=seq;
+  try{
+   const {data,error}=await window.customerSupabase.rpc('daftra_sales_invoice_return_rows',{p_invoice:x.localInvoiceId});
+   if(!current(who,n)||error||!model||data?.code!=='P09_SALES_RETURN_TARGET'||data.dispatchAllowed!==false||data.revision!==model.revision||data.localInvoiceId!==x.localInvoiceId||!safeRow(data.row,'completed')||data.row.issueId!==x.issueId||data.row.executionState!=='complete')throw Error('RETURN_TARGET_HOLD');
+   // Include the exact target even outside the latest 50; do not poll away the selected row.
+   model={...model,completed:[data.row,...model.completed.filter(r=>r.issueId!==data.row.issueId)].slice(0,50)};
+   focusIssue=data.row.issueId;tab='completed';query='';stopPoll();render();openReview(data.row,null);
+  }catch{if(current(who,n))root()?.append(el('p',t('refundUnavailable'),'daftra-foundation-warning'))}
+ }
  function afterLoad(){
   if(!active||!can()||!online()||!model)return;
+  if(returnHandoff?.actor===owner){const x=returnHandoff;returnHandoff=null;void openReturnTarget(x);return;}
   if(handoff&&handoff.actor===owner){const x=handoff;handoff=null;focusIssue=x.issueId;query='';tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else schedulePoll(0);return;}
   if(!focusIssue||!rowById(focusIssue)){focusIssue=model.queue[0]?.issueId||model.completed[0]?.issueId||null;progress=null;if(focusIssue&&model.queue.length===0&&tab==='queue')tab='completed';render();}
   schedulePoll(0);
@@ -271,9 +286,22 @@
    });
    const reversePreview=el('button',t('refundPaymentPreview'),'secondary-btn'),reverseOut=el('div',undefined,'diw-audit-result');
    reversePreview.type='button';reverseOut.setAttribute('role','status');reverseOut.setAttribute('aria-live','polite');section.append(reversePreview,reverseOut);controls.push(reversePreview);
+   async function ensureRefundEvidence(){
+    for(let attempt=0;attempt<12;attempt++){
+     if(!validView())throw Error('RETURN_VIEW_CHANGED');
+     const {data,error}=await window.customerSupabase.rpc('daftra_return_evidence_refresh',{p_issue:r.issueId});
+     if(!validView()||error||data?.code!=='P09_RETURN_EVIDENCE_REFRESH'||data.revision!==revision||data.dispatchAllowed!==false)throw Error('RETURN_EVIDENCE_HOLD');
+     if(data.state==='ready')return;
+     if(data.state!=='pending')throw Error('RETURN_EVIDENCE_HOLD');
+     reverseOut.replaceChildren(el('p',t('refundRefresh')));
+     await new Promise(resolve=>setTimeout(resolve,10000));
+    }
+    throw Error('RETURN_EVIDENCE_HOLD');
+   }
    reversePreview.addEventListener('click',async event=>{
     if(!event.isTrusted||pending||!validView())return;pending=true;controls.forEach(x=>x.disabled=true);reverseOut.replaceChildren(el('p',t('checking')));
     try{
+     await ensureRefundEvidence();if(!validView())return;
      const {data,error}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'correction_refund_prepare',issueId:r.issueId,revision}});
      if(!validView())return;
      const money=v=>typeof v==='string'&&/^\d{1,12}\.\d{2}$/.test(v),day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v),count=v=>Number.isInteger(v)&&v>=0&&v<=40,methods={cash:'laterCash',bank:'laterBank',manual_payment_20:'laterCard'};
@@ -365,7 +393,7 @@
  function render(){closeReview();const host=root();if(!host)return;host.replaceChildren();host.hidden=!active||owner!==actor()||!actor()||!window.PermissionEngine?.can?.(screen,'view');if(host.hidden)return;if(!can()){host.append(el('p',t('denied')));return;}const toolbar=el('div',undefined,'diw-toolbar');toolbar.append(el('h3',t('title')));const refresh=el('button',t('refresh'),'secondary-btn');refresh.type='button';refresh.disabled=busy||Boolean(run)||!online();refresh.addEventListener('click',load);toolbar.append(refresh);const ready=model?.queue.some(r=>uuid(r.issueId)&&['none','reserved'].includes(r.executionState)&&(model.mode==='live'||r.controlledLive===true));host.append(toolbar,el('p',t(ready?'controlledNotice':'notice'),'daftra-foundation-warning'));const state=el('p',!online()?t('offline'):busy?t('loading'):failed?t('failed'):ready?t('ready'):'','daftra-settings-status');state.hidden=!state.textContent;state.setAttribute('role','status');host.append(state);if(!model||busy||failed||!online())return;
  const metrics=el('div',undefined,'diw-metrics');for(const k of ['queue','preview','completed']){const m=el('div',undefined,'daftra-foundation-card');m.append(el('p',t(k)),el('strong',model[k].length));metrics.append(m);}host.append(metrics,el('p',t('limit')));const tabs=el('div',undefined,'diw-tabs');for(const k of ['queue','preview','completed']){const b=el('button',t(k),'secondary-btn');b.type='button';b.setAttribute('aria-pressed',String(k===tab));b.addEventListener('click',()=>{if(run)return;tab=k;query='';render();});b.disabled=Boolean(run);tabs.append(b);}host.append(tabs);const input=el('input',undefined,'diw-search');input.type='search';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=query;input.disabled=Boolean(run);const rows=el('div');input.addEventListener('input',()=>{query=input.value;renderRows(rows);});host.append(input,rows);renderRows(rows);}
  async function load(){if(!active||owner!==actor()||!can()||!online()||busy||!window.customerSupabase)return;const id=actor(),n=++seq;busy=true;model=null;failed=false;render();try{const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(!current(id,n))return;if(error||!valid(data))throw Error('WORKSPACE_INVALID');model=data;}catch{if(current(id,n)){failed=true;model=null;}}finally{if(current(id,n)){busy=false;render();if(model)afterLoad();}}}
- function onViewChanged(name){const next=name===screen;if(next&&active&&owner===actor()&&model&&can()){render();afterLoad();return;}clear();active=next;owner=actor();if(!active){handoff=null;}render();if(active&&can()&&online())void load();}
+ function onViewChanged(name){const next=name===screen;if(next&&active&&owner===actor()&&model&&can()){render();afterLoad();return;}clear();active=next;owner=actor();if(!active){handoff=null;if(returnHandoff?.actor!==actor())returnHandoff=null;}render();if(active&&can()&&online())void load();}
  window.addEventListener('petatoe-language-changed',render);window.addEventListener('customer-auth-ready',()=>onViewChanged(active?screen:''));window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(owner!==actor()||!can()){clear();owner=actor();}render();});window.addEventListener('offline',()=>{clear();render();});window.addEventListener('online',()=>{render();if(active&&can())void load();});window.addEventListener('pagehide',()=>onViewChanged(''));
- window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,runInline,confirm:confirmAction,buildTag:'P0922_R2'});
+ window.DaftraInvoiceWorkspace=Object.freeze({onViewChanged,beginHandoff,beginReturnHandoff,runInline,confirm:confirmAction,buildTag:'P0922_R2'});
 })();
