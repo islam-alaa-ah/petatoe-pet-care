@@ -1162,6 +1162,21 @@
     }
     return data;
   }
+  // Only poll an eligible, unchanged confirmation intent; no financial write while waiting.
+  function readinessMayWait(r,revision,expectedHash){
+    return r?.revision===revision&&r.mode==='manual'&&r.scopeReady===true&&r.controlledEnabled===true&&r.controlledCandidate===true&&r.generalEligible!==true&&(!expectedHash||r.scopeSha256===expectedHash);
+  }
+  async function waitDaftraIssueReadiness(payload,{revision,expectedHash,isCurrent,checkMode,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+    const same=()=>typeof isCurrent==='function'&&isCurrent()&&navigator.onLine!==false;
+    if(!same())throw Error('P09_AUTHORIZATION_SESSION_CHANGED');
+    let r=await reviewDaftraIssueHandoff(payload),hash=expectedHash||r.scopeSha256;
+    for(let n=0;n<24&&readinessMayWait(r,revision,hash);n++){
+      await wait(10000);if(!same())throw Error('P09_AUTHORIZATION_SESSION_CHANGED');
+      await checkMode();r=await reviewDaftraIssueHandoff(payload);
+    }
+    if(!same()||r.revision!==revision||r.scopeSha256!==hash)throw Error('P09_AUTHORIZATION_SCOPE_CHANGED');
+    return r;
+  }
   async function prepareDaftraIssuePilot(payload){
     requireAction('edit','installationCompletion'); requireAction('view','daftraIssueInvoice'); requireAction('add','daftraIssueInvoice');
     ensureAppointmentOnline();
@@ -1192,6 +1207,16 @@
     if(review.generalEligible===true&&(!response||response.error&&!response.error.code&&(!response.status||response.status>=500))
      &&actor===currentAppointmentUserId()&&navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline){
       response=await db().rpc(target,params);
+    }
+    // A definite SQL rejection rolls the handoff transaction back. Re-read only the
+    // same intent and retry the exact idempotency key once after automatic renewal.
+    const retry=payload.authorizationRetry;
+    if(review.generalEligible===true&&retry&&response?.error?.code==='P0001'&&['P0916_CONTROLLED_HANDOFF_HOLD','CONTROLLED_FRESH_COVERAGE_HOLD','CONTROLLED_EXISTING_SCOPE_HOLD'].includes(response.error.message)&&retry.isCurrent?.()&&actor===currentAppointmentUserId()){
+      const latest=await waitDaftraIssueReadiness(payload,{revision:review.revision,expectedHash:review.scopeSha256,isCurrent:retry.isCurrent,checkMode:retry.checkMode});
+      if(latest.generalEligible===true&&latest.scopeReady===true&&retry.isCurrent()&&actor===currentAppointmentUserId()){
+        await retry.checkMode();
+        response=await db().rpc(target,params);
+      }
     }
     const {data,error}=response??{};
     if(error)throw new Error(String(error.message||'P090607C_HANDOFF_UNKNOWN'));
@@ -1821,6 +1846,6 @@
   });
 
   if(window.KYUMSyncEngine?.register)window.KYUMSyncEngine.register('appointments_read',()=>refreshActiveAppointmentContexts(),{isActive:()=>document.visibilityState!=='hidden'&&APPOINTMENT_SCREENS.includes(window.KYUMNavigation?.current?.())});
-  window.InstallationsService={contractLabel,readVersion:'18.56.168-WORKSPACE-DELTA',list:readInstallationList,options:readInstallationOptions,customerAppointmentDefaults:readCustomerAppointmentDefaults,saveCustomerLocationDefaults:writeSaveCustomerLocationDefaults,requestEditDetail:readRequestEditDetail,requestEditOptions:readRequestEditOptions,createRequest:writeCreateRequest,updateRequest:writeUpdateRequest,updateRequestServices:writeUpdateRequestServices,updateRequestContextServices:writeUpdateRequestContextServices,save:writeSave,remove:writeRemove,technicians:readTechnicians,scheduleTeams:readScheduleTeams,technicianNameSuggestions:readTechnicianNameSuggestions,scheduleList:readScheduleList,schedulePlan:readSchedulePlan,assignMultiDay:writeAssignMultiDay,cancelSchedule:writeCancelSchedule,scheduleDayLocks:readScheduleDayLocks,setScheduleDayLock:writeSetScheduleDayLock,technicianBookedTimes:onlineTechnicianBookedTimes,teamAssignmentForDate:onlineTeamAssignmentForDate,assign:writeAssign,saveTechnician:writeSaveTechnician,removeTechnician:writeRemoveTechnician,executionWorkspace:readExecutionWorkspace,executionIdentity:readExecutionIdentity,selectExecutionRequest:writeSelectExecutionRequest,recordMapOpened:writeRecordMapOpened,returnExecutionToSchedule:writeReturnExecutionToSchedule,completeCollectionStage:writeCompleteCollectionStage,advanceExecution:writeAdvanceExecution,subscribeExecutionWorkspace,completionList:readCompletionList,completionQuantitySummary,completionInvoiceFinancials,reviewDaftraIssueHandoff,prepareDaftraIssuePilot,saveCompletionWorkspace,completionCollectionRecoveryState:onlineCompletionCollectionRecoveryState,recoverCompletionCollectionStage:writeRecoverCompletionCollectionStage,confirmActualQuantities:writeConfirmActualQuantities,confirmActualQuantitiesAndInvoice:writeConfirmActualQuantitiesAndInvoice,cancelConfirmedQuantity:writeCancelConfirmedQuantity,saveCompletion:writeSaveCompletion,signedFileUrl:onlineSignedFileUrl,exceptionList:readExceptionList,saveRevisit:writeSaveRevisit,operationalReport:readOperationalReport,installationSummaryReport:readInstallationSummaryReport,historicalMonthlyPaymentSummary:readHistoricalMonthlyPaymentSummary,historicalInvoiceReport:readHistoricalInvoiceReport,historicalServiceSalesAnalysis:readHistoricalServiceSalesAnalysis,getSettings:onlineGetSettings,saveSettings:writeSaveSettings,settingsCatalog:onlineSettingsCatalog,saveSettingItem:writeSaveSettingItem,toggleSettingItem:writeToggleSettingItem,removeSettingItem:writeRemoveSettingItem,invalidateCache:invalidateAppointmentCache,getReadStatus:kind=>kind?appointmentReadStatus[kind]||null:{...appointmentReadStatus},getReadStatusMessage:appointmentCacheStatusMessage,isCurrentReadUpdate:isCurrentAppointmentUpdate,refreshActiveContexts:refreshActiveAppointmentContexts,getScopeSnapshot:()=>appointmentScopeSnapshot(),assertFinancialBoundaryReady:ensureFinancialBoundaryReady,buildFinancialOperationKey:financialOperationKey};
+  window.InstallationsService={contractLabel,readVersion:'18.56.168-WORKSPACE-DELTA',list:readInstallationList,options:readInstallationOptions,customerAppointmentDefaults:readCustomerAppointmentDefaults,saveCustomerLocationDefaults:writeSaveCustomerLocationDefaults,requestEditDetail:readRequestEditDetail,requestEditOptions:readRequestEditOptions,createRequest:writeCreateRequest,updateRequest:writeUpdateRequest,updateRequestServices:writeUpdateRequestServices,updateRequestContextServices:writeUpdateRequestContextServices,save:writeSave,remove:writeRemove,technicians:readTechnicians,scheduleTeams:readScheduleTeams,technicianNameSuggestions:readTechnicianNameSuggestions,scheduleList:readScheduleList,schedulePlan:readSchedulePlan,assignMultiDay:writeAssignMultiDay,cancelSchedule:writeCancelSchedule,scheduleDayLocks:readScheduleDayLocks,setScheduleDayLock:writeSetScheduleDayLock,technicianBookedTimes:onlineTechnicianBookedTimes,teamAssignmentForDate:onlineTeamAssignmentForDate,assign:writeAssign,saveTechnician:writeSaveTechnician,removeTechnician:writeRemoveTechnician,executionWorkspace:readExecutionWorkspace,executionIdentity:readExecutionIdentity,selectExecutionRequest:writeSelectExecutionRequest,recordMapOpened:writeRecordMapOpened,returnExecutionToSchedule:writeReturnExecutionToSchedule,completeCollectionStage:writeCompleteCollectionStage,advanceExecution:writeAdvanceExecution,subscribeExecutionWorkspace,completionList:readCompletionList,completionQuantitySummary,completionInvoiceFinancials,reviewDaftraIssueHandoff,waitDaftraIssueReadiness,prepareDaftraIssuePilot,saveCompletionWorkspace,completionCollectionRecoveryState:onlineCompletionCollectionRecoveryState,recoverCompletionCollectionStage:writeRecoverCompletionCollectionStage,confirmActualQuantities:writeConfirmActualQuantities,confirmActualQuantitiesAndInvoice:writeConfirmActualQuantitiesAndInvoice,cancelConfirmedQuantity:writeCancelConfirmedQuantity,saveCompletion:writeSaveCompletion,signedFileUrl:onlineSignedFileUrl,exceptionList:readExceptionList,saveRevisit:writeSaveRevisit,operationalReport:readOperationalReport,installationSummaryReport:readInstallationSummaryReport,historicalMonthlyPaymentSummary:readHistoricalMonthlyPaymentSummary,historicalInvoiceReport:readHistoricalInvoiceReport,historicalServiceSalesAnalysis:readHistoricalServiceSalesAnalysis,getSettings:onlineGetSettings,saveSettings:writeSaveSettings,settingsCatalog:onlineSettingsCatalog,saveSettingItem:writeSaveSettingItem,toggleSettingItem:writeToggleSettingItem,removeSettingItem:writeRemoveSettingItem,invalidateCache:invalidateAppointmentCache,getReadStatus:kind=>kind?appointmentReadStatus[kind]||null:{...appointmentReadStatus},getReadStatusMessage:appointmentCacheStatusMessage,isCurrentReadUpdate:isCurrentAppointmentUpdate,refreshActiveContexts:refreshActiveAppointmentContexts,getScopeSnapshot:()=>appointmentScopeSnapshot(),assertFinancialBoundaryReady:ensureFinancialBoundaryReady,buildFinancialOperationKey:financialOperationKey};
   window.dispatchEvent(new CustomEvent('kyum-installations-service-ready'));
 })();
