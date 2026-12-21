@@ -101,7 +101,7 @@
 #contractsNewView .p10-wizard .p10-wtable td:has(.p10-wselect),#contractsNewView .p10-wizard .p10-wtable td:has(button){width:44px;text-align:center}
 #contractsNewView .p10-wizard input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;min-block-size:18px!important;max-width:18px!important;padding:0!important;accent-color:var(--pw-gold);vertical-align:middle}
 #contractsNewView .p10-wizard .p10-wtable input[type=date]{min-width:110px!important}
-#contractsNewView .p10-wizard .p10-wtable :is(td,th):first-child{width:56px}
+#contractsNewView .p10-wizard .p10-wtable-index :is(td,th):first-child{width:56px}
 #contractsNewView .p10-wizard .p10-wmetrics{min-width:0}
 #contractsNewView .p10-wizard .p10-wmetric{padding:8px 12px}
 #contractsNewView .p10-wizard .p10-wtabs button{width:auto!important;flex:none}
