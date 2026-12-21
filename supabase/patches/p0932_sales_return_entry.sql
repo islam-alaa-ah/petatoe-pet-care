@@ -6,9 +6,9 @@ begin
  if u is null or not exists(select 1 from public.user_profiles where id=u and is_active and role='super_admin') or public.has_screen_permission('salesInvoices','view') is not true or public.has_screen_permission('salesInvoices','edit') is not true or public.has_screen_permission('daftraIssueInvoice','view') is not true or public.has_screen_permission('installationCompletion','view') is not true then raise exception 'RETURN_SCOPE_DENIED' using errcode='42501';end if;
  select revision into strict rev from public.daftra_integration_settings where singleton;
  if p_invoice is null then
-  select coalesce(jsonb_agg(jsonb_build_object('localInvoiceId',i.id,'issueId',q.id) order by i.id),'[]'::jsonb) into result
-  from petatoe_p12.finalization_evidence f join public.daftra_invoice_issue_requests q on q.id=f.issue join public.sales_invoices i on i.id=f.local_invoice join public.daftra_p0906_operation_ledger l on l.id=f.operation
-  where q.actor_id=u and f.approved_actor=u and q.status='complete' and i.status='صادرة' and not i.is_without_invoice and i.installation_request_id=q.request_id and l.state='complete' and l.remote_id=f.remote_invoice and l.plan->>'issueRequestId'=q.id::text and (i.representative_id is null or public.can_access_representative(i.representative_id));
+  select coalesce(jsonb_agg(jsonb_build_object('localInvoiceId',si.id,'issueId',iq.id) order by si.id),'[]'::jsonb) into result
+  from petatoe_p12.finalization_evidence fe join public.daftra_invoice_issue_requests iq on iq.id=fe.issue join public.sales_invoices si on si.id=fe.local_invoice join public.daftra_p0906_operation_ledger ol on ol.id=fe.operation
+  where iq.actor_id=u and fe.approved_actor=u and iq.status='complete' and si.status='صادرة' and not si.is_without_invoice and si.installation_request_id=iq.request_id and ol.state='complete' and ol.remote_id=fe.remote_invoice and ol.plan->>'issueRequestId'=iq.id::text and (si.representative_id is null or public.can_access_representative(si.representative_id));
   return jsonb_build_object('code','P09_SALES_RETURN_ROWS','revision',rev,'rows',result,'dispatchAllowed',false);
  end if;
  select * into strict i from public.sales_invoices where id=p_invoice and status='صادرة' and not is_without_invoice;
