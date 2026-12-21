@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | تصحيح التحصيل قبل الفوترة SQL live؛ UI 18.56.209 merged/Pages unverified؛ المرتجعات المخزنية مفتوحة
+آخر تحديث: 2026-12-21 الرياض | ربط المرتجع بمعرف الفاتورة SQL live / UI 18.56.210 merged/Pages unverified؛ التحصيل البديل والمخزون مفتوحان
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09 — EXACT_RETURN_LOOKUP_SQL_LIVE / UI_18.56.210_MERGED / REPLACEMENT_DRAFT_OPEN (2026-12-21)
+
+- البداية main e19f644d7798388bcf67c6613345b75a41dc806c / 18.56.209 merged/Pages unverified. طلب المالك إغلاق دورة المرتجعات. اكتشفنا أن request_number في سجل sales_invoices يختلف عن snapshot.requestNumber في الفواتير السبع المكتملة كلها؛ مقارنة النص في UI 18.56.207 كانت تمنع ظهور زر المرتجع رغم سلامة finalization/ledger/membership. حد آخر 50 كان مانعاً إضافياً مستقبلياً.
+- Supabase migration `20261221145822_p09_exact_return_invoice_lookup` مثبتة، [commit 468fe99](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/468fe99dc0309aa58a55531074a8be7fcd41bef9)، blob 3066b73b6c6530dbd4aceaab0858a792ec7c1d2a مطابق. RPC authenticated `daftra_p0914_return_rows(uuid[])` read-only: حتى 100 معرف local invoice في القراءة، يطابق finalization.electronic_status=Valid والـ actor/صلاحيات super_admin وsalesInvoices/edit وworkspace views/scope، snapshot digest وledger proof وoperation/remote ID والمصدر installation والحالة صادرة وغير بدون فاتورة. لا اعتماد على رقم طلب نصي ولا توسيع صلاحية ولا كتابة مالية. stockReturnState=nonstock أو review_required فقط؛ لا تصريح إرسال مخزني. اختبار أول رفض بسبب شرط النص القديم ثم إصلاحه؛ 6 assertions rollback PASS: تطابق جميع 7 linked، اختيار واحد، unknown empty، input/ACL، تصنيف nonstock.
+- UI 18.56.210/build185810 [PR #14](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/14) merged 96833b12daeaaad27397f83654f643b84dd9eb1d، 6 ملفات sales-invoices.js/daftra-invoice-workspace.js/pwa.js/service-worker.js/index.html/version.json، blobs 6/6 مطابق. قراءة IDs على دفعات 100 مع session/revision fence، exact re-read عند الضغط ثم داخل شاشة المراجعة؛ إدراج الصف المختار حتى لو أقدم من أحدث 50؛ لا إرسال تلقائي؛ المحافظة على زر تعديل للحالات بدون فاتورة. 16 JS fixtures + 4 syntax PASS. لا قبول متصفح أو Pages مثبت (workflow_runs=[]).
+- فحص read-only لكل 7 عبر correction_execution_port action=origin تحت claims المناسبة في معاملة rollback: verified=7, held=0. كل الفواتير المكتملة الحالية غير مخزنية حسب stored plan/legacy contract؛ stock_pending=0 وstock_evidence=0. لا مرتجع فعلي. Daftra connector أكد وجود مسار refund_receipt يؤثر على المال والمخزون؛ قراءة عينة مرتجع خدمات سابقة في فرع 1 أظهرت عدم وجود requisitions مرئية؛ قراءة جماعية تاريخية لم تكتمل بسبب حد حجم الاستجابة، فلا إثبات لسلوك pending/accepted stock refund أو اكتمال جميع حركات المخزون. إبقاء stock send guard؛ لا تعديل dispatch/release قبل إثبات reversal movement/warehouse/journal/requisition cancellation. لا استخدام حذف أو إعادة ترحيل.
+- اكتشاف Regression في 18.56.209: شرط route=invoice يقفل حقل التحصيل حتى بعد released correction؛ مسار replacement يحتاج draft مستقل ولا يمكن append العادي لأنه يوجد issue سابق. فرع مراجعة غير مدمج `p09-replacement-draft-review` (SQL draft + rollback test، commits a2016a8 وff9aa12). تجربة محرك الإلغاء المالي وإعادة handoff باستخدام إثبات مالي افتراضي على production عبر معاملة rollback حُجبت بواسطة فحوصات الأمان؛ لم تُنفذ ولم نكررها. لا تطبيق للـ SQL draft ولا اعتماد UI replacement. الاختبار المطلوب في staging مع fixtures حقيقية معزولة أو أول حالة مرتجع مخولة؛ لا توليد إثبات دفترة وهمي في الإنتاج. لا ادعاء نجاح إغلاق المرتجع أو البديل.
+- تحقق 15:02:55 UTC: complete=7, pending=0, cycles=0, refunds=0, preissue_revisions=0, coverage fresh VERIFIED، authenticated lookup=true/anon denied، receipt_read_hash=7dad1ce9a5a89b0e826b820642b54af5 (replacement draft not applied). النشر على Pages غير مؤكد. المتبقي: تصحيح التحصيل البديل واختبار release/reissue في staging، إثبات المرتجع المخزني قبل تعميمه، اختبار مالي حي أول حالة، إثبات نشر الموقع وRegression. لا تغيير للفواتير أو التحصيل أو الصرف.
 
 ## P09 — PREISSUE_RECEIPT_CORRECTION_SQL_LIVE / UI_18.56.209_MERGED (2026-12-21)
 
