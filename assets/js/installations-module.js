@@ -306,6 +306,29 @@
     return [customer.customer_name, customer.phone, customer.customer_number].filter(Boolean).join(" — ");
   }
 
+  // Shared appointment/contract customer picker: the caller supplies its authorized rows.
+  function customerMatches(customers, query = "") {
+    const q = latinDigits(query).trim().toLowerCase();
+    return (customers || []).filter(customer => !q || latinDigits([customer.customer_name, customer.phone, customer.customer_number].join(" ")).toLowerCase().includes(q) || latinDigits(customerLabel(customer)).toLowerCase() === q).slice(0, 50);
+  }
+
+  function exactCustomerPhone(customers, query) {
+    const digits=latinDigits(query).replace(/\D/g,"");
+    if(digits.length<9 || !/^[+\d\s().-]+$/.test(latinDigits(query)))return null;
+    const matches=(customers || []).filter(c=>latinDigits(c.phone||"").replace(/\D/g,"")===digits);
+    return matches.length===1?matches[0]:null;
+  }
+
+  function renderCustomerPickerResults(box,input,customers,query="",translate=appointmentT) {
+    if(!box||!input)return;
+    const matches=customerMatches(customers,query);
+    box.innerHTML = matches.length ? matches.map(customer => `<button type="button" class="installation-customer-result" role="option" data-installation-customer-id="${esc(customer.id)}"><strong>${esc(customer.customer_name||translate('appointmentNew.customer.unnamed','Unnamed customer'))}</strong><span>${esc(customer.phone||translate('appointmentNew.customer.noPhone','No phone'))} — ${esc(customer.customer_number||translate('appointmentNew.customer.noNumber','No customer number'))}</span></button>`).join("") : `<div class="empty-cell">${esc(translate('appointmentNew.customer.noMatches','No matching results.'))}</div>`;
+    box.classList.remove("hidden");
+    input.setAttribute("aria-expanded","true");
+  }
+
+  window.PetatoeAppointmentCustomerPicker=Object.freeze({label:customerLabel,matches:customerMatches,exactPhone:exactCustomerPhone,render:renderCustomerPickerResults});
+
   function syncCustomerSearch(customerId = "") {
     const hidden = $("newInstallationCustomerId");
     const input = $("newInstallationCustomerSearch");
@@ -317,14 +340,7 @@
   }
 
   function renderCustomerResults(query = "") {
-    const box = $("newInstallationCustomerResults");
-    const input = $("newInstallationCustomerSearch");
-    if (!box || !input) return;
-    const q = String(query || "").trim().toLowerCase();
-    const matches = (opts.customers || []).filter(customer => !q || [customer.customer_name, customer.phone, customer.customer_number].join(" ").toLowerCase().includes(q)).slice(0, 50);
-    box.innerHTML = matches.length ? matches.map(customer => `<button type="button" class="installation-customer-result" role="option" data-installation-customer-id="${esc(customer.id)}"><strong>${esc(customer.customer_name||appointmentT('appointmentNew.customer.unnamed','Unnamed customer'))}</strong><span>${esc(customer.phone||appointmentT('appointmentNew.customer.noPhone','No phone'))} — ${esc(customer.customer_number||appointmentT('appointmentNew.customer.noNumber','No customer number'))}</span></button>`).join("") : `<div class="empty-cell">${esc(appointmentT('appointmentNew.customer.noMatches','No matching results.'))}</div>`;
-    box.classList.remove("hidden");
-    input.setAttribute("aria-expanded", "true");
+    renderCustomerPickerResults($("newInstallationCustomerResults"),$("newInstallationCustomerSearch"),opts.customers,query);
   }
 
   function closeCustomerResults() {
@@ -1042,11 +1058,8 @@
       event.target.setCustomValidity("");
       renderCustomerResults(event.target.value);
       quotationOptions("", "newInstallationQuotationId");
-      const digits=String(event.target.value||'').replace(/\D/g,'');
-      if(digits.length>=9){
-        const matches=opts.customers.filter(c=>String(c.phone||'').replace(/\D/g,'')===digits);
-        if(matches.length===1){const customerId=matches[0].id;syncCustomerSearch(customerId);quotationOptions(customerId,'newInstallationQuotationId');closeCustomerResults();applyCustomerAppointmentDefaults(customerId).catch(error=>status($("newInstallationRequestFormStatus"),error.message,'error'));}
-      }
+      const match=exactCustomerPhone(opts.customers,event.target.value);
+      if(match){const customerId=match.id;syncCustomerSearch(customerId);quotationOptions(customerId,'newInstallationQuotationId');closeCustomerResults();applyCustomerAppointmentDefaults(customerId).catch(error=>status($("newInstallationRequestFormStatus"),error.message,'error'));}
     });
     $("newInstallationCustomerResults")?.addEventListener("click", async event => {
       const option = event.target.closest("[data-installation-customer-id]");
