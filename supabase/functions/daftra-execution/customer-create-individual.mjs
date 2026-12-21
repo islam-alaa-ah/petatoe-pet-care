@@ -59,7 +59,7 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    const remote=selectExactExistingCustomer(a.customer,after);
    if(!remote||coverage.rows.some(x=>String(x.id)===String(remote.id))||(remoteId!==null&&String(remoteId)!==String(remote.id)))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    if(await isAdmin(actor)!==true)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
-   const detail=await readIndividual(remote.id,Object.keys(contact));if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   const detail=await readIndividual(remote.id,Object.keys(contact));if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("CUSTOMER_CREATED_DETAIL_REVIEW",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    const final=await step({...args,p_coverage_sha256:afterRef.sha,p_count:afterRef.count,p_action:remoteId===null?"recover":"finish",p_remote:{...remote,...detail}});
    if(final?.state!=="linked"||final.postAllowed!==false||final.dispatchAllowed!==false)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    const saved=await readScope(body.requestNumber,actor);if(String(saved?.linkedId)!==String(remote.id)||saved?.request?.customer_id!==a.request.customer_id)return out("CUSTOMER_LINK_READBACK_HOLD",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
@@ -80,19 +80,19 @@ export function createCustomerPost({getToken,readJson,fetcher=fetch,timeoutSigna
  };
 }
 
+// Exact individual readback: full Client detail, as used for linked-customer updates.
 export function createIndividualTypeReader({getToken,readJson,fetcher=fetch,timeoutSignal=ms=>AbortSignal.timeout(ms),makeURL=path=>new URL(path)}){
  return async (value,contactFields=[])=>{
   if(!Array.isArray(contactFields)||contactFields.some(k=>!["address1","city","email"].includes(k))||new Set(contactFields).size!==contactFields.length)return null;
   const id=String(value);if(!/^[1-9]\d{0,14}$/.test(id))return null;
   const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))return null;
-  const u=makeURL("https://petatoecare.daftra.com/v2/api/entity/client/list/1");
-  for(const [k,v] of Object.entries({request_branch_id:"1",mode:"api",version:"2",page:"1",per_page:"20","filter[id][equal]":id}))u.searchParams.set(k,v);
-  const fields=["id","branch_id","suspend","type","bn1","bn2",...contactFields];
-  for(const k of fields)u.searchParams.append("fields[]","clients."+k);
+  const u=makeURL("https://petatoecare.daftra.com/api2/clients/"+id+".json");
+  u.searchParams.set("request_branch_id","1");
   const r=await fetcher(u.href,{method:"GET",headers:{Accept:"application/json",Authorization:"Bearer "+t.token},redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
   if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();return null;}
-  const b=await readJson(r,262144),p=b?.pagination??b,x=b?.data?.[0];
-  if(b?.success===false||b?.result==="failed"||Number(b?.code)>=400||!Array.isArray(b?.data)||b.data.length!==1||Number(p.current_page)!==1||Number(p.last_page)!==1||Number(p.total)!==1||Number(p.from)!==1||Number(p.to)!==1||!fields.every(k=>Object.hasOwn(x??{},k))||String(x.id)!==id||String(x.branch_id)!=="1"||String(x.suspend)!=="0"||String(x.type)!=="2"||![null,""].includes(x.bn1)||![null,""].includes(x.bn2))return null;
+  const b=await readJson(r,1048576),x=b?.data?.Client;
+  const fields=["id","branch_id","suspend","type","bn1","bn2",...contactFields];
+  if(!b||b.success===false||b.result==="failed"||Number(b.code)>=400||!x||typeof x!=="object"||Array.isArray(x)||!fields.every(k=>Object.hasOwn(x,k))||String(x.id)!==id||String(x.branch_id)!=="1"||String(x.suspend)!=="0"||String(x.type)!=="2"||![null,""].includes(x.bn1)||![null,""].includes(x.bn2)||contactFields.some(k=>x[k]!==null&&typeof x[k]!=="string"))return null;
   return Object.fromEntries(fields.map(k=>[k,x[k]]));
  };
 }
