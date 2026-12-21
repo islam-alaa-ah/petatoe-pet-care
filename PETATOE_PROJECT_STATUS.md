@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — مراجعة الرصيد العام؛ طلب نشر 18.56.200
+آخر تحديث: 2026-12-21 الرياض | P10.04 — نشر 18.56.200؛ مراجعة الرصيد العام وتسويات الجلسات
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,12 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — POOLED_CREDIT_REVIEW_DEPLOYED_18.56.200 / FINANCIAL_ACCEPTANCE_HOLD (2026-12-21)
+
+- GitHub Pages [50757805827](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50757805827) build/deploy/report-build-status completed/success for d3795085a18c7e22a4fed335d9f7ed388584bee1, 18.56.200/build185800. Edge daftra-execution v60 ACTIVE JWT=true and new pooled-credit module byte-match. Supabase migration 20261221080924 p1004_pooled_credit_scope confirmed. P10_POOLED_CREDIT_FIXTURE_PASS 67 assertions; P10_POOLED_SCOPE_NEGATIVE_GATE_PASS and P10_POOLED_SCOPE_POSITIVE_ROLLBACK_PASS. No independent authenticated browser acceptance; no actual allocation or finalized contract invoice sample.
+- Final production read contracts=0, sessions=0, receipts=0, dispatches=0, booking_ready=true, financial_ready=false, dispatch_ready=false, invoice_ready=false, P09 revision=6. Read-only pooled credit review deployed in settlements; no financial POST or gate change. Existing deferred invoice path remains protected, not yet verified with automatic credit allocation.
+- Daftra tool discovery confirmed distribution of customer credit changes payments/journals and requires specific authorization; refund receipt requires a sales invoice. No verified on-account balance refund route returned. Do not substitute a sales-invoice refund or delete receipts to simulate return of general credit. Remaining: authoritative available credit/return mechanism and refund review, first real receipt and session invoice/accounting acceptance, renewal of independent customer creation proof, visual/operational acceptance. Continue from 18.56.200, no repeat completed tests. P10.04 not CLOSED.
 
 ## P10.04 — POOLED_CREDIT_OBSERVATION / RELEASE_REQUESTED_18.56.200 (2026-12-21)
 
