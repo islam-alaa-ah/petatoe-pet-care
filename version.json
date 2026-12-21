@@ -1,15 +1,15 @@
 {
-  "version": "18.56.205",
-  "build": 185805,
+  "version": "18.56.206",
+  "build": 185806,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — شاشة أساسية واختيار العميل الموحد",
-  "titleEn": "Contracts — inline workspace and shared customer picker",
+  "title": "العقود — تنسيق كامل العرض وتكرار الجلسات",
+  "titleEn": "Contracts — full-width stages and recurring dates",
   "notes": [
-    "إلغاء النافذة المنبثقة لمعالج العقد وإعادة استخدام بحث عميل الموعد بالاسم والجوال ورقم العميل ونموذج إضافة العملاء الحالي."
+    "إعادة ترتيب السداد والجلسات والتقويم والمراجعة بعرض كامل، وضبط أحجام الجداول والحقول والأزرار، وتوليد تواريخ أسبوعية وشهرية مقترحة، وإظهار المقبوض المؤكد وحالة حساب الجلسات."
   ],
   "notesEn": [
-    "Remove the contract wizard overlay, reuse appointment customer search by name, phone and number, and the existing customer creation dialog."
+    "Full-width wizard stages and compact controls; propose weekly/monthly dates; show confirmed receipts and calculation status."
   ],
-  "cacheToken": "petatoe-pwa-18-56-205-inline-customer-picker"
+  "cacheToken": "petatoe-pwa-18-56-206-full-width-recurrence"
 }
