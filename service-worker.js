@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-207-sales-return-actions";
+const CACHE_VERSION = "petatoe-pwa-18-56-208-automatic-authorization";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -332,7 +332,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["18.56.206-P10","18.56.207-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["18.56.206-P10","18.56.207-P09","18.56.208-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;
@@ -343,7 +343,7 @@ self.addEventListener("fetch", event => {
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["18.56.207-P09","18.56.195-P10","P0931","P0930R4","P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D","P0926F","P0927C","P0927C1-NOTE","P0927C2A","P0927C2B","P0927C2C","P0928-V4","P0928B","P0928C","P0928D","P0929A","P0929B","P0929B1","P0929B2","P0929C"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["18.56.208-P09","18.56.207-P09","18.56.195-P10","P0931","P0930R4","P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D","P0926F","P0927C","P0927C1-NOTE","P0927C2A","P0927C2B","P0927C2C","P0928-V4","P0928B","P0928C","P0928D","P0929A","P0929B","P0929B1","P0929B2","P0929C"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current financial UI unavailable"});
     })());
     return;
