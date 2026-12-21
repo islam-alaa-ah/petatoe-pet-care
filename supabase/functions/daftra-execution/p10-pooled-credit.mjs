@@ -35,7 +35,9 @@ export function observePooledCredit(scope,invoices,receipts,payments){
   for(const k of scope.knownReceipts){
    if(!id(k.remoteId)||!uuid(k.contractId)||known.has(String(k.remoteId))||!same(k.plan?.client_id,client)||!same(k.plan?.branch_id,1))return hold("P10_POOLED_KNOWN_RECEIPT_HOLD");
    known.add(String(k.remoteId));const hits=receipts.filter(r=>same(r.id,k.remoteId)&&verifyReceiptReadback(k.plan,r));if(hits.length!==1)return hold("P10_POOLED_KNOWN_RECEIPT_MISMATCH");
-   const v=minor(k.plan.amount);matchedReceipts+=v;if(k.contractId===scope.contractId){
+   const v=minor(k.plan.amount);matchedReceipts+=v;
+   if(k.contractId!==scope.contractId&&typeof k.plan.notes==="string"&&k.plan.notes.includes("العقد رقم "+scope.contractNumber+" | "))return hold("P10_POOLED_CONTRACT_RECEIPT_DESCRIPTION_HOLD");
+   if(k.contractId===scope.contractId){
     const marker=typeof k.plan.notes==="string"?k.plan.notes.match(/\| PETATOE-P10:([a-f0-9-]{36})$/):null;
     if(!marker||!uuid(marker[1])||k.plan.notes!==contractReceiptNotes(scope.contractNumber,marker[1]))return hold("P10_POOLED_CONTRACT_RECEIPT_DESCRIPTION_HOLD");
     contractReceiptTotal+=v;
