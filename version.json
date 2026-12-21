@@ -1,15 +1,15 @@
 {
-  "version": "18.56.208",
-  "build": 185808,
+  "version": "18.56.209",
+  "build": 185809,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "استكمال الإصدار والتجديد التلقائي",
-  "titleEn": "Automatic invoice authorization continuation",
+  "title": "تصحيح مبالغ التحصيل قبل الفوترة",
+  "titleEn": "Pre-invoice receipt amount correction",
   "notes": [
-    "استكمال تأكيد الموعد وطلب الإصدار المحفوظ تلقائيًا بعد تجديد التصريح، دون إنشاء طلب جديد أو إعادة إرسال غير مؤكدة."
+    "تصحيح مبلغ دفعة مثبتة قبل الفوترة مع حفظ الدليل الأصلي والسبب والتاريخ وطريقة الدفع، والتحقق من الإجمالي قبل المتابعة."
   ],
   "notesEn": [
-    "Continue the confirmed appointment and saved issue request after automatic authorization renewal; no new issue or uncertain resend."
+    "Correct a verified receipt amount before invoicing; retain original evidence, reason, date and route, and verify totals before proceeding."
   ],
-  "cacheToken": "petatoe-pwa-18-56-208-automatic-authorization"
+  "cacheToken": "petatoe-pwa-18-56-209-receipt-correction"
 }
