@@ -90,7 +90,7 @@ BEGIN
   ELSIF f.signature='public.p090607b_protect_queued_request()' THEN
    d:=replace(d,'c.replacement_issue IS NULL','c.replacement_issue IS NULL AND c.replacement_local_invoice IS NULL');
    d:=replace(d,'IF TG_TABLE_NAME=''sales_invoices'' AND TG_OP=''INSERT'' THEN RAISE EXCEPTION ''P0929C_REPLACEMENT_ONLY'';END IF;',
-    'IF TG_TABLE_NAME=''sales_invoices'' AND TG_OP=''INSERT'' AND NOT (
+    'IF TG_TABLE_NAME=''sales_invoices'' AND TG_OP=''INSERT'' AND NOT COALESCE((
       cardinality(rids)=1 AND new_row->>''is_without_invoice''=''true'' AND new_row->>''source_type''=''installation''
       AND new_row->>''status''=''صادرة'' AND new_row->>''invoice_number'' LIKE ''NOINV-%''
       AND EXISTS(SELECT 1 FROM petatoe_p0913.correction_cycles c JOIN petatoe_p0913.correction_tx_permit p ON p.cycle_id=c.id
@@ -98,7 +98,7 @@ BEGIN
        AND c.replacement_issue IS NULL AND c.replacement_local_invoice IS NULL
        AND (new_row->>''installation_execution_visit_id'')::uuid=ANY(c.visit_ids)
        AND p.tx=pg_current_xact_id() AND p.actor=auth.uid() AND p.action=''no_invoice'')
-      ) THEN RAISE EXCEPTION ''P0929C_REPLACEMENT_ONLY'';END IF;');
+      ),false) THEN RAISE EXCEPTION ''P0929C_REPLACEMENT_ONLY'';END IF;');
    d:=replace(d,'p.actor=auth.uid() AND p.action=''handoff'') THEN RAISE EXCEPTION ''P0929C_REPLACEMENT_HANDOFF_ONLY'';',
      'p.actor=auth.uid() AND (p.action=''handoff'' OR (p.action=''no_invoice'' AND cardinality(rids)=1 AND c.request_id=rids[1] AND (new_row->>''id'')::uuid=ANY(c.visit_ids)))) THEN RAISE EXCEPTION ''P0929C_REPLACEMENT_HANDOFF_ONLY'';');
    IF position('p.action=''no_invoice''' in d)=0 OR position('c.replacement_local_invoice IS NULL' in d)=0 THEN RAISE EXCEPTION 'P09_NO_INVOICE_GUARD_ANCHOR';END IF;
