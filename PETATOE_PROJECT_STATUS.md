@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.06 — تنسيق كامل العرض وتكرار الجلسات؛ دمج 18.56.206
+آخر تحديث: 2026-12-21 الرياض | إصلاح مطابقة وإنشاء العملاء دون انتهاء مرجع؛ Edge v64 منشور
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,13 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09/P10 — CUSTOMER_DIRECT_LIVE_MATCH_CREATE / NO_REFERENCE_EXPIRY / EDGE_V64_DEPLOYED (2026-12-21)
+
+- Incident INS-2026-000794-01: actual visit awaiting confirmation, no customer link, no approval/operation ledger row. Legacy customer_match_reference expired 2026-12-19 23:42:55 Riyadh, P09 manual revision6/controlled mode active. User explicitly requested eliminating match expiry globally, not a single-appointment workaround.
+- Main baseline 234bb9260f8e4493f058606c3bf7c31b64856cb8. [PR #8](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/8) merged c9cea97a3267327c4248ef0789ff57805a895ac6. Migration p0925_customer_direct_coverage (blob 9e305558c31cebde415fbf5ef2312be88a1c6354) applied to production. Replaced expired independent snapshot and time-limited permission-audit prerequisites in P09 match/create and P10 create only with trusted server OAuth live coverage; actual Daftra permission enforced by API, active super_admin/service role, branch1, identity/type, current scope/mode, unique customer/phone/remote ID and durable claim retained. Private customer_operation_step_direct has no reference/expiry gate and no direct browser/service execute; existing legacy step preserved. Existing expiry fields remain historical compatibility metadata, not gates for direct paths. No independent administrator coverage proof in new path; stable repeated reads from same credential do not guarantee visibility outside its authorized scope. No blanket changes to invoice/payment gates, other references, role privileges or date/visit eligibility.
+- Edge daftra-execution v64 ACTIVE/JWT=true, 50 files (3 changed, 47 preserved). customer-match-link.mjs, customer-create-individual.mjs, p10-contract-customer-create.mjs: two complete consistent reads before matching/claim and after create/recovery, canonical digest of actual post-claim read, contact verification and saved link readback. Unknown POST never retried; disagreement holds. Existing P10 match already used two complete reads. No UI files changed; 18.56.206 remains repository UI baseline.
+- Tests: CUSTOMER_DIRECT_REAL_SCHEMA_ROLLBACK_PASS, CUSTOMER_DIRECT_REAL_VISIT_CLAIM_ROLLBACK_PASS (actual visit, simulated hash, expired legacy snapshot, durable claim + unique phone claim, second claim denied, entire transaction rolled back; no remote POST). CUSTOMER_DIRECT_LIVE_SCAN_FIXTURE_PASS 36 assertions on actual JS with mock ports (stable/mutated coverage, matched customer, create, unknown result, save failure, appointment and contract). Verified production after migration: old_reference_expired=true, create_no_snapshot=true, match_no_snapshot=true, contract_no_snapshot=true, direct_no_expiry=true, browser_create=false; P10 financial/receipt/invoice gates true; appointment_operations=0/appointment_links=0; Edge changed file match 3/3. No real customer creation or invoice in this batch. Retry original appointment via normal UI; actual OAuth coverage and customer create/readback remain live acceptance. P09 other financial readiness gates remain unchanged and can independently hold invoicing. P10.07 financial settlement/refund not closed.
 
 ## P10.06 — FULL_WIDTH_CONTRACT_STAGES / WEEKLY_MONTHLY_RECURRENCE / UI_18.56.206_MERGED (2026-12-21)
 
