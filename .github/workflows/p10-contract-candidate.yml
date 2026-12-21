@@ -2,6 +2,7 @@ name: P10 contracts candidate checks
 on:
   push:
     branches: [p10-02-contracts]
+    paths-ignore: ['**/*.md', 'scripts/p10-release-rehearsal.sh', '.github/workflows/p10-release-rehearsal.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -83,6 +84,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f scripts/p10-receipt-runtime-context-fixture-test.sql
 
   browser:
+    needs: isolated
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

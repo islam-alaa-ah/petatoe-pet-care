@@ -5,7 +5,7 @@ Candidate branch p10-02-contracts. Do not use these instructions to bypass the f
 - Validate fresh main head, branch diff and current version/cache. Preserve main project report.
 - Run candidate SQL and browser matrix. Rehearse all 15 patches and reverse-order rollbacks against a clean disposable fixture. Compare schema and existing data before/after. Never run the fixture or destructive rollback on production.
 - Check live duplicate slots, screen keys and P09 wrapper fingerprints; repeat immediately before installation. The unique index is active even with booking gate off, so confirm ordinary scheduling against an actual representative staging schema first.
-- Resolve source-specific or explicitly approved pooled credit accounting, actual receipt journal verification, OAuth readback, compliant advance receipt tax and refund handling; approve role scope before granting additional roles. No synthetic financial transaction in production.
+- Pooled customer credit was explicitly approved on 2026-12-21. Verify actual receipt journal, automatic allocation/readback behavior (including already-outstanding invoices), OAuth, compliant advance receipt tax and refund handling; approve role scope before granting additional roles. No synthetic financial transaction in production.
 - Confirm backup/restore point and deployment window; preserve financial history and unknown dispatch operations.
 
 ## Production order after approval

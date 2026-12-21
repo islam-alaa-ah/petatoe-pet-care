@@ -8,21 +8,29 @@ const samePlan=(a,b)=>a&&b&&Object.keys(a).length===Object.keys(b).length&&Objec
 const matches=(x,p)=>x.notes===p.notes||x.transaction_id===p.transaction_id;
 export async function receiptPreflight(ctx,transport,readRoutes,{diagnostic=false}={}){
  const p=ctx.plan;
- if((!diagnostic&&ctx.ready!==true)||!p||!Array.isArray(ctx.known)||ctx.known.length>1000)return "P10_RECEIPT_RELEASE_HOLD";
- const [invoices,payments,routes]=await Promise.all([transport.readClientInvoicesForReceipt(p.client_id),transport.readClientPaymentsForReceipt(p.client_id),readRoutes()]);
+ if((!diagnostic&&ctx.ready!==true)||ctx.creditPolicy!=="customer_pooled"||!p||!Array.isArray(ctx.known)||ctx.known.length>1000)return "P10_RECEIPT_RELEASE_HOLD";
+ // Read sequentially to avoid bursts against the same Daftra account.
+ const routes=await readRoutes();
+ const invoices=await transport.readClientInvoicesForReceipt(p.client_id);
+ const payments=await transport.readClientPaymentsForReceipt(p.client_id);
  const g=routes?.gateways,t=routes?.treasuries;
  if(g?.state!=="read_complete"||t?.state!=="read_complete"||!Array.isArray(g.rows)||!Array.isArray(t.rows))return "P10_RECEIPT_ROUTE_READ_HOLD";
  const method=g.rows.filter(x=>x.payment_gateway===p.payment_method&&String(x.branch_id)==="1"&&String(x.active)==="1");
  if(method.length!==1||String(method[0].treasury_id)!==String(p.treasury_id)||t.rows.filter(x=>String(x.id)===String(p.treasury_id)&&String(x.branch_id)==="1"&&String(x.active)==="1").length!==1)return "P10_RECEIPT_TREASURY_HOLD";
- if(!Array.isArray(invoices)||!Array.isArray(payments))return "P10_RECEIPT_COVERAGE_HOLD";
- // Conservative: any visible open sales invoice is a potential automatic allocation.
- // Draft/deleted sales invoices do not represent payable invoices.
+ const identity=x=>/^[1-9]\d{0,14}$/.test(String(x));
+ const scoped=a=>Array.isArray(a)&&a.length<=1000&&a.every(x=>identity(x?.id)&&String(x.client_id)===String(p.client_id)&&String(x.branch_id)===String(p.branch_id))&&new Set(a.map(x=>String(x.id))).size===a.length;
+ if(!scoped(invoices)||!scoped(payments))return "P10_RECEIPT_COVERAGE_HOLD";
+ // Owner approved pooled customer credit: outstanding invoices are expected.
+ // Still require complete, scoped, well-formed observations and exact receipt readback.
  for(const x of invoices){
   if(!["0","1"].includes(String(x.draft))||!["0","5","6"].includes(String(x.type)))return "P10_RECEIPT_INVOICE_SHAPE_HOLD";
-  if(String(x.type)==="0"&&String(x.draft)==="0"&&x.deleted_at===null&&money(x.summary_unpaid)>0n)return "P10_RECEIPT_OPEN_INVOICE_REVIEW";
+  if(!Object.hasOwn(x,"deleted_at"))return "P10_RECEIPT_INVOICE_SHAPE_HOLD";
+  if(String(x.type)==="0"&&String(x.draft)==="0"&&x.deleted_at===null)money(x.summary_unpaid);
  }
  if(payments.some(x=>matches(x,p)))return "P10_RECEIPT_REMOTE_REFERENCE_REVIEW";
- if(payments.length!==ctx.known.length||new Set(ctx.known.map(x=>String(x.remoteId))).size!==ctx.known.length||ctx.known.some(k=>payments.filter(x=>String(x.id)===String(k.remoteId)&&verifyReceiptReadback(k.plan,x)).length!==1))return "P10_RECEIPT_UNBOUND_CREDIT_REVIEW";
+ // Ordinary deposits and other contracts may coexist. Only exact duplicate references,
+ // unknown local dispatch, and mismatch of a previously verified PETATOE receipt block.
+ if(new Set(ctx.known.map(x=>String(x.remoteId))).size!==ctx.known.length||ctx.known.some(k=>!identity(k.remoteId)||String(k.plan?.client_id)!==String(p.client_id)||String(k.plan?.branch_id)!==String(p.branch_id)||payments.filter(x=>String(x.id)===String(k.remoteId)&&verifyReceiptReadback(k.plan,x)).length!==1))return "P10_RECEIPT_KNOWN_DOCUMENT_REVIEW";
  return "P10_RECEIPT_PREFLIGHT_PASS";
 }
 // Re-read existing evidence during settlement. A receipt on account is not an
@@ -30,7 +38,8 @@ export async function receiptPreflight(ctx,transport,readRoutes,{diagnostic=fals
 async function auditReceipt(ctx,transport){
  const p=ctx.plan;
  if(!p||!Array.isArray(ctx.known)||ctx.known.length>1000||!["sent_unknown","verified"].includes(ctx.state))throw Error("P10_RECEIPT_AUDIT_SCOPE_HOLD");
- const [payments,invoices]=await Promise.all([transport.readClientPaymentsForReceipt(p.client_id),transport.readClientInvoicesForReceipt(p.client_id)]);
+ const payments=await transport.readClientPaymentsForReceipt(p.client_id);
+ const invoices=await transport.readClientInvoicesForReceipt(p.client_id);
  const identity=x=>/^[1-9]\d{0,14}$/.test(String(x));
  if(!Array.isArray(payments)||!Array.isArray(invoices)||payments.length>1000||invoices.length>1000||payments.some(x=>!identity(x.id)||String(x.client_id)!==String(p.client_id)||String(x.branch_id)!=="1")||new Set(payments.map(x=>String(x.id))).size!==payments.length||invoices.some(x=>!identity(x.id)||String(x.client_id)!==String(p.client_id)||String(x.branch_id)!=="1")||new Set(invoices.map(x=>String(x.id))).size!==invoices.length)throw Error("P10_RECEIPT_AUDIT_COVERAGE_HOLD");
  const known=ctx.known;
@@ -69,7 +78,7 @@ export function createReceiptRuntimeHandler({authenticate,context,serviceDb,tran
    if(!ctx.plan||!["sent_unknown","verified"].includes(ctx.state))return unavailable("P10_RECEIPT_AUDIT_SCOPE_HOLD");
    try{
     const observed=await auditReceipt(ctx,transportFor());
-    const reason=observed.receiptMatch!=="matched"?"P10_RECEIPT_AUDIT_DOCUMENT_REVIEW":observed.knownReceiptMismatches||observed.outsideKnownReceipts||observed.openSalesInvoices?"P10_RECEIPT_AUDIT_ACCOUNT_REVIEW":"P10_RECEIPT_AUDIT_MATCH_ONLY";
+    const reason=observed.receiptMatch!=="matched"?"P10_RECEIPT_AUDIT_DOCUMENT_REVIEW":observed.knownReceiptMismatches?"P10_RECEIPT_AUDIT_ACCOUNT_REVIEW":"P10_RECEIPT_AUDIT_MATCH_ONLY";
     return reply("review",reason,0,{...base,...observed});
    }catch{return unavailable("P10_RECEIPT_AUDIT_READ_HOLD")}
   }

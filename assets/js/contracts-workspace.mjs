@@ -77,7 +77,7 @@ function init(core){
     const evidence=finance.receipts.find(x=>x.id===receiptId);
     const date=validateReceiptDate(evidence.received_date);
     const summary=t("receiptDate")+": "+date+" · "+String(evidence.amount)+" SAR · "+t(evidence.method);
-    if(!window.confirm((en()?"Send this recorded receipt to the customer's Daftra account once? This is not a tax invoice or settlement.":"إرسال إثبات القبض المحدد مرة واحدة إلى حساب العميل في دفترة؟ هذا ليس فاتورة ضريبية أو تسوية.")+"\n"+summary))return;
+    if(!window.confirm((en()?"Send this receipt once to the customer's general Daftra credit? Daftra may use it for other outstanding invoices. This is not a tax invoice or a refund.":"إرسال إثبات القبض مرة واحدة إلى الرصيد العام للعميل في دفترة؟ قد يُستخدم لسداد فواتير مستحقة أخرى. هذا ليس فاتورة ضريبية أو رد مبلغ.")+"\n"+summary))return;
     result=await invoke(action);
    }else if(action==="contract_receipt_preflight"&&status.state==="not_dispatched"){
     result=await invoke(action);
@@ -158,7 +158,7 @@ function init(core){
    const ev=f.settlementEvidence;if(!ev)throw Error("P10_SETTLEMENT_EVIDENCE_REQUIRED");
    const future=d.sessions.filter(s=>ev.sessions.some(x=>x.id===s.id&&x.category==="eligible_future")),protectedSessions=d.sessions.filter(s=>!future.some(x=>x.id===s.id));
    const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));panel.append(summary);
-   const receiptsReview=card(en()?"Daftra receipt review":"مراجعة سندات القبض في دفترة",el("p",en()?"Recheck previous receipts without posting, allocating or refunding. Account-wide observations are not a contract balance.":"أعد فحص السندات السابقة دون ترحيل أو تخصيص أو رد. نتائج حساب العميل لا تعني رصيدًا معزولًا للعقد."));
+   const receiptsReview=card(en()?"Daftra receipt review":"مراجعة سندات القبض في دفترة",el("p",en()?"Recheck previous receipts without posting, allocating or refunding. Credit belongs to the customer account, not an individual contract; these observations do not prove the available balance.":"أعد فحص السندات السابقة دون ترحيل أو تخصيص أو رد. الرصيد عام للعميل وليس محجوزًا للعقد؛ ولا تثبت هذه المؤشرات الرصيد المتاح."));
    for(const r of f.receipts){
     const entry=f.dispatch.receipts.find(x=>x.id===r.id);
     const item=card(r.reference,el("p",r.received_date+" · "+r.amount+" SAR · "+t(r.method)),el("p",entry?.state==="verified"?(en()?"Previously matched":"سبق مطابقته"):entry?.state==="sent_unknown"?(en()?"Dispatch uncertain":"نتيجة الإرسال غير مؤكدة"):(en()?"Not dispatched":"لم يرسل")));

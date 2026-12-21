@@ -17,7 +17,10 @@ begin
  select conname into strict ck from pg_constraint where conrelid='public.p10_contract_release_gate'::regclass and contype='c' and pg_get_constraintdef(oid) like '%NOT financial_ready%';
  execute format('alter table public.p10_contract_release_gate drop constraint %I',ck);
  update public.p10_contract_release_gate set financial_ready=true;
- -- Other fixture contracts may exist; prove closed gates and exact plan regardless.
+ -- Owner-approved pooled account: another active contract for this customer is not a hold.
+ insert into public.customer_contracts(id,contract_number,customer_id,contract_type,start_date,end_date,contract_value,status,created_by) values(gen_random_uuid(),'CTR-POOL-FIXTURE',e.customer_id,'اشتراك',current_date,current_date+30,200,'نشط',actor);
+ v:=public.p10_receipt_runtime_context(actor,e.id);
+ if v->>'creditPolicy'<>'customer_pooled' or v->>'reason'='P10_MULTIPLE_CONTRACTS_REVIEW' then raise exception 'P10_POOLED_CUSTOMER_POLICY';end if;
  v:=public.p10_receipt_dispatch_claim(e.id,p);
  if v->>'kind'<>'fresh' then raise exception 'P10_RUNTIME_CLAIM';end if;
  v:=public.p10_receipt_runtime_context(actor,e.id);
