@@ -1,3 +1,4 @@
+import {createRefundReadAdapter} from './p10-account-refund-read-adapter.mjs';
 import {collectionReferenceMatches} from './p10-document-notes.mjs';
 import {normalizeAdvanceReport} from './p10-advance-report.mjs';
 import {validateCorrectionClaim} from './correction-refund.mjs';
@@ -454,7 +455,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientCreditPayments,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({...createRefundReadAdapter({list,request}),readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientCreditPayments,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readClientReceiptJournalCandidate,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});
