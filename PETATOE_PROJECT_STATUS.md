@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — دمج 18.56.202 وتثبيت تسجيل وسحب طلب المراجعة المحلي
+آخر تحديث: 2026-12-21 الرياض | P10.05 — تفعيل بوابات القبض وفوترة الجلسات لجميع العقود؛ القبول الفعلي مؤجل
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,14 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.05 — OWNER_APPROVED_GLOBAL_RECEIPT_SESSION_GATES_ENABLED / FIRST_REAL_ACCEPTANCE_DEFERRED (2026-12-21)
+
+- المالك رفض تصريح عقد واحد صراحة وطلب تفعيل القبض وفوترة الجلسات على مستوى كل العقود، وتأجيل الاختبار الفعلي لأول عقد. فرع p10-final-first-contract-acceptance لم يدمج ولم تثبت SQL الخاصة به؛ limited_installed=false. لا Pilot خاص بـP10 ولا تقييد بعقد/سند/جلسة أو مدة.
+- تنفيذ إعداد التفعيل على الإنتاج من [p1005_owner_approved_contract_financial_release.sql](supabase/patches/p1005_owner_approved_contract_financial_release.sql)، commit e55d458db820052eac26bd44f65c741a62ffd231، blob 032e119f700e6c8a444a1c25575eb278a667f638. المحاولة الأولى تراجعت بسبب CHECK القديم NOT financial_ready؛ تم استبدال هذا القيد المخصص للتطوير فقط بـCHECK (NOT financial_ready OR booking_ready) مع بقاء RLS وعدم منح صلاحيات. P1005_RELEASE_REHEARSAL_ROLLBACK_PASS قبل التنفيذ؛ بعدها P1005_GLOBAL_CONTRACT_GATES_ENABLED؛ قراءة مستقلة بعد commit: booking_ready=true، financial_ready=true، receipt dispatch ready=true، session invoice ready=true، approved_routes=3، browser_release_update=false. لا تعديل وظائف القبض/الفوترة أو صلاحياتها، لا فتح بوابة رد الرصيد، ولا تعديل P09 (requested_mode=manual/revision=6).
+- التفعيل عام للبوابات المحلية ولا يعادل قبول مالي حي. contracts=0/receipts=0/dispatches=0/refunds=0، لا سند أو فاتورة أو دفع تجريبي. Edge daftra-execution v61 ACTIVE/JWT=true كما كان. واجهة main 18.56.202/build185802؛ لا إثبات نشر Pages لهذا الإصدار (workflow query empty)، آخر نشر مؤكد 18.56.200. لا ادعاء اختبار UI أو قبول OAuth حي. لا تغيير إصدار واجهة بهذه الدفعة.
+- أول عقد حقيقي: إنشاء العقد وتسجيل المقبوض الحقيقي ومعالجة الضريبة المطلوبة خارج مسار سند الحساب، مطابقة/ربط العميل من شاشة التحصيل، تجديد دليل إنشاء العميل المستقل عند الحاجة (من المصدر الحقيقي لا تمديد صناعي)، إصدار سند الحساب مرة واحدة بعد preflight ومراجعة المستند والقيد والرصيد والتخصيص، تأكيد الجلسة وفاتورتها الآجلة بالقيمة المتفق عليها دون تحصيل مزدوج. آليات P09 المعتادة وإثباتاتها تبقى مطلوبة للفوترة؛ التفعيل لا يزيل حواجز نقص الدليل أو التعارض، ولا يضمن عدم الحاجة لإصلاح عيب مكتشف. لا حاجة لتصريح محدود جديد أو تغيير بوابات P10 قبل الاختبار. رد الأموال الآلي غير مكتمل ويظل مراجعة محلية فقط لحين إثبات الرصيد النقدي ومسار الصرف. لا اعتبار P10 مكتملًا من الناحية المالية.
+- إيقاف الطوارئ: إعادة financial_ready وreceipt ready وsession ready إلى false في معاملة واحدة مع الإبقاء على booking_ready والأدلة والسجلات وعدم إعادة إرسال عملية مجهولة النتيجة. حالة P10.05: GENERAL_GATES_ENABLED / LIVE_ACCEPTANCE_PENDING / REFUND_DISPATCH_NOT_IMPLEMENTED / UI_DEPLOYMENT_UNVERIFIED.
 
 ## P10.04 — LOCAL_REFUND_REVIEW_REGISTER_WITHDRAW_DEPLOYED_DB / UI_18.56.202_MERGED / FINANCIAL_ACCEPTANCE_HOLD (2026-12-21)
 
