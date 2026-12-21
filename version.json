@@ -1,15 +1,15 @@
 {
-  "version": "18.56.214",
-  "build": 185814,
+  "version": "18.56.215",
+  "build": 185815,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "تسريع أزرار المرتجع وتشخيص الاسترداد",
-  "titleEn": "Progressive return actions and recovery diagnostics",
+  "title": "استبعاد الفواتير الملغاة من عرض المبيعات",
+  "titleEn": "Active sales view with cancelled invoice history",
   "notes": [
-    "إظهار أزرار المرتجع تدريجيًا بعد التحقق، وعرض سبب توقف الاسترداد، واستبعاد الملغاة من إجمالي المبيعات."
+    "إظهار الفواتير الصادرة افتراضيًا، واستبعاد الملغاة من المؤشرات مع حفظ سجلها للمراجعة."
   ],
   "notesEn": [
-    "Progressive verified return actions, recovery diagnostics, and exclude cancelled invoices from sales total."
+    "Default to issued invoices; exclude cancelled invoices from sales indicators while retaining history."
   ],
-  "cacheToken": "petatoe-pwa-18-56-214-return-recovery"
+  "cacheToken": "petatoe-pwa-18-56-215-active-sales"
 }

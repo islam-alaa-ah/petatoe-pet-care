@@ -80,12 +80,13 @@
   }
   function render(){
     const list=filtered();
-    const hasHistorical=list.some(r=>r.isHistorical||r.sourceType==="historical");
-    $("salesInvoicesCount").textContent=String(list.length);
-    $("salesInvoicesAmount").textContent=wholeMoney(list.filter(r=>r.status!=="ملغاة").reduce((s,r)=>s+Number(r.invoiceAmountInclTax||0),0));
+    const active=list.filter(r=>r.status!=="ملغاة");
+    const hasHistorical=active.some(r=>r.isHistorical||r.sourceType==="historical");
+    $("salesInvoicesCount").textContent=String(active.length);
+    $("salesInvoicesAmount").textContent=wholeMoney(active.reduce((s,r)=>s+Number(r.invoiceAmountInclTax||0),0));
     const costEl=$("salesInvoicesInstallationCost");
     if(costEl){
-      costEl.textContent=hasHistorical?"—":money(list.reduce((s,r)=>s+Number(r.installationExpenses||0),0));
+      costEl.textContent=hasHistorical?"—":money(active.reduce((s,r)=>s+Number(r.installationExpenses||0),0));
       costEl.title=hasHistorical?t("invoices.summary.costUnavailableHistorical","مصاريف المواعيد غير متاحة للفواتير التاريخية."):"";
     }
     const canAdd=Boolean(window.CustomerPermissions?.canAction?.("salesInvoices","add"));
@@ -98,7 +99,7 @@
       const attachments=historical?`<span class="field-hint" title="${esc(readOnlyText)}">—</span>`:r.attachments?.length?`<button class="secondary-btn compact-btn" type="button" data-sales-invoice-attachments="${esc(r.id)}">${esc(t("invoices.attachments.view","عرض المرفقات"))} (${r.attachments.length})</button>`:`<span class="field-hint">${esc(t("invoices.attachments.none","لا توجد مرفقات"))}</span>`;
       const linkedReturn=canReviewReturn()&&returnOwner===currentActor()&&matchReturn(r,returnWorkspace);
       const edit=linkedReturn?`<button class="secondary-btn compact-btn" type="button" data-sales-invoice-return="${esc(r.id)}">${esc(lang()==="en"?"Return":"مرتجع")}</button>`:canEditRow(r)?`<button class="secondary-btn compact-btn" type="button" data-sales-invoice-edit="${esc(r.id)}">${esc(t("invoices.edit.action","تعديل"))}</button>`:`<span class="field-hint" ${historical?`title="${esc(readOnlyText)}"`:""}>—</span>`;
-      return `<tr data-invoice-source="${esc(r.sourceType||"")}"><td data-label="${esc(t("invoices.col.request","رقم الطلب"))}"><strong>${esc(requestText)}</strong></td><td data-label="${esc(t("invoices.col.customer","اسم العميل"))}">${esc(r.customerName)}</td><td data-label="${esc(t("invoices.col.invoice","رقم الفاتورة"))}">${esc(r.invoiceNumber)}</td><td data-label="${esc(t("invoices.col.amountInclTax","القيمة شاملة الضريبة"))}">${esc(wholeMoney(r.invoiceAmountInclTax))}</td><td data-label="${esc(t("appointmentNew.collection.payment","طريقة الدفع"))}">${esc(paymentLabel(r.paymentMethod))}</td><td data-label="${esc(t("invoices.col.date","تاريخ الفاتورة"))}">${esc(date(r.invoiceDate))}</td><td data-label="${esc(t("invoices.col.source","المصدر"))}">${esc(sourceLabel(r.sourceType))}</td><td data-label="${esc(t("invoices.manual.reference","مرجع الفاتورة"))}">${esc(referenceText(r))}</td><td data-label="${esc(t("invoices.attachments.title","المرفقات"))}">${attachments}</td><td data-label="${esc(lang()==="en"?"Actions":"الإجراءات")}">${edit}</td></tr>`;
+      return `<tr data-invoice-source="${esc(r.sourceType||"")}"><td data-label="${esc(t("invoices.col.request","رقم الطلب"))}"><strong>${esc(requestText)}</strong></td><td data-label="${esc(t("invoices.col.customer","اسم العميل"))}">${esc(r.customerName)}</td><td data-label="${esc(t("invoices.col.invoice","رقم الفاتورة"))}">${esc(r.invoiceNumber)}${r.status==="ملغاة"?` <span class="field-hint">(${esc(t("invoices.status.cancelled","ملغاة"))})</span>`:""}</td><td data-label="${esc(t("invoices.col.amountInclTax","القيمة شاملة الضريبة"))}">${esc(wholeMoney(r.invoiceAmountInclTax))}</td><td data-label="${esc(t("appointmentNew.collection.payment","طريقة الدفع"))}">${esc(paymentLabel(r.paymentMethod))}</td><td data-label="${esc(t("invoices.col.date","تاريخ الفاتورة"))}">${esc(date(r.invoiceDate))}</td><td data-label="${esc(t("invoices.col.source","المصدر"))}">${esc(sourceLabel(r.sourceType))}</td><td data-label="${esc(t("invoices.manual.reference","مرجع الفاتورة"))}">${esc(referenceText(r))}</td><td data-label="${esc(t("invoices.attachments.title","المرفقات"))}">${attachments}</td><td data-label="${esc(lang()==="en"?"Actions":"الإجراءات")}">${edit}</td></tr>`;
     }).join(""):`<tr><td colspan="10" class="empty-state">${esc(t("invoices.empty","لا توجد فواتير مطابقة."))}</td></tr>`;
   }
   function syncEditNoInvoice(){const checked=Boolean($("salesInvoiceEditNoInvoice")?.checked),input=$("salesInvoiceEditNumber");if(!input)return;input.disabled=checked;input.required=!checked;if(checked)input.value=""}
@@ -168,7 +169,7 @@
     window.addEventListener("petatoe-language-changed",()=>{window.PetatoeLocalization?.applyStatic?.(document);render();if($("manualSalesInvoiceDialog")?.open){renderManualCustomerResults();syncManualReferenceOptions();calculateManualTotals()}if($("salesInvoiceEditDialog")?.open&&editingWorkspace){renderEditAttachments();calculateEditServices()}});
     $("refreshSalesInvoicesBtn")?.addEventListener("click",()=>load(true));
     ["salesInvoicesSearch","salesInvoicesSourceFilter","salesInvoicesStatusFilter","salesInvoicesDateFrom","salesInvoicesDateTo"].forEach(id=>$(id)?.addEventListener(id.includes("Search")?"input":"change",render));
-    $("resetSalesInvoicesFilters")?.addEventListener("click",()=>{$("salesInvoicesSearch").value="";$("salesInvoicesSourceFilter").value="";$("salesInvoicesStatusFilter").value="";$("salesInvoicesDateFrom").value="";$("salesInvoicesDateTo").value="";render()});
+    $("resetSalesInvoicesFilters")?.addEventListener("click",()=>{$("salesInvoicesSearch").value="";$("salesInvoicesSourceFilter").value="";$("salesInvoicesStatusFilter").value="صادرة";$("salesInvoicesDateFrom").value="";$("salesInvoicesDateTo").value="";render()});
     $("salesInvoicesTableBody")?.addEventListener("click",e=>{const ret=e.target.closest("[data-sales-invoice-return]");if(ret){if(!e.isTrusted)return;const r=rows.find(x=>x.id===ret.dataset.salesInvoiceReturn);if(r)void openReturn(r);return}const edit=e.target.closest("[data-sales-invoice-edit]");if(edit){const r=rows.find(x=>x.id===edit.dataset.salesInvoiceEdit);if(r?.readOnly||r?.isHistorical||r?.sourceType==="historical"){status(t("invoices.historical.readOnly","الفاتورة من البيانات التاريخية المستوردة وهي للعرض فقط."));return}if(canEditRow(r))openEdit(r).catch(err=>status(uiMessage(err?.message),"error"));return}const att=e.target.closest("[data-sales-invoice-attachments]");if(att){const r=rows.find(x=>x.id===att.dataset.salesInvoiceAttachments);if(r?.isHistorical||r?.sourceType==="historical"){status(t("invoices.historical.readOnly","الفاتورة من البيانات التاريخية المستوردة وهي للعرض فقط."));return}if(r)openAttachments(r)}});
     $("salesInvoiceEditNoInvoice")?.addEventListener("change",syncEditNoInvoice);
     $("addSalesInvoiceEditService")?.addEventListener("click",()=>addEditServiceRow());
