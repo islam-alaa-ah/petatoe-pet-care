@@ -192,7 +192,7 @@ begin
  select * into strict m from public.p10_receipt_customer_create_operations where customer_id=crm and receipt_id=p_receipt and contact_hash=p_contact_hash for update;
  select * into strict o from petatoe_p0913.customer_operation_ledger where operation_id=m.operation_id and state='create_unknown' and settings_revision=s.revision and identity_sha256=p_identity_hash for update;
  -- Recovery never grants a second POST; direct live evidence is supplied by the server.
- if o.actor_id is distinct from p_actor then return jsonb_build_object('state','held','postAllowed',false);end if;
+ if p_action='finish' and o.actor_id is distinct from p_actor then return jsonb_build_object('state','held','postAllowed',false);end if;
  rid:=(p_remote->>'id')::bigint;
  if p_remote->>'type' is distinct from '2' or not (p_remote ? 'bn1' and p_remote ? 'bn2') or coalesce(p_remote->>'bn1','')<>'' or coalesce(p_remote->>'bn2','')<>''
  or p_remote->>'branch_id' is distinct from '1' or p_remote->>'suspend' is distinct from '0' or lower(regexp_replace(btrim(p_remote->>'business_name'),'[[:space:]]+',' ','g')) is distinct from ident->>'name'
