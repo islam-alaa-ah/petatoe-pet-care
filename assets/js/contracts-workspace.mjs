@@ -60,11 +60,12 @@ function init(core){
    const {data:r,error}=await window.customerSupabase.functions.invoke("daftra-execution",{body:{action:"contract_account_refund_audit",contractId:id}});
    if(!current())return;
    if(error||r?.state!=="review"||r.availableCredit!==null||r.refundDue!==null||r.dispatchAllowed!==false||r.retryAllowed!==false||r.refundAllowed!==false||r.financialPostingVerified!==false||r.writeAttempts!==0)throw Error("P10_REFUND_REVIEW_READBACK");
-   if(r.status==="document_observed"&&r.observed===true)notice=en()?"Refund document and journal matched twice. No financial settlement or refund authority established.":"تمت مطابقة سند الصرف والقيد مرتين. لم تعتمد التسوية المالية أو صلاحية الرد.";
+   if(r.status==="document_observed"&&r.observed===true&&r.saved===true){notice=en()?"Refund document and journal matched twice and evidence saved. No financial settlement approved.":"تمت مطابقة سند الصرف والقيد مرتين وحفظ الدليل. لم تعتمد التسوية المالية.";await loadDetail(id);}
+   else if(r.status==="observation_save_hold"&&r.observed===true)notice=en()?"Document observed, but evidence was not saved. Refresh and review; do not pay again.":"تمت قراءة المستند لكن لم يتأكد حفظ الدليل؛ حدّث وراجع ولا تكرر الصرف.";
    else if(r.status==="not_registered"&&r.observed===false)notice=en()?"No refund review operation is registered for this contract.":"لا توجد عملية مراجعة رد رصيد مسجلة لهذا العقد.";
    else notice=en()?"Refund review remains on hold; no money was sent.":"مراجعة رد الرصيد معلقة؛ لم يتم إرسال أي مبلغ.";
   }catch{if(current())notice=en()?"Refund review could not be verified.":"تعذر التحقق من مراجعة رد الرصيد."}
-  finally{if(current()){busy=false;render()}}
+  finally{if(owner===actor&&uid()===actor){busy=false;render()}}
  }
  async function pooledCreditAudit(){
   const requestView=view,actor=owner,seq=serial,ds=detailSerial,id=detailId;
@@ -186,6 +187,7 @@ function init(core){
   if(!refundDraftValid(r,detailId)){a.append(el("p",en()?"Review status unavailable. Refresh.":"حالة المراجعة غير متاحة؛ حدّث الشاشة."));return a}
   if(["review_hold","stale_review"].includes(r.state)){
    a.append(el("p",(en()?"Proposed refund: ":"مبلغ الرد المقترح: ")+r.amount+" SAR"),el("p",(en()?"Review date: ":"تاريخ المراجعة: ")+r.date),el("p",r.state==="stale_review"?(en()?"Original review closed; withdraw this draft before a new review.":"أُغلقت المراجعة الأصلية؛ اسحب هذا الطلب قبل مراجعة جديدة."):(en()?"Awaiting verified balance; payout disabled.":"بانتظار إثبات الرصيد؛ الصرف غير متاح.")));
+   if(r.documentObserved===true){a.append(el("p",en()?"A matching document was recorded. Withdrawal disabled pending financial reconciliation.":"تم حفظ مطابقة مستند صرف؛ لا يمكن سحب الطلب قبل المراجعة المالية."));return a}
    const b=button(en()?"Withdraw local draft":"سحب الطلب المحلي",()=>refundDraftAction("withdraw",r.reviewId));b.disabled=busy||Boolean(pendingChange);a.append(b);return a;
   }
   if(r.state==="review_withdrawn"&&open?.id===r.reviewId){a.append(el("p",en()?"This local draft was withdrawn. Close the original settlement review before opening a new one.":"تم سحب هذا الطلب المحلي. أغلق مراجعة التسوية الأصلية قبل فتح مراجعة جديدة."));return a}
@@ -255,7 +257,7 @@ function init(core){
   if(mode==="contractsSettlements"){
    const ev=f.settlementEvidence;if(!ev)throw Error("P10_SETTLEMENT_EVIDENCE_REQUIRED");
    const future=d.sessions.filter(s=>ev.sessions.some(x=>x.id===s.id&&x.category==="eligible_future")),protectedSessions=d.sessions.filter(s=>!future.some(x=>x.id===s.id));
-   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));summary.append(button(en()?"Review pooled customer credit (read-only)":"مراجعة الرصيد العام للعميل (قراءة فقط)",pooledCreditAudit));summary.append(button(en()?"Review account refund (read-only)":"مراجعة رد رصيد الحساب (قراءة فقط)",accountRefundAudit));panel.append(summary);
+   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));summary.append(button(en()?"Review pooled customer credit (read-only)":"مراجعة الرصيد العام للعميل (قراءة فقط)",pooledCreditAudit));summary.append(button(en()?"Match refund document and save evidence (no payout)":"مطابقة سند رد الرصيد وحفظ الدليل (دون صرف)",accountRefundAudit));panel.append(summary);
    const receiptsReview=card(en()?"Daftra receipt review":"مراجعة سندات القبض في دفترة",el("p",en()?"Recheck previous receipts without posting, allocating or refunding. Credit belongs to the customer account, not an individual contract; these observations do not prove the available balance.":"أعد فحص السندات السابقة دون ترحيل أو تخصيص أو رد. الرصيد عام للعميل وليس محجوزًا للعقد؛ ولا تثبت هذه المؤشرات الرصيد المتاح."));
    for(const r of f.receipts){
     const entry=f.dispatch.receipts.find(x=>x.id===r.id);

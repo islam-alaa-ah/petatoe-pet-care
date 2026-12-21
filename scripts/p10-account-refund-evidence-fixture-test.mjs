@@ -4,6 +4,7 @@ function fixture(build,verify){
  const i={operationId:"11111111-1111-4111-8111-111111111111",contractNumber:"CTR-FIXTURE",branchId:1,currency:"SAR",clientId:123,treasuryId:2,date:"2026-12-21",amount:"100.00"};
  const g=(entity,entityId,id,cat)=>({reason:"ACCOUNT_NATIVE_MATCH",rows:[{id,entity_type:entity,entity_id:entityId,journal_cat_id:cat,type:1,branch_id:1,is_hidden:0,disabled:0}]});
  const client=g("client",123,901,31),treasury=g("treasury",2,902,36);
+ eq(build({...i,contractNumber:"CTR/2026-1"},client,treasury).state,"candidate");eq(build({...i,contractNumber:"a".repeat(65)},client,treasury).state,"hold");
  const c=build(i,client,treasury);eq(c.state,"candidate");eq(c.preview.Expense.unique_id,i.operationId);eq(c.preview.Expense.journal_account_id,901);eq(c.preview.Expense.treasury_id,2);eq(c.dispatchAllowed,false);eq(c.refundAllowed,false);eq(c.availableCredit,null);
  for(const m of [{amount:"0.00"},{amount:"1.001"},{amount:"1e2"},{amount:100},{branchId:2},{currency:"USD"},{date:"2026-02-30"},{operationId:"bad"},{contractNumber:"a\nb"},{treasuryId:0}] )eq(build({...i,...m},client,treasury).state,"hold");
  eq(build(i,{...client,rows:[...client.rows,...client.rows]},treasury).state,"hold");
