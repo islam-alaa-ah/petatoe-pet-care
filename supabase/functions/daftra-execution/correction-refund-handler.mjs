@@ -49,7 +49,7 @@ export function createCorrectionRefundHandler({authenticate,preview,port,readSco
     const tr=transportFor(),scope=await readScope(actor,body.issueId,body.revision),i=scope?.snapshot?.plan?.intent;
     need(validScope(scope,body.issueId,body.revision)&&eq(scope.snapshot.plan,rec.originalPlan)&&scope.snapshot.fingerprint===e.scope.snapshot.fingerprint,'REFUND_SCOPE_CHANGED');
     const remoteId=scope.snapshot.remoteId;
-    const [row,branch,client,policy,journals]=await Promise.all([tr.readWarehouseInvoice(remoteId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',remoteId)]);
+    const [row,branch,client,policy,journals]=await Promise.all([tr.readWarehouseInvoice(remoteId,i),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',remoteId)]);
     const links=linked(scope,branch,client);
     need(links.refunds.length===0&&links.credits.length===0&&await operationCoverage({policy,branch,client,clientId:i.clientId,usernameDigest,canonical:canonicalLinkedRows}),'REFUND_LINKED_DOCUMENT_HOLD');
     await verifyPreparation({scope,plan:e.plan,row,journals,transport:tr});
@@ -67,7 +67,7 @@ export function createCorrectionRefundHandler({authenticate,preview,port,readSco
    const scope=await readScope(actor,body.issueId,body.revision),i=scope?.snapshot?.plan?.intent;
    need(validScope(scope,body.issueId,body.revision)&&eq(scope.snapshot.plan,rec.originalPlan),'REFUND_SCOPE_CHANGED');
    const tr=transportFor(),originalId=scope.snapshot.remoteId;
-   const [original,branch,client,policy,originalJournals]=await Promise.all([tr.readWarehouseInvoice(originalId),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',originalId)]);
+   const [original,branch,client,policy,originalJournals]=await Promise.all([tr.readWarehouseInvoice(originalId,i),tr.readBranchLinkedDocuments(),tr.readLinkedDocuments(i),coverage(actor,body.issueId,body.revision),tr.readJournalHeaders('invoice',originalId)]);
    const links=linked(scope,branch,client);need(links.refunds.length===1&&links.credits.length===0,'REFUND_RECONCILE_ONLY');
    const refundId=links.refunds[0][0];need(acceptedId===null||same(acceptedId,refundId),'REFUND_REMOTE_ID_HOLD');
    await checkCoverage({scope,policy,branch,client,refundId,usernameDigest});
