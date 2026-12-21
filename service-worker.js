@@ -338,12 +338,12 @@ self.addEventListener("fetch", event => {
     return;
   }
   // Financial dispatch UI must not use an older cached script while online.
-  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installation-completion|daftra-invoice-workspace|daftra-foundation|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
+  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installation-completion|daftra-invoice-workspace|daftra-foundation|sales-invoices|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
     event.respondWith((async()=>{
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["18.56.195-P10","P0931","P0930R4","P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D","P0926F","P0927C","P0927C1-NOTE","P0927C2A","P0927C2B","P0927C2C","P0928-V4","P0928B","P0928C","P0928D","P0929A","P0929B","P0929B1","P0929B2","P0929C"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["18.56.207-P09","18.56.195-P10","P0931","P0930R4","P0922-R2","P0924-DELTA","P0924B","P0924C","P0925B","P0925D","P0926F","P0927C","P0927C1-NOTE","P0927C2A","P0927C2B","P0927C2C","P0928-V4","P0928B","P0928C","P0928D","P0929A","P0929B","P0929B1","P0929B2","P0929C"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current financial UI unavailable"});
     })());
     return;
