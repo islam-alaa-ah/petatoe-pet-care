@@ -257,9 +257,11 @@ const customerMatchLink=createExistingCustomerLink({
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join(""),
- commit:body=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0925_customer_match_commit",{token:"Bearer "+service,key:service,body});}
+ commit:body=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0925_customer_match_commit",{token:"Bearer "+service,key:service,body});},
+ recoverOnly:(body,token)=>individualCustomerHandler(body,token,true)
 });
-const individualCustomerHandler=(body,token)=>createIndividualCustomerHandler({
+const individualCustomerHandler=(body,token,recoveryOnly=false)=>createIndividualCustomerHandler({
+ recoveryOnly,
  authenticate:authenticateGeneral,
  isAdmin:async actor=>{const {service}=config();const r=await call("/rest/v1/user_profiles?select=id,role,is_active&id=eq."+actor+"&limit=2",{token:"Bearer "+service,key:service});return Array.isArray(r)&&r.length===1&&r[0].id===actor&&r[0].role==="super_admin"&&r[0].is_active===true;},
  readScope:readAppointmentPreflightScope,
