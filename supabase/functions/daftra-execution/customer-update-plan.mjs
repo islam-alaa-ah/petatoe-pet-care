@@ -5,12 +5,17 @@ import {normalizeCustomerPhone} from "./appointment-preflight.mjs";
 const fields="CustomModel active_secondary_address address1 address2 birth_date bn1 bn1_label bn2 bn2_label branch_id building_no business_name category category_id city client_number country_code created credit_limit credit_period default_currency_code email extra_details first_name follow_up_status gender group_price_id id identifier_type is_government_entity is_offline language_code last_ip last_login last_name link map_location modified national_id notes original_site_id phone1 phone2 photo postal_code secondary_address1 secondary_address2 secondary_building_no secondary_city secondary_country_code secondary_follow_up_status secondary_name secondary_postal_code secondary_short_address secondary_state short_address site_id staff_id starting_balance state suspend timezone type".split(" ").sort();
 const norm=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/gu," "):"";
 // A standalone Arabic district prefix is a display-only difference, not a change of address.
-const sameContact=(k,a,b)=>{
+const sameContact=(k,a,b,localDistrict)=>{
  const x=norm(a),y=norm(b);
  if(k==="email")return x.toLowerCase()===y.toLowerCase();
  if(k==="address1"){
   const district=v=>v.replace(/^حي\s+/u,"");
-  return x===y||Boolean(x&&y&&district(x)&&district(x)===district(y));
+  if(x===y||Boolean(x&&y&&district(x)&&district(x)===district(y)))return true;
+  // Alif/hamza spelling equivalence is limited to the exact known district.
+  // Never apply it to street names, building numbers or the entire address.
+  const districtKey=v=>district(norm(v)).replace(/[أإآٱ]/gu,"ا");
+  const known=districtKey(localDistrict);
+  return Boolean(known&&districtKey(x)===known&&districtKey(y)===known);
  }
  return x===y;
 };
@@ -23,7 +28,7 @@ export function planLinkedCustomerUpdate({client,local,linkedId}){
  let contact;try{contact=buildCustomerContactFields(local)}catch{return {status:"HOLD",reason:"CUSTOMER_CONTACT_HOLD"}}
  const changes={};
  for(const [k,v] of Object.entries(contact)){
-  if(sameContact(k,client[k],v))continue;
+  if(sameContact(k,client[k],v,local?.district))continue;
   // Never pair a different street/city with an existing national-address number.
   if((k==="address1"||k==="city")&&[client.building_no,client.short_address,client.address2,client.postal_code].some(x=>norm(x)))return {status:"HOLD",reason:"CUSTOMER_NATIONAL_ADDRESS_REVIEW"};
   changes[k]=v;
@@ -48,7 +53,11 @@ export function verifyLinkedCustomerUpdate(before,after,plan){
 }
 
 export function createLinkedCustomerUpdateHandler({authenticate,isAdmin,readScope,readMode,readCustomers,readClient,putClientOnce,reviewIdentity}){
- const out=(status,reason,extra={})=>({http:200,data:{buildTag:"P0931_LINKED_CUSTOMER_UPDATE",status,reason,dispatchAllowed:false,financialApproved:false,...extra}});
+ const out=(status,reason,extra={})=>{
+  // Fixed reason codes only; no customer data or upstream payload.
+  if(status!=="VERIFIED")console.warn("P0931_LINKED_CUSTOMER_UPDATE",status,reason,extra.remoteWrites===1?"WRITE_ATTEMPTED":"NO_WRITE");
+  return {http:200,data:{buildTag:"P0931_LINKED_CUSTOMER_UPDATE",status,reason,dispatchAllowed:false,financialApproved:false,...extra}};
+ };
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  const modeOK=(m,b)=>m?.code==="P0931_CONFIRMATION_MODE"&&m.selected_mode==="controlled"&&m.controlled_enabled===true&&m.dispatchAllowed===false&&m.revision===b.revision&&m.controlled_generation===b.generation;
  return async(body,token)=>{
