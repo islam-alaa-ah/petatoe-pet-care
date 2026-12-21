@@ -327,61 +327,95 @@ function init(core){
   a.append(editor,summary,submit);calcValue();return a;
  }
  function wizard(h){
-  if(!draft)fresh();const p=draft.payload;
-  const progress=el("div",undefined,"p10-progress");for(let i=0;i<6;i++){const item=el("span",(i+1)+". "+t("step"+(i+1)),"p10-progress-step"+(i===step?" p10-current":""));if(i===step)item.setAttribute("aria-current","step");progress.append(item)}h.append(progress);
+  if(!draft)fresh();const p=draft.payload,loc=(ar,enText)=>en()?enText:ar;
+  const steps=[loc("بيانات العقد","Contract details"),loc("السداد والتحصيل","Payment & receipts"),t("step3"),loc("آلية الجدولة","Scheduling"),loc("مواعيد الجلسات","Session dates"),loc("المراجعة النهائية","Final review"),loc("نتيجة الإنشاء","Result")];
+  const money=n=>core.decimal(n)+" SAR";
+  const val=s=>{try{return core.sessionValue(s).total}catch{return null}};
+  const total=()=>{try{const xs=p.sessions.map(val);return xs.some(x=>x===null)?null:xs.reduce((a,b)=>a+b,0)}catch{return null}};
+  const paid=()=>{try{return (p.initial_receipts??[]).reduce((a,r)=>a+core.minor(r.amount),0)}catch{return null}};
+  const amount=n=>n===null?"—":money(n);
+  const metric=(label,v,cls="")=>{const x=el("div",undefined,"p10-wmetric "+cls);x.append(el("small",label),el("strong",v));return x};
+  const layout=(...children)=>{const x=el("div",undefined,"p10-wcolumns");x.append(...children);return x};
+  const table=(headers,rows)=>{const wrap=el("div",undefined,"p10-wtable-wrap"),tb=el("table",undefined,"p10-wtable"),head=el("thead"),tr=el("tr");for(const v of headers)tr.append(el("th",v));head.append(tr);tb.append(head);const body=el("tbody");for(const cells of rows){const rr=el("tr");for(const v of cells){const td=el("td");td.append(typeof v==="string"||typeof v==="number"?document.createTextNode(String(v)):v);rr.append(td)}body.append(rr)}tb.append(body);wrap.append(tb);return wrap};
+  const rerender=()=>{changed();render()};
+  const blank=()=>({date:p.start_date,time:"12:00",team_id:"",car_id:"",duration:60,discount:"0.00",services:[],animals:[]});
+  const close=()=>{if(draft.dirty&&!draft.approval&&!window.confirm(loc("الخروج دون حفظ التعديلات؟","Leave without saving changes?")))return;go("contractsList")};
+  const shell=el("section",undefined,"p10-wizard"),header=el("header",undefined,"p10-wheader"),head=el("div");head.append(el("h2",t("contractsNew")),el("p",steps[step]??steps[0]));const x=button("×",close);x.className+=" p10-wclose";x.setAttribute("aria-label",loc("إغلاق","Close"));header.append(head,x);shell.append(header);
+  const progress=el("nav",undefined,"p10-wprogress");progress.setAttribute("aria-label",loc("خطوات إنشاء العقد","Contract creation steps"));
+  for(let i=0;i<7;i++){const item=el("div",undefined,"p10-wstep"+(i===step?" is-current":i<step?" is-done":""));if(i===step)item.setAttribute("aria-current","step");item.append(el("span",i<step?"✓":i+1,"p10-wnum"),el("strong",steps[i]));progress.append(item)}shell.append(progress);
+  const body=el("div",undefined,"p10-wbody");shell.append(body);h.append(shell);
+  let approve=null;
   if(step===0){
-   const c=card(t("step1"));c.append(field(t("name"),p.name,v=>set("name",v)));
+   const c=card(loc("بيانات العميل","Customer details"));
    c.append(sel(t("customer"),p.customer_id,opts(cat.customers),v=>{set("customer_id",v);const a=cat.customers.find(x=>x.id===v);if(a?.neighborhood_id)set("neighborhood_id",a.neighborhood_id)}));
-   c.append(sel(t("area"),p.neighborhood_id,opts(cat.neighborhoods),v=>set("neighborhood_id",v)));
-   c.append(row(field(t("start"),p.start_date,v=>set("start_date",v),"date"),field(t("end"),p.end_date,v=>set("end_date",v),"date")));
-   c.append(field(t("map"),p.map_url,v=>set("map_url",v),"url"),field(t("notes"),p.notes,v=>set("notes",v)));h.append(c);
+   const cust=cat.customers.find(x=>x.id===p.customer_id);if(cust)c.append(el("div",cust.name,"p10-wclient"));
+   const b=card(loc("بيانات العقد","Contract details"));
+   const readonly=field(loc("رقم العقد","Contract number"),loc("يولد عند الاعتماد","Generated on approval"),()=>{});readonly.querySelector("input").readOnly=true;
+   const st=field(loc("حالة العقد","Status"),loc("مسودة","Draft"),()=>{});st.querySelector("input").readOnly=true;
+   b.append(row(readonly,field(t("name"),p.name,v=>set("name",v))),row(st,field(t("start"),p.start_date,v=>set("start_date",v),"date"),field(t("end"),p.end_date,v=>set("end_date",v),"date")));
+   const addr=card(loc("عنوان تنفيذ الخدمات","Service address"),row(sel(t("area"),p.neighborhood_id,opts(cat.neighborhoods),v=>set("neighborhood_id",v)),field(t("map"),p.map_url,v=>set("map_url",v),"url")));
+   body.append(c,b,addr,card(t("notes"),field(t("notes"),p.notes,v=>set("notes",v))));
   }
   if(step===1){
-   const rows=p.initial_receipts??(p.initial_receipts=[]);
-   const a=card(t("step2"),el("p",en()?"Leave empty for unpaid contracts. Only actual receipts are recorded locally; no Daftra dispatch in this candidate.":"اترك القائمة فارغة للعقد غير المسدد. أضف المبالغ المستلمة فعليًا فقط؛ تُحفظ كإثبات قبض محلي دون إرسال لدفترة في هذه النسخة."),el("strong",t("total")+": "+calc()),el("p",t("receiptDateHint")));
-   for(const r of rows){
-    const routeFields=receiptRouteFields(r,changed);
-    const ck=el("input");ck.type="checkbox";ck.checked=r.actual_received===true;ck.addEventListener("change",()=>{r.actual_received=ck.checked;changed()});const ack=el("label");ack.append(ck,el("span",t("actual")));
-    a.append(card(t("receiptEvidence"),row(field(t("amount"),r.amount,v=>{r.amount=v;changed()},"number"),receiptDateField(r.received_date,v=>{r.received_date=v;changed()}),routeFields.method),row(field(t("reference"),r.reference,v=>{r.reference=v;changed()}),routeFields.treasury),ack,button(t("remove"),()=>{p.initial_receipts=rows.filter(x=>x!==r);changed();render()})));
-   }
-   const add=button(en()?"Add actual receipt":"إضافة دفعة مستلمة",()=>{rows.push({id:crypto.randomUUID(),amount:"",received_date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),method:"",reference:"",treasury_label:"",actual_received:false});changed();render()},true);add.disabled=rows.length>=20;a.append(add);h.append(a);
+   const rows=p.initial_receipts??(p.initial_receipts=[]),v=total(),pv=paid();
+   const financial=card(loc("القيمة المالية للعقد","Contract value"),row(metric(t("total"),amount(v),"gold"),metric(loc("المدفوع المعلن","Declared receipts"),amount(pv),"green"),metric(loc("المتبقي","Remaining"),v===null||pv===null?"—":amount(Math.max(0,v-pv)))));
+   const a=card(loc("التحصيل الفعلي","Actual receipts"),el("p",t("receiptDateHint"),"p10-wmuted"));
+   for(const r of rows){const route=receiptRouteFields(r,changed),ck=el("input");ck.type="checkbox";ck.checked=r.actual_received===true;ck.addEventListener("change",()=>{r.actual_received=ck.checked;changed()});const ack=el("label",undefined,"p10-wcheck");ack.append(ck,el("span",t("actual")));
+    const item=el("div",undefined,"p10-wreceipt");item.append(row(route.method,field(t("amount"),r.amount,x=>{r.amount=x;changed();refreshMoney()},"number"),receiptDateField(r.received_date,x=>{r.received_date=x;changed()})),row(field(t("reference"),r.reference,x=>{r.reference=x;changed()}),route.treasury),row(ack,button(t("remove"),()=>{p.initial_receipts=rows.filter(x=>x!==r);rerender()})));a.append(item)}
+   const add=button(loc("إضافة طريقة سداد +","Add receipt +"),()=>{rows.push({id:crypto.randomUUID(),amount:"",received_date:serviceToday(),method:"",reference:"",treasury_label:"",actual_received:false});rerender()});add.disabled=rows.length>=20;a.append(add);
+   const plan=card(loc("نظام السداد","Payment method"),el("p",loc("يحدد النظام حالة السداد من المبالغ المستلمة فعليًا. يمكن تسجيل العقد دون دفعة، واستكمال خطة الاستحقاقات من شاشة التحصيل بعد الاعتماد.","Payment status follows actual receipts. Unpaid contracts are permitted; planned dues are managed after approval."),"p10-wmuted"));
+   const summary=el("div",undefined,"p10-wmetrics"),refreshMoney=()=>{const x=total(),y=paid();summary.replaceChildren(metric(loc("قيمة العقد","Contract value"),amount(x),"gold"),metric(loc("المدفوع","Received"),amount(y),"green"),metric(loc("المتبقي","Remaining"),x===null||y===null?"—":amount(Math.max(0,x-y))),metric(loc("نسبة السداد","Paid ratio"),x&&y!==null?Math.round(y/x*100)+"%":"—"))};
+   refreshMoney();body.append(financial,layout(a,plan),summary);
   }
   if(step===2){
-   const c=card(t("step3"),button(t("add"),()=>{p.sessions.push({date:p.start_date,time:"12:00",team_id:"",car_id:"",duration:60,discount:"0.00",services:[],animals:[]});changed();render()},true));
-   for(const [i,s] of p.sessions.entries()){
-    const a=card(t("sessions")+" "+(i+1));
-    a.append(row(button(t("copy"),()=>{p.sessions.splice(i+1,0,JSON.parse(JSON.stringify(s)));selected.clear();changed();render()}),button(t("remove"),()=>{p.sessions.splice(i,1);selected.clear();changed();render()})));
-    a.append(row(field(t("duration"),s.duration,v=>{s.duration=Number(v);changed()},"number"),field(t("discount"),s.discount,v=>{s.discount=v;changed()},"number")));
-    a.append(button(t("addLine"),()=>{s.services.push({service_type_id:"",quantity:1,unit_price:"0.00"});changed();render()}));
-    for(const [j,l] of s.services.entries()){
-     const service=sel(t("service"),l.service_type_id,opts(cat.services),v=>{l.service_type_id=v;l.unit_price=Number(cat.services.find(x=>x.id===v)?.default_price??0).toFixed(2);l.gross_price=core.grossText(l.unit_price);changed()});
-     a.append(row(service,field(t("qty"),l.quantity,v=>{const g=l.gross_price??core.grossText(l.unit_price);l.quantity=Number(v);setGross(l,g)},"number"),field(t("price"),l.gross_price??core.grossText(l.unit_price),v=>setGross(l,v),"text"),button(t("remove"),()=>{s.services.splice(j,1);changed();render()})));
-    }
-    a.append(animalEditor(s,changed,render));
-    try{a.append(el("strong",t("total")+": "+core.decimal(core.sessionValue(s).total)))}catch{a.append(el("p",en()?"Enter a price that can be stored exactly for the quantity (up to four decimals).":"أدخل سعرًا يمكن تخزينه بدقة مع الكمية (حتى أربع منازل عشرية).","p10-warning"))}c.append(a);
-   }
-   c.append(el("strong",t("total")+": "+calc()),button(t("templateFromDraft"),saveTemplate));h.append(c);
+   let ix=Math.min(draft.activeSession??0,Math.max(0,p.sessions.length-1));const count=field(loc("عدد الجلسات","Session count"),p.sessions.length,x=>{draft.desiredSessions=Number(x)},"number");count.querySelector("input").min=1;count.querySelector("input").max=120;
+   const apply=button(loc("تطبيق العدد","Apply count"),()=>{const n=draft.desiredSessions??p.sessions.length;if(!Number.isInteger(n)||n<1||n>120)throw Error("INVALID_SESSION_COUNT");if(n<p.sessions.length&&!window.confirm(loc("حذف الجلسات الزائدة؟","Remove excess sessions?")))return;while(p.sessions.length<n)p.sessions.push(blank());p.sessions.length=n;selected.clear();draft.activeSession=0;rerender()});
+   const copyAll=button(loc("نسخ الخدمات لكل الجلسات","Copy services to all sessions"),()=>{if(!p.sessions[ix])return;if(!window.confirm(loc("نسخ خدمات ومدة وخصم الجلسة الحالية إلى جميع الجلسات دون تغيير مواعيدها؟","Copy services, duration and discount without changing dates?")))return;const src=p.sessions[ix];for(const [j,target] of p.sessions.entries())if(j!==ix){target.services=JSON.parse(JSON.stringify(src.services));target.duration=src.duration;target.discount=src.discount;target.animals=JSON.parse(JSON.stringify(src.animals??[]))}rerender()});copyAll.disabled=!p.sessions.length;
+   body.append(card(loc("إعداد الجلسات","Session setup"),row(count,apply,copyAll,button(t("add"),()=>{if(p.sessions.length>=120)throw Error("INVALID_SESSION_COUNT");p.sessions.push(blank());draft.activeSession=p.sessions.length-1;draft.desiredSessions=p.sessions.length;rerender()}),metric(t("total"),amount(total()),"gold"))));
+   const a=card(loc("تفاصيل الجلسات","Session details")),b=card(loc("مراجعة قيم الجلسات","Session totals")),tabs=el("div",undefined,"p10-wtabs");
+   for(let i=0;i<p.sessions.length;i++){const bt=button(loc("الجلسة ","Session ")+(i+1),()=>{draft.activeSession=i;render()},i===ix);bt.setAttribute("aria-pressed",String(i===ix));tabs.append(bt)}a.append(tabs);
+   const s=p.sessions[ix],summary=el("div",undefined,"p10-wmetrics"),totals=el("div"),refresh=()=>{summary.replaceChildren(metric(loc("إجمالي الجلسة","Session total"),s?amount(val(s)):"—","gold"));totals.replaceChildren(table([loc("الجلسة","Session"),loc("قيمة الجلسة","Value")],p.sessions.map((q,j)=>[j+1,amount(val(q))])),metric(t("total"),amount(total()),"gold"))};
+   if(s){
+    a.append(row(field(t("duration"),s.duration,x=>{s.duration=Number(x);changed()},"number"),field(t("discount"),s.discount,x=>{s.discount=x;changed();refresh()},"number")));
+    a.append(table([t("service"),t("qty"),t("price"),loc("الإجمالي","Total"),loc("حذف","Delete")],s.services.map((l,j)=>{
+     const svc=sel("",l.service_type_id,opts(cat.services),v=>{l.service_type_id=v;l.unit_price=Number(cat.services.find(x=>x.id===v)?.default_price??0).toFixed(2);l.gross_price=core.grossText(l.unit_price);changed()});
+     const lineTotal=el("span",String(l.gross_price??core.grossText(l.unit_price)));
+     const update=()=>{try{const g=Number(l.gross_price??core.grossText(l.unit_price));lineTotal.textContent=Number.isFinite(g*Number(l.quantity))?(g*Number(l.quantity)).toFixed(2)+" SAR":"—"}catch{lineTotal.textContent="—"}refresh()};
+     update();return [svc,field("",l.quantity,v=>{const g=l.gross_price??core.grossText(l.unit_price);l.quantity=Number(v);setGross(l,g);update()},"number"),field("",l.gross_price??core.grossText(l.unit_price),v=>{setGross(l,v);update()}),lineTotal,button("×",()=>{s.services.splice(j,1);rerender()})]})));
+    a.append(row(button(t("addLine"),()=>{if(s.services.length>=100)throw Error("SERVICES_REQUIRED");s.services.push({service_type_id:"",quantity:1,unit_price:"0.00"});rerender()}),button(loc("نسخ الجلسة","Duplicate session"),()=>{if(p.sessions.length>=120)throw Error("INVALID_SESSION_COUNT");p.sessions.splice(ix+1,0,JSON.parse(JSON.stringify(s)));draft.activeSession=ix+1;draft.desiredSessions=p.sessions.length;selected.clear();rerender()}),button(t("remove"),()=>{p.sessions.splice(ix,1);draft.activeSession=Math.max(0,ix-1);draft.desiredSessions=p.sessions.length;selected.clear();rerender()})),animalEditor(s,changed,render),summary);
+   }else a.append(el("p",loc("حدد عدد الجلسات أولًا","Set the session count first"),"p10-wmuted"));b.append(totals,button(t("templateFromDraft"),saveTemplate));refresh();body.append(layout(a,b));
   }
-  if(step===3){
-   const c=card(t("step4"),el("p",t("notVerified")),el("p",t("selected")),button(calendar?t("listMode"):t("calendar"),()=>{calendar=!calendar;if(calendar){calAnchor=p.start_date;calTeam="";return loadCalendar()}render()}));
+  if(step===3||step===4){
    const days=en()?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-   c.append(row(sel(t("applyDay"),"",days.map((d,i)=>({value:String(i),label:d})),v=>{if(v!==""){p.sessions=core.applyWeekday(p.sessions,[...selected],Number(v),p);changed()}}),sel(t("applyTime"),"",core.slots.map(v=>({value:v,label:v})),v=>{if(v){for(const i of selected)p.sessions[i].time=v;changed()}}),sel(t("applyTeam"),"",teamOpts(),v=>{if(v)for(const i of selected)setTeam(p.sessions[i],v)})));
-   if(calendar)c.append(calendarPanel(p));
-   else for(const [i,s] of p.sessions.entries()){
-    const cb=el("input");cb.type="checkbox";cb.checked=selected.has(i);cb.setAttribute("aria-label",t("sessions")+" "+(i+1));cb.addEventListener("change",()=>cb.checked?selected.add(i):selected.delete(i));
+   const draftRows=p.sessions.map((s,i)=>({id:"draft-"+i,kind:"draft",day:s.date,slot:s.time,team_id:s.team_id,car_id:s.car_id,ordinal:i+1}));
+   const state=(s,i)=>{const d=draftRows[i],range=calData?.complete&&s.date>=calData.from&&s.date<=calData.to;if(observedConflict(d,calData?.rows??[],draftRows))return el("span",loc("تعارض ظاهر","Observed conflict"),"p10-wpill danger");return el("span",range?loc("لا تعارض ظاهر","No visible overlap"):loc("غير مفحوص","Not checked"),"p10-wpill")};
+   const schedule=table(["#",loc("الجلسة","Session"),loc("اليوم","Weekday"),t("date"),t("time"),t("team"),t("duration"),loc("الحالة","Status")],p.sessions.map((s,i)=>{
     const day=(()=>{try{return days[core.weekday(s.date)]}catch{return "—"}})();
-    c.append(card(t("sessions")+" "+(i+1)+" · "+day,row(cb,sel(en()?"Weekday":"اليوم",(day==="—"?"":String(core.weekday(s.date))),days.map((d,i)=>({value:String(i),label:d})),v=>{if(v!==""){p.sessions=core.applyWeekday(p.sessions,[i],Number(v),p);changed()}}),field(t("date"),s.date,v=>{s.date=v;changed()},"date"),sel(t("time"),s.time,core.slots.map(v=>({value:v,label:v})),v=>{s.time=v;changed()}),sel(t("team"),s.team_id,teamOpts(),v=>setTeam(s,v)))));
-   }
-   h.append(c);
+    const ck=el("input");ck.type="checkbox";ck.checked=selected.has(i);ck.setAttribute("aria-label",t("sessions")+" "+(i+1));ck.addEventListener("change",()=>ck.checked?selected.add(i):selected.delete(i));
+    return [i+1,ck,step===3?sel("",day==="—"?"":String(core.weekday(s.date)),days.map((d,k)=>({value:String(k),label:d})),v=>{if(v!==""){p.sessions=core.applyWeekday(p.sessions,[i],Number(v),p);changed()}}):day,step===3?field("",s.date,v=>{s.date=v;changed()},"date"):s.date,step===3?sel("",s.time,core.slots.map(v=>({value:v,label:v})),v=>{s.time=v;changed()}):s.time,step===3?sel("",s.team_id,teamOpts(),v=>setTeam(s,v)):teamOpts().find(x=>x.value===s.team_id)?.label??"—",String(s.duration),state(s,i)]}));
+   body.append(card(loc("ملخص الجدولة","Schedule summary"),row(metric(t("sessions"),String(p.sessions.length),"gold"),metric(t("total"),amount(total())),metric(loc("إجمالي المدة (دقيقة)","Total minutes"),String(p.sessions.reduce((a,s)=>a+Number(s.duration||0),0))))));
+   if(step===3){
+    const quick=card(loc("إجراءات سريعة على الجلسات","Quick actions"),el("p",t("selected"),"p10-wmuted"),row(button(loc("تحديد الكل","Select all"),()=>{selected=new Set(p.sessions.map((_,i)=>i));render()}),sel(t("applyDay"),"",days.map((d,i)=>({value:String(i),label:d})),v=>{if(v!==""){p.sessions=core.applyWeekday(p.sessions,[...selected],Number(v),p);changed()}}),sel(t("applyTime"),"",core.slots.map(v=>({value:v,label:v})),v=>{if(v){for(const i of selected)p.sessions[i].time=v;changed()}}),sel(t("applyTeam"),"",teamOpts(),v=>{if(v)for(const i of selected)setTeam(p.sessions[i],v)})));
+    body.append(quick,card(loc("جدول مواعيد جلسات العقد","Contract session schedule"),schedule,el("p",t("notVerified"),"p10-wmuted")));
+   }else body.append(layout(calendarPanel(p),card(loc("تفاصيل جلسات العقد","Session details"),schedule,button(loc("تعديل الجدولة","Edit schedule"),()=>{step=3;render()}))),el("p",loc("لن يتم حجز المواعيد فعليًا إلا عند اعتماد العقد. عدم ظهور تعارض ليس ضمانًا للتوفر.","Slots are reserved only on approval. No visible overlap does not guarantee availability."),"p10-winfo"));
   }
-  if(step===4){let msg=t("notVerified"),valid=false,received=0;try{calc();core.validate(p);for(const r of p.initial_receipts??[]){if(!r.actual_received||!r.method||!r.reference.trim()||!r.treasury_label.trim()||core.minor(r.amount)<=0)throw Error("P10_ACTUAL_RECEIPT_REQUIRED");validateReceiptDate(r.received_date);if(!approvedReceiptRoute(r.method,r.treasury_label))throw Error(t("routeRequired"));received+=core.minor(r.amount)}if(received>core.minor(p.expected_total))throw Error("P10_RECEIPT_EXCEEDS_CONTRACT");valid=true}catch(e){msg=e.message}
-   const a=card(t("review"),el("p",p.name),el("p",p.start_date+" — "+p.end_date),el("p",t("sessions")+": "+p.sessions.length),el("strong",t("total")+": "+calc()),el("p",t("declared")+": "+core.decimal(received)),el("p",msg),el("p",en()?"No remote payments are created by this approval.":"هذا الاعتماد لا ينشئ دفعات في دفترة."));
-   for(const r of p.initial_receipts??[])a.append(el("p",t("receiptDate")+": "+String(r.received_date??"—")+" · "+String(r.amount??"—")+" SAR · "+t(r.method??"none")));
-   const b=button(t("approve"),async()=>{if(busy||!data.booking_ready||draft.dirty||!draft.revision||!valid)return;if(!window.confirm(en()?"Approve contract and create bookings?":"اعتماد العقد وإنشاء المواعيد وحفظ إثباتات القبض إن وجدت؟"))return;const d=draft;busy=true;render();try{const r=await rpc("p10_contract_approve",{p_id:d.id,p_revision:d.revision});if(draft!==d||r?.state!=="approved"||!r.contract_id)throw Error("P10_APPROVAL_READBACK");d.approval=r;step=5;notice=en()?"Contract approved; remote receipts not dispatched.":"تم اعتماد العقد؛ لم ترسل الدفعات إلى دفترة."}catch(e){notice=e.message}finally{busy=false;render()}},true);
-   b.disabled=!data.booking_ready||!valid||!draft.revision||draft.dirty||busy;a.append(b);h.append(a)
+  if(step===5){
+   let valid=false,received=0,msg=t("notVerified");try{calc();core.validate(p);for(const r of p.initial_receipts??[]){if(!r.actual_received||!r.method||!r.reference.trim()||!r.treasury_label.trim()||core.minor(r.amount)<=0)throw Error("P10_ACTUAL_RECEIPT_REQUIRED");validateReceiptDate(r.received_date);if(!approvedReceiptRoute(r.method,r.treasury_label))throw Error(t("routeRequired"));received+=core.minor(r.amount)}if(received>core.minor(p.expected_total))throw Error("P10_RECEIPT_EXCEEDS_CONTRACT");valid=true}catch(e){msg=e.message}
+   const editStep=n=>button(t("edit"),()=>{step=n;render()});
+   body.append(layout(card(loc("بيانات العميل","Customer details"),el("strong",cat.customers.find(x=>x.id===p.customer_id)?.name??"—"),editStep(0)),card(loc("بيانات العقد","Contract details"),el("strong",p.name),el("p",p.start_date+" — "+p.end_date),editStep(0))));
+   body.append(layout(card(loc("ملخص القيمة المالية","Financial summary"),row(metric(t("total"),amount(total()),"gold"),metric(loc("المدفوع","Received"),amount(received),"green"),metric(loc("المتبقي","Remaining"),total()===null?"—":amount(Math.max(0,total()-received)))),editStep(1)),card(loc("التحصيل الفعلي","Actual receipts"),table([t("receiptDate"),t("method"),t("amount")],(p.initial_receipts??[]).map(r=>[r.received_date??"—",t(r.method??"none"),String(r.amount??"—")+" SAR"])))));
+   body.append(card(loc("مراجعة الجلسات والمواعيد","Session review"),table(["#",t("date"),t("time"),t("team"),t("duration"),t("total")],p.sessions.map((s,i)=>[i+1,s.date,s.time,teamOpts().find(x=>x.value===s.team_id)?.label??"—",s.duration,amount(val(s))])),editStep(3)),card(loc("المعالجة المالية المتوقعة (دفترة)","Expected Daftra workflow"),el("p",loc("حفظ إثباتات القبض الفعلية؛ إرسال سند الحساب من شاشة التحصيل، وفاتورة آجلة لكل جلسة مؤهلة. لا تحصيل مزدوج.","Save actual receipts, dispatch on-account receipts from receipts screen, and issue eligible credit invoices for sessions. No duplicate collection.")),el("p",valid?loc("اجتاز التحقق المحلي؛ التحقق النهائي من الحجز عند الاعتماد.","Local validation passed; final booking check on approval."):msg,valid?"p10-winfo":"p10-warning")));
+   const ack=el("input");ack.type="checkbox";const lab=el("label",undefined,"p10-wcheck p10-winfo");lab.append(ack,el("span",loc("أقر بصحة البيانات وأوافق على إنشاء العقد والمواعيد وحفظ إثباتات القبض.","I confirm the data and approve contract bookings and receipt evidence.")));body.append(lab);
+   approve=button(t("approve"),async()=>{if(busy||!data.booking_ready||draft.dirty||!draft.revision||!valid||!ack.checked)return;if(!window.confirm(loc("اعتماد العقد وإنشاء المواعيد وحفظ إثباتات القبض إن وجدت؟","Approve contract and create bookings?")))return;const d=draft;busy=true;render();try{const r=await rpc("p10_contract_approve",{p_id:d.id,p_revision:d.revision});if(draft!==d||r?.state!=="approved"||!r.contract_id)throw Error("P10_APPROVAL_READBACK");d.approval=r;step=6;notice=loc("تم اعتماد العقد؛ لم ترسل الدفعات إلى دفترة.","Contract approved; remote receipts not dispatched.")}catch(e){notice=e.message}finally{busy=false;render()}},true);
+   approve.disabled=true;ack.addEventListener("change",()=>approve.disabled=!ack.checked||!data.booking_ready||!valid||!draft.revision||draft.dirty||busy);
   }
-  if(step===5)h.append(card(t("step6"),el("p",draft.approval?(en()?"Approved locally — no remote receipts":"تم اعتماد العقد محليًا — لم ترسل دفعات"):draft.revision&&!draft.dirty?t("saved"):t("savedFirst")),el("p",draft.approval?.contract_id??draft.id),button(t("contractsList"),()=>go("contractsList"))));
-  const back=button(t("back"),()=>{step--;render()}),next=button(t("next"),()=>{if(step===4){if(!draft.revision||draft.dirty)throw Error(t("savedFirst"));core.validate(p)}step++;render()},true),saveBtn=button(t("save"),save,true);back.disabled=step===0||busy||Boolean(draft.approval);next.disabled=step>=4||busy||Boolean(draft.approval);saveBtn.disabled=busy||Boolean(draft.approval);const actions=row(back,saveBtn,next);actions.className+=" p10-actions";h.append(actions);
+  if(step===6)body.append(card(steps[6],el("p",draft.approval?loc("تم اعتماد العقد محليًا — لم ترسل دفعات","Approved locally — no remote receipts"):t("savedFirst")),el("p",draft.approval?.contract_id??draft.id),button(t("contractsList"),()=>go("contractsList"),true)));
+  const footer=el("footer",undefined,"p10-wfooter"),nav=el("div",undefined,"p10-wfootnav"),forward=el("div",undefined,"p10-wfootnext");
+  const back=button(step>0?loc("السابق: ","Back: ")+steps[step-1]:t("back"),()=>{step--;render()});back.disabled=step===0||busy||Boolean(draft.approval);
+  const saveBtn=button(t("save"),save);saveBtn.disabled=busy||Boolean(draft.approval);nav.append(back,button(t("cancel"),close),saveBtn);
+  const next=button(loc("التالي: ","Next: ")+(steps[step+1]??""),()=>{if(step>=5)return;step++;if(step===4){calendar=true;calMode="month";calAnchor=p.sessions[0]?.date??p.start_date;calTeam="";return loadCalendar()}render()},true);next.disabled=step>=5||busy||Boolean(draft.approval);
+  forward.append(el("span",loc("الخطوة ","Step ")+(step+1)+loc(" من 7"," of 7"),"p10-wmuted"));if(approve)forward.append(approve);else if(step<5)forward.append(next);
+  if(step<6){footer.append(nav,forward);shell.append(footer)}
  }
  function render(){
   const h=root();if(!h)return;h.replaceChildren();
