@@ -17,7 +17,36 @@ const close=(a,b)=>Math.abs(dec(a)-dec(b))<=0.00001;
 const rounded=(a,b)=>Math.round(dec(a)*100)===Math.round(dec(b)*100);
 const actualDate=(row,date)=>row?.date===date||row?.original_date===date&&row?.date===date.split('-').reverse().join('/');
 const pickRows=(row,a,b)=>{need(!(Array.isArray(row?.[a])&&Array.isArray(row?.[b])),'REFUND_ASSOCIATION_HOLD');const x=row?.[a]??row?.[b];need(Array.isArray(x),'REFUND_ASSOCIATION_HOLD');return x;};
-function lineData(row,store){
+// Exact normalization only in correction readback. No rounding or unit conversion.
+function exactReadbackDecimal(v,scale,maxWhole,reason){
+ const s=String(v);
+ need(['number','string'].includes(typeof v)&&new RegExp('^\\d{1,'+maxWhole+'}(?:\\.\\d{1,14})?$').test(s),reason);
+ const [whole,raw='']=s.split('.'),frac=raw.replace(/0+$/,'');
+ need(frac.length<=scale,reason);
+ const scaled=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0')||'0');
+ need(scaled>0n&&scaled<=BigInt(Number.MAX_SAFE_INTEGER),reason);
+ return Number(scaled)/10**scale;
+}
+function correctionLineData(row,store,side){
+ const reason=k=>'REFUND_'+side+'_LINE_'+k+'_HOLD';
+ need(!(Array.isArray(row?.InvoiceItem)&&Array.isArray(row?.invoice_item)),reason('ASSOCIATION'));
+ const ls=row?.InvoiceItem??row?.invoice_item;
+ need(Array.isArray(ls)&&ls.length>0&&ls.length<=20,reason('COUNT'));
+ const normalized=ls.map(l=>{
+  need(l&&typeof l==='object'&&!Array.isArray(l)&&id(l.product_id),reason('PRODUCT'));
+  need(same(l.store_id,store),reason('STORE'));
+  need(String(l.tax1)==='1'&&zero(l.tax2),reason('TAX'));
+  need(zero(l.discount),reason('DISCOUNT'));
+  need(l.unit_factor==null&&l.unit_factor_id==null,reason('UNIT'));
+  const quantity=exactReadbackDecimal(l.quantity,0,6,reason('QUANTITY'));
+  const unit_price=exactReadbackDecimal(l.unit_price,4,12,reason('PRICE'));
+  return {product_id:Number(l.product_id),quantity,unit_price,tax1:1,tax2:null,store_id:Number(store)};
+ });
+ need(new Set(normalized.map(l=>l.product_id)).size===normalized.length,reason('DUPLICATE'));
+ return normalized.sort((a,b)=>a.product_id-b.product_id||a.unit_price-b.unit_price||a.quantity-b.quantity);
+}
+function lineData(row,store,readbackSide){
+ if(readbackSide==='ORIGINAL'||readbackSide==='RETURN')return correctionLineData(row,store,readbackSide);
  const lines=pickRows(row,'InvoiceItem','invoice_item');
  need(lines.length>0&&lines.length<=20,'REFUND_LINE_HOLD');
  return lines.map(l=>{
