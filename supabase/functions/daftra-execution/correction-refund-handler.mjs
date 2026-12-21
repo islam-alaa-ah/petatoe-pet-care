@@ -82,7 +82,7 @@ export function createCorrectionRefundHandler({authenticate,preview,port,readSco
    rec=await read();need(rec.state==='released','REFUND_RELEASE_HOLD');
    return reply('REFUND_CORRECTION_RELEASED','COMPLETE',{refundPostingVerified:true,unlockAllowed:true});
   }catch(e){
-   const safe=/^REFUND_[A-Z_]+$/.test(e?.message??'')?e.message:['HTTP_OR_FORMAT_HOLD','RESPONSE_HOLD','PAGINATION_HOLD','ROW_SCOPE_HOLD','ACCOUNT_DETAIL_HOLD'].includes(e?.message)?'REFUND_'+e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD';
+   const safe=/^REFUND_[A-Z0-9_]{1,83}$/.test(e?.message??'')?e.message:['HTTP_OR_FORMAT_HOLD','RESPONSE_HOLD','PAGINATION_HOLD','ROW_SCOPE_HOLD','ACCOUNT_DETAIL_HOLD'].includes(e?.message)?'REFUND_'+e.message:'REFUND_UPSTREAM_OR_SCOPE_HOLD';
    if(recover)console.warn('PETATOE_REFUND_RECOVERY_HOLD',recoveryStage,safe);
    // Never turn an uncertain send into a retry; report bounded recovery evidence.
    return reply(attemptedClaim||writes||recover?'REFUND_RECONCILE_ONLY':safe,'HOLD',{pending:attemptedClaim||writes>0||rec?.claimRecorded===true,recoveryReason:safe,recoveryStage});
