@@ -1,15 +1,15 @@
 {
-  "version": "18.56.215",
-  "build": 185815,
+  "version": "18.56.216",
+  "build": 185816,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "استبعاد الفواتير الملغاة من عرض المبيعات",
-  "titleEn": "Active sales view with cancelled invoice history",
+  "title": "تحديث تقارير المبيعات بعد المرتجع",
+  "titleEn": "Net sales reports after returns",
   "notes": [
-    "إظهار الفواتير الصادرة افتراضيًا، واستبعاد الملغاة من المؤشرات مع حفظ سجلها للمراجعة."
+    "استبعاد الملغاة من مؤشرات ورسوم المبيعات، وتحديث البيانات عند فتح التقرير، وتوحيد الحساب بالهللات."
   ],
   "notesEn": [
-    "Default to issued invoices; exclude cancelled invoices from sales indicators while retaining history."
+    "Exclude cancelled invoices from sales measures and charts, refresh reports on entry, and align monetary precision."
   ],
-  "cacheToken": "petatoe-pwa-18-56-215-active-sales"
+  "cacheToken": "petatoe-pwa-18-56-216-net-sales-reports"
 }

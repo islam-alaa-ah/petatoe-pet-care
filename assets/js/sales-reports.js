@@ -81,6 +81,9 @@
   let filteredRows = [];
   let initialized = false;
   let loading = false;
+  let reloadQueued = false;
+  let loadedOwner = null;
+  let loadedOffline = false;
   let renderedRows = 10;
   let lastLoadedAt = 0;
   let laterCollections = null;
@@ -294,9 +297,9 @@
 
   function summarize(rows) {
     const issued = rows.filter(row => row.status === "صادرة");
-    // All visuals and the detail table must use the same explicit status-filtered dataset.
+    // Cancelled invoices are audit history, never operational sales. Status share remains a status metric.
     // Cash aggregates remain revenue records, not distinct customer invoices.
-    const source = rows;
+    const source = rows.filter(row => row.status !== "ملغاة");
     const invoiceSource = source.filter(row => row.recordType !== "cash_aggregate");
     const invoiceRows = aggregateInvoiceRows(invoiceSource);
     const beforeTax = source.reduce((sum, row) => sum + row.beforeTax, 0);
@@ -478,7 +481,7 @@
     const host = $("salesReportsMonthlyChart");
     if (!host) return;
     const baseRows = rows.filter(row =>
-      (!filters.vehicle || row.carId === filters.vehicle)
+      row.status !== "ملغاة" && (!filters.vehicle || row.carId === filters.vehicle)
       && (!filters.customer || row.customerId === filters.customer)
       && (!filters.team || row.teamId === filters.team)
       && (!filters.payment || canonicalPaymentMethod(row.paymentMethod) === filters.payment)
@@ -522,7 +525,7 @@
   function comparisonYears(filters) {
     const year = filters.year || currentYear();
     const baseline = allRows.filter(row =>
-      (!filters.vehicle || row.carId === filters.vehicle) &&
+      row.status !== "ملغاة" && (!filters.vehicle || row.carId === filters.vehicle) &&
       (!filters.customer || row.customerId === filters.customer) &&
       (!filters.team || row.teamId === filters.team) &&
       (!filters.payment || canonicalPaymentMethod(row.paymentMethod) === filters.payment) &&
@@ -830,25 +833,27 @@
     renderWeekday(summary.source);
     renderDiscount(summary.source);
     renderVat(summary.source);
-    renderTable(summary);
+    renderTable(filters.status === "ملغاة" ? { ...summary, invoiceRows: aggregateInvoiceRows(filteredRows.filter(row => row.recordType !== "cash_aggregate")) } : summary);
     const period = $("salesReportsPeriodLabel");
     if (period) period.textContent = filters.year ? (filters.month ? `${monthLabel(filters.month)} ${filters.year}` : String(filters.year)) : t("salesReports.filter.allYears", "كل السنوات");
     const empty = $("salesReportsEmptyState");
-    if (empty) empty.classList.toggle("hidden", filteredRows.length > 0);
-    setStatus(t("salesReports.status.ready", "تم تحديث تقرير المبيعات."));
+    if (empty) empty.classList.toggle("hidden", (filters.status === "ملغاة" ? filteredRows : summary.source).length > 0);
   }
 
   async function load(force = false) {
-    if (loading) return;
+    if (loading) { if (force) reloadQueued = true; return; }
+    const owner = userId();
+    if (loadedOwner !== owner) { allRows = []; lastLoadedAt = 0; loadedOwner = null; }
     loading = true;
     if (force) { laterCollections = null; renderLaterCollections(selectedFilters()); }
     const button = $("refreshSalesReportsBtn");
     if (button) button.disabled = true;
     setStatus(t("salesReports.status.loading", "جاري تحميل بيانات المبيعات..."));
     try {
-      let rows = !force ? await readCache() : null;
+      const offline = navigator.onLine === false || window.CustomerAuth?.getState?.()?.offline === true;
+      let rows = offline ? await readCache() : null;
       if (!Array.isArray(rows)) {
-        if (navigator.onLine === false) throw new Error(t("payroll.error.onlineRequired", "هذه العملية تحتاج اتصالًا بالإنترنت."));
+        if (offline) throw new Error(t("payroll.error.onlineRequired", "هذه العملية تحتاج اتصالًا بالإنترنت."));
         // PostgREST applies its max-rows limit to RPC results. Fetch every page;
         // a single RPC call silently truncates earlier years because SQL sorts DESC.
         rows = [];
@@ -859,6 +864,7 @@
           const { data, error } = await window.customerSupabase
             .rpc("sales_reports_rows_r44r38r20r35")
             .range(start, start + RPC_PAGE_SIZE - 1);
+          if (userId() !== owner) throw new Error("READ_SESSION_CHANGED");
           if (error) throw error;
           if (!Array.isArray(data)) throw new Error("Unexpected sales RPC response");
           for (const row of data) {
@@ -872,10 +878,14 @@
         if (!complete) throw new Error("Sales report result exceeded safe pagination limit; refusing incomplete totals");
         await writeCache(rows);
       }
+      if (userId() !== owner) throw new Error("READ_SESSION_CHANGED");
+      const preserve = loadedOwner === owner && lastLoadedAt > 0;
       allRows = rows.map(normalizeRow).filter(row => row.invoiceDate);
+      loadedOwner = owner; loadedOffline = offline;
       lastLoadedAt = Date.now();
-      populateFilters(!force);
+      populateFilters(preserve);
       render();
+      setStatus(loadedOffline ? (isEnglish() ? "Offline cached report — recent returns may not be reflected." : "تقرير محفوظ دون اتصال — قد لا يتضمن المرتجعات الحديثة.") : t("salesReports.status.ready", "تم تحديث تقرير المبيعات."));
       window.dispatchEvent(new CustomEvent("sales-reports-data-updated", { detail: { rows: allRows, updatedAt: lastLoadedAt } }));
     } catch (error) {
       console.error("Sales reports load failed", error);
@@ -883,6 +893,7 @@
     } finally {
       loading = false;
       if (button) button.disabled = false;
+      if (reloadQueued) { reloadQueued = false; if (window.KYUMNavigation?.current?.() === "salesReports") void load(false); }
     }
   }
 
@@ -942,15 +953,15 @@
     window.addEventListener("petatoe-localization-updated", () => { if (initialized) { populateFilters(true); render(); } });
     window.addEventListener("kyum-customer-cache-updated", () => { if (window.KYUMNavigation?.current?.() === "salesReports") load(true); });
     window.addEventListener("kyum-geography-cache-updated", () => { if (window.KYUMNavigation?.current?.() === "salesReports") load(true); });
+    window.addEventListener("petatoe-refund-released", () => {
+      laterCollections = null;
+      if (window.KYUMNavigation?.current?.() === "salesReports") void load(true);
+    });
   }
 
   async function activate(force = false) {
     bind();
-    if (!allRows.length || force) await load(force);
-    else {
-      populateFilters(true);
-      render();
-    }
+    await load(force);
   }
 
   window.SalesReportsUI = Object.freeze({ activate, load, refresh: () => load(true), render });

@@ -367,7 +367,7 @@
         const {data:reply,error:failure}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'correction_refund_send',issueId:r.issueId,revision,confirmFullReversal:true,date:data.proposedDate,expectedGross:data.gross,expectedReversed:data.reversedTotal,reason:why}});
         if(!validView())return;
         if(failure||reply?.buildTag!=='P0929D3_CORRECTION_REFUND'||![0,1].includes(reply.writeAttempts)||reply.dispatchAllowed!==false||reply.retryAllowed!==false)throw Error('unsafe');
-        if(reply.status==='COMPLETE'&&reply.released===true&&reply.financialVerified===true&&reply.unlockAllowed===true){closeReview();await load();return;}
+        if(reply.status==='COMPLETE'&&reply.released===true&&reply.financialVerified===true&&reply.unlockAllowed===true){window.dispatchEvent(new CustomEvent('petatoe-refund-released'));closeReview();await load();return;}
         const code=typeof reply.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(reply.reason)?reply.reason:'';
         reverseOut.replaceChildren(el('p',t(reply.pending||reply.claimRecorded?'refundPending':'refundUnavailable')+' '+code,'daftra-foundation-warning'));
        }catch{if(validView())reverseOut.replaceChildren(el('p',t('refundPending'),'daftra-foundation-warning'));}
@@ -385,7 +385,7 @@
      if(!validView())return;
      if(error||data?.buildTag!=='P0929D3_CORRECTION_REFUND'||data.writeAttempts!==0||data.dispatchAllowed!==false||data.retryAllowed!==false)throw Error('unsafe');
      const code=typeof data.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.reason)?data.reason:'';
-     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){closeReview();await load();return;}const recoveryCode=typeof data.recoveryReason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.recoveryReason)?data.recoveryReason:code;const recoveryStage=typeof data.recoveryStage==='string'&&/^[A-Z_]{1,40}$/.test(data.recoveryStage)?data.recoveryStage:'';stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')));if(recoveryCode)stateOut.append(el('p',[recoveryCode,recoveryStage].filter(Boolean).join(' · ')));
+     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){window.dispatchEvent(new CustomEvent('petatoe-refund-released'));closeReview();await load();return;}const recoveryCode=typeof data.recoveryReason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.recoveryReason)?data.recoveryReason:code;const recoveryStage=typeof data.recoveryStage==='string'&&/^[A-Z_]{1,40}$/.test(data.recoveryStage)?data.recoveryStage:'';stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')));if(recoveryCode)stateOut.append(el('p',[recoveryCode,recoveryStage].filter(Boolean).join(' · ')));
     }catch{if(validView())stateOut.replaceChildren(el('p',t('refundUnavailable')));}
     finally{pending=false;if(validView())controls.forEach(x=>x.disabled=false);}
    });
