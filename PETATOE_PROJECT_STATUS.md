@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — إنشاء وربط واسترداد العميل؛ طلب نشر 18.56.198
+آخر تحديث: 2026-12-21 الرياض | P10.04 — نشر 18.56.198؛ محرك العملاء جاهز برمجيًا والتكامل المالي قيد الاستكمال
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,12 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — CUSTOMER_MATCH_CREATE_RECOVERY_DEPLOYED_18.56.198 / FINANCIAL_CLOSURE_IN_PROGRESS (2026-12-21)
+
+- GitHub Pages [50754263165](https://github.com/islam-alaa-ah/petatoe-pet-care/actions/runs/50754263165) build/deploy/report-build-status all completed/success, commit b6a8a58e06c2cd6cd453ebae7546e90f45a31ef9, release 18.56.198/build185798. Edge daftra-execution v58 ACTIVE verify_jwt=true and deployed create module byte-match. Public version.json independent HTTP read unavailable; no authenticated production browser smoke test in this session.
+- Supabase migrations confirmed: 20261221073711 p1004_receipt_customer_match; 20261221074532 p1004_receipt_customer_create. Final counts contracts=0, receipts=0, customer_claims=0, dispatches=0, links=583; booking_ready=true, financial_ready=false, dispatch_ready=false, invoice_ready=false. Tests: matching 10 cases/40 assertions, creation 12 cases/90 assertions, production rollback match/identity/replay and creation scope/stale-evidence gates passed. New SQL positive creation claim and actual Daftra POST not verified. No actual customer or financial document created. No repeated prior full matrix.
+- Customer matching, creation and recovery code deployed; new customer POST requires refreshed independent branch coverage and creation-permission baseline. Continue from 18.56.198: finish receipt accounting verification and customer proof renewal, credit invoice and allocation/refund safety, visual/operational acceptance. Account receipt only remains the approved workflow. No automatic advance invoice, no fake finance, no bypass of required financial evidence. P10.04 IN PROGRESS, not CLOSED.
 
 ## P10.04 — CUSTOMER_CREATE_AND_RECOVERY_IMPLEMENTED / RELEASE_REQUESTED_18.56.198 (2026-12-21)
 
