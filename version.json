@@ -1,15 +1,15 @@
 {
-  "version": "18.56.202",
-  "build": 185802,
+  "version": "18.56.203",
+  "build": 185803,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود — تسجيل طلب مراجعة رد الرصيد",
-  "titleEn": "Contracts — register refund review",
+  "title": "العقود — حفظ دليل مطابقة رد الرصيد",
+  "titleEn": "Contracts — durable refund observation",
   "notes": [
-    "تسجيل وسحب طلب مراجعة محلي لرد رصيد الحساب وربطه بمراجعة إلغاء أو تعديل دون اعتماد مبلغ أو إرسال مالي."
+    "حفظ دليل مطابقة سند الصرف والقيد ومنع تكرار استخدام المستند أو سحب الطلب بعد المطابقة، دون إصدار سند أو اعتماد تسوية مالية."
   ],
   "notesEn": [
-    "Register and withdraw a local account refund review linked to a cancellation or amendment; no balance or payout approval."
+    "Persist matching refund document and journal evidence, prevent reuse or withdrawal after observation. No payout or financial approval."
   ],
-  "cacheToken": "petatoe-pwa-18-56-202-refund-review-registration"
+  "cacheToken": "petatoe-pwa-18-56-203-refund-observation"
 }
