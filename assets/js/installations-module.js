@@ -581,7 +581,7 @@
     const dateTo = $("installationRequestDateTo")?.value || "";
     const nowMs = Date.now();
     return rows.filter(row =>
-      (!query || [row.requestNumber, row.customerName, row.customerPhone, row.quotationNumber, row.services.map(service => service.serviceName).join(" ")].join(" ").toLowerCase().includes(query)) &&
+      (!query || [row.requestNumber, row.customerName, row.customerPhone, row.quotationNumber, window.InstallationsService?.contractLabel?.(row), row.services.map(service => service.serviceName).join(" ")].join(" ").toLowerCase().includes(query)) &&
       (!team || row.teamId === team) &&
       (!state || (state === INSTALLATION_OVERDUE_FILTER ? isInstallationRequestOverdue(row, nowMs) : row.status === state)) &&
       (!dateFrom || row.scheduledDate >= dateFrom) &&
@@ -604,7 +604,7 @@
       return `<tr>
         <td>${esc(row.requestNumber)}</td>
         <td><strong>${esc(row.customerName)}</strong><br><small>${esc(row.customerPhone)}</small></td>
-        <td>${esc(row.quotationNumber || appointmentT('appointmentNew.customer.noContract','بدون عقد'))}</td>
+        <td>${esc(window.InstallationsService?.contractLabel?.(row)||row.quotationNumber || appointmentT('appointmentNew.customer.noContract','بدون عقد'))}</td>
         <td>${serviceSummary}</td>
         <td>${money(row.finalAmount || row.totalServicesAmount)}</td>
         <td>${esc(appointmentNeighborhoodLabel(row.neighborhoodId, row.installationAddress || row.district || "") || "—")}</td>
@@ -624,7 +624,7 @@
         return `<article class="installation-request-mobile-card" data-install-mobile-card="${esc(row.id)}">
           <div class="installation-request-mobile-head"><div><small>${esc(appointmentT('appointments.requests.appointmentNumber','رقم الموعد'))}</small><strong>${esc(row.requestNumber)}</strong></div><span class="installation-status-badge" data-status="${esc(row.status)}">${esc(appointmentStatusLabel(row.status))}</span></div>
           <div class="installation-request-mobile-customer"><strong>${esc(row.customerName||'—')}</strong><a href="tel:${esc(String(row.customerPhone||'').replace(/[^+\d]/g,''))}">${esc(row.customerPhone||'—')}</a><small>${esc(appointmentNeighborhoodLabel(row.neighborhoodId,row.installationAddress||row.district||'')||'—')}</small></div>
-          <div class="installation-request-mobile-meta"><div><span>${esc(appointmentT('appointments.requests.contract','العقد'))}</span><strong>${esc(row.quotationNumber||appointmentT('appointmentNew.customer.noContract','No contract'))}</strong></div><div><span>${esc(appointmentT('appointments.requests.appointment','الموعد'))}</span><strong>${esc(when)}</strong></div><div><span>${esc(appointmentT('appointments.common.team','الفرقة'))}</span><strong>${esc(row.teamName||'—')}</strong></div><div><span>${esc(appointmentT('appointments.requests.totalVat','الإجمالي شامل الضريبة'))}</span><strong>${money(row.finalAmount||row.totalServicesAmount)}</strong></div></div>
+          <div class="installation-request-mobile-meta"><div><span>${esc(appointmentT('appointments.requests.contract','العقد'))}</span><strong>${esc(window.InstallationsService?.contractLabel?.(row)||row.quotationNumber||appointmentT('appointmentNew.customer.noContract','No contract'))}</strong></div><div><span>${esc(appointmentT('appointments.requests.appointment','الموعد'))}</span><strong>${esc(when)}</strong></div><div><span>${esc(appointmentT('appointments.common.team','الفرقة'))}</span><strong>${esc(row.teamName||'—')}</strong></div><div><span>${esc(appointmentT('appointments.requests.totalVat','الإجمالي شامل الضريبة'))}</span><strong>${money(row.finalAmount||row.totalServicesAmount)}</strong></div></div>
           <div class="installation-request-mobile-services"><span>${esc(appointmentT('appointmentNew.services.title','الخدمات'))}</span>${services}</div>
           <div class="installation-request-mobile-actions"><button class="secondary-btn" data-install-view="${row.id}" type="button">${esc(appointmentT("appointments.common.view","عرض"))}</button><button class="secondary-btn" data-install-services-edit="${row.id}" type="button">${esc(appointmentT("appointments.common.editServices","تعديل الخدمات"))}</button><button class="danger-btn" data-install-delete="${row.id}" type="button">${esc(appointmentT("appointments.common.delete","حذف"))}</button></div>
         </article>`;
@@ -836,7 +836,7 @@
       <div><span>${esc(appointmentT('appointments.requests.appointmentNumber','Appointment number'))}</span><strong>${esc(row.requestNumber)}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.customerName','Customer name'))}</span><strong>${row.customerMasked===true?esc(appointmentT('appointments.common.customerDataMasked','Customer data hidden')):esc(row.customerName||'—')}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.customerNumber','Customer number'))}</span><strong>${row.customerMasked===true?esc(appointmentT('appointments.common.masked','Hidden')):esc(row.customerPhone||'—')}</strong></div>
-      <div><span>${esc(appointmentT('appointments.requests.contract','Contract'))}</span><strong>${esc(row.quotationNumber||appointmentT('appointmentNew.customer.noContract','No contract'))}</strong></div>
+      <div><span>${esc(appointmentT('appointments.requests.contract','Contract'))}</span><strong>${esc(window.InstallationsService?.contractLabel?.(row)||row.quotationNumber||appointmentT('appointmentNew.customer.noContract','No contract'))}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.representative','Representative'))}</span><strong>${esc(row.representativeName||'—')}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.neighborhood','Neighborhood'))}</span><strong>${esc(appointmentNeighborhoodLabel(row.neighborhoodId,row.installationAddress||row.district||'')||'—')}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.status','Status'))}</span><strong>${esc(appointmentStatusLabel(row.status||''))}</strong></div>

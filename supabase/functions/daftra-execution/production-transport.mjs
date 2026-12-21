@@ -1,3 +1,5 @@
+import {collectionReferenceMatches} from './p10-document-notes.mjs';
+import {normalizeAdvanceReport} from './p10-advance-report.mjs';
 import {validateCorrectionClaim} from './correction-refund.mjs';
 import {parseCustomerCoveragePage} from './appointment-preflight.mjs';
 import {verifyStockReadback} from './stock-readback.mjs';
@@ -96,6 +98,42 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   const x=await request("/api2/invoice_payments.json",{},{oauth:true,postBody:{InvoicePayment:{invoice_id:Number(remoteInvoice),amount:Number(claim.amount),payment_method:claim.method,date:when,transaction_id:claim.reference}},expected:202});
   return id(x.id);
  }
+ // Documented Daftra client-payment endpoints. Read only; auto-allocation and treasury selection
+ // must be verified independently before enabling a POST.
+ async function readAdvanceReport(clientId,type){
+  const client=id(clientId);if(!["advance_payment","credit_note"].includes(type))throw Error("P10_ADVANCE_REPORT_TYPE");
+  const x=await request("/api2/reports/advance_payments",{group_by:"client",is_summary:0,currency:"SAR",invoice_type:type,client_id:client,branch_id:1},{oauth:true});
+  return normalizeAdvanceReport(x.data,client,type);
+ }
+ async function readClientPaymentDetail(value){
+  const n=id(value),x=await request("/api2/client_payments/"+n+".json",{},{oauth:true}),r=x.data?.ClientPayment;
+  if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.client_id))throw Error("CLIENT_PAYMENT_DETAIL_SCOPE_HOLD");
+  return r;
+ }
+ // Complete bounded client-scoped scans. Never treat a filtered/missing page as absence.
+ async function readClientPaymentsForReceipt(clientId){
+  const client=id(clientId);
+  return list("/api2/client_payments.json","ClientPayment",{client_id:client,include_starting_balance:1},true,r=>same(r.client_id,client)&&Object.hasOwn(r,"invoice_id")&&Object.hasOwn(r,"notes")&&Object.hasOwn(r,"transaction_id"),10);
+ }
+ async function readClientInvoicesForReceipt(clientId){
+  const client=id(clientId);
+  return list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"summary_unpaid")&&Object.hasOwn(r,"draft")&&Object.hasOwn(r,"type")&&Object.hasOwn(r,"deleted_at"),10);
+ }
+ let clientReceiptSent=false;
+ async function recordClientPaymentOnce(plan,claim,committed){
+  const keys=["amount","branch_id","client_id","currency_code","date","notes","payment_method","status","transaction_id","treasury_id"].sort();
+  if(clientReceiptSent||claim?.kind!=="fresh"||!claim.claimToken||committed?.state!=="sent_unknown"||committed.ready!==true||claim.claimToken!==committed.claimToken||Object.keys(plan??{}).sort().join()!==keys.join()||Object.keys(committed.plan??{}).sort().join()!==keys.join()||!keys.every(k=>plan[k]===committed.plan[k]))throw Error("P10_RECEIPT_CLAIM_HOLD");
+  if(plan.branch_id!==1||plan.status!==1||plan.currency_code!=="SAR"||!["cash","bank","manual_payment_20"].includes(plan.payment_method)||plan.treasury_id!==(plan.payment_method==="cash"?1:2)||typeof plan.amount!=="string"||!/^\d{1,10}\.\d{2}$/.test(plan.amount)||Number(plan.amount)<=0||!/^دفعة على حساب العقد رقم [A-Za-z0-9/_-]{1,64} \| PETATOE-P10:[a-f0-9-]{36}$/.test(plan.notes)||typeof plan.transaction_id!=="string"||!plan.transaction_id.trim()||plan.transaction_id.length>160)throw Error("P10_RECEIPT_PAYLOAD_HOLD");
+  id(plan.client_id);day(plan.date);clientReceiptSent=true;
+  // Treasury is chosen by Daftra. Verify configuration before sending and actual treasury after.
+  const x=await request("/api2/client_payments.json",{},{oauth:true,postBody:{ClientPayment:plan},expected:202});
+  return {created_id:Number(id(x.id))};
+ }
+ async function readClientPaymentReference(clientId,reference){
+  const client=id(clientId);
+  if(typeof reference!=="string"||!reference.trim()||reference.length>160)throw Error("CLIENT_PAYMENT_REFERENCE_HOLD");
+  return list("/api2/client_payments.json","ClientPayment",{client_id:client,transaction_id:reference,include_starting_balance:1},true,r=>same(r.client_id,client)&&r.transaction_id===reference,10);
+ }
  async function readInvoicePaymentDetail(value){
   const n=id(value),x=await request("/api2/invoice_payments/"+n+".json",{},{oauth:true}),r=x.data?.InvoicePayment;
   if(!r||!same(r.id,n)||!same(r.branch_id,1)||!id(r.invoice_id))throw Error("PAYMENT_DETAIL_SCOPE_HOLD");
@@ -123,7 +161,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
    if(!Array.isArray(plan.paymentEvents)||plan.paymentEvents.length>20||new Set(plan.paymentEvents.map(e=>e.reference)).size!==plan.paymentEvents.length||plan.paymentEvents.some(e=>!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(e.reference??'')))throw Error("REFERENCE_HOLD");
    const invoices=await list("/api2/invoices","Invoice",{client_id:client,recursive:-1},false,r=>same(r.client_id,client)&&Object.hasOwn(r,"po_number")&&Object.hasOwn(r,"notes"),10);
    const payments=[];for(let n=0;n<plan.paymentEvents.length;n+=4){const rows=await Promise.all(plan.paymentEvents.slice(n,n+4).map(e=>list("/api2/invoice_payments.json","InvoicePayment",{transaction_id:e.reference},true,r=>r.transaction_id===e.reference&&Boolean(id(r.invoice_id))&&(r.client_id===null||same(r.client_id,client)))));payments.push(...rows.flat());}
-   return {invoices:invoices.filter(r=>r.po_number===i.reference||r.notes===i.reference),payments};
+   return {invoices:invoices.filter(r=>collectionReferenceMatches(r,i.reference)),payments};
   }
   if(!/^PETATOE-PAY-[a-f0-9-]{36}$/.test(p?.reference??""))throw Error("REFERENCE_HOLD");
   const [invoices,payments]=await Promise.all([
@@ -405,7 +443,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   try{return verifyStockReadback({expected,invoice,...await readStockChain(expected.invoiceId,expected.storeId)});}
   catch{return {reason:"STOCK_READ_HOLD",stockEvidenceMatched:false,inventoryPostingVerified:false,dispatchAllowed:false,stockWriteAllowed:false,writeAttempts:0};}
  }
- return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
+ return Object.freeze({readDocuments,readRefundReceiptDetail,sendRefundOnce,sendCorrectionRefundOnce,readPaymentReference,sendLaterPaymentOnce,readAdvanceReport,readClientPaymentDetail,readClientPaymentsForReceipt,readClientInvoicesForReceipt,recordClientPaymentOnce,readClientPaymentReference,readInvoicePaymentDetail,readReferenceDocuments,readLinkedDocuments,readBranchLinkedDocuments,readJournalHeaders,readAccountCategory,readAccountIdentity,readAccountsByEntity,readClientIdentity,readCustomerCoverage,readStockCoverage,readStockChain,readWarehouseInvoice,readInvoiceRequisitions,readWarehouseTransfer,readCurrentStockBalances,readWarehouseAvailability,createTransferOnce,readProductUnitIdentity,reviewStockChain,sendOnce});
 }
 export async function reviewTransportEvidence(scope,transport){
  const result=(reason,fields={})=>({reason,writeAttempts:0,dispatchAllowed:false,retryAllowed:false,remoteAbsenceProven:false,financialPostingVerified:false,...fields});

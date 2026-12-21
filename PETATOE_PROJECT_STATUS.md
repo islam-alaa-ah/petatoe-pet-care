@@ -1,5 +1,12 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.03 — نشر 18.56.194 بوضع التجهيز؛ تفعيل الحجز والمالية معلق
+آخر تحديث: 2026-12-21 الرياض | P10.03 — تثبيت حراس التشغيل وEdge v56؛ طلب نشر 18.56.195
+
+## P10.03 — OPERATIONAL_PRODUCTION_INSTALL / UI_RELEASE_REQUESTED_18.56.195 (2026-12-21)
+
+- استكمال من 18.56.194 دون إعادة الاختبارات السابقة. تثبيت p1003_contract_booking_session_guards_closed (slot_guard، session_credit، حارسا hold) ثم p1003_contract_document_and_collection_protection (جزء protection_alerts غير المثبت وdocument_notes). 22 جدولًا و40 دالة public P10 و10 triggers نشطة، index صالح، لا anon execute. بصمات دوال P09 تحققت قبل التغليف، النسخ الأصلية محفوظة بصلاحيات محصورة، revision=6. لا إعادة تثبيت أجزاء سابقة.
+- Edge daftra-execution نُشر v56 ACTIVE/JWT=true، مبني على v55 بعد مطابقة الملفات الأربعة المعدلة مع main، 42 ملف مرسل، 41 في bundle (p10-contract-credit-audit.mjs غير مستورد)، مطابقة محتويات الملفات المطلوبة بما فيها receipt-runtime. لا إرسال مالي أو معاملة دفترة حقيقية.
+- قبول محلي جديد على قاعدة الإنتاج داخل معاملات rollback: P10_LIVE_BOOKING_ROLLBACK_PASS، P10_LIVE_LOCAL_RECEIPT_AND_SETTLEMENT_READ_ROLLBACK_PASS، P10_ADMIN_10_SCREENS_AND_ORDINARY_CONFIRMATION_PASS. المحاولة الأولى لاختيار الفرقة لم ترجع بيانات بسبب غياب سياق auth وتم تصحيحها. تم التحقق من إنشاء وربط عقد/موعد/زيارة، قيمة جلسة آجلة، قبض بتاريخ الأمس محليًا، قراءة التحصيل والتسويات، عدم إنشاء طلب فاتورة أو إرسال دفترة. لا عقد تجريبي مستمر؛ تحقق العقود والمسودات صفر بعد التراجع. لا توجد عينات issue مكتملة مؤهلة أو awaiting_issue لاختبار تغليف P09 على معاملة قائمة. لا ادعاء قبول مالي فعلي.
+- رفع الواجهة المتكاملة وملفات Edge المطابقة للمرشح مع تعديل رسائل الحالة AR/EN، تحديث cache/version 18.56.195/build185795. سيتم التحقق من Pages قبل فتح booking/capture/operational/value_amend. تظل financial/dispatch/session invoice gates مغلقة، لا تخطٍ لقيد not financial_ready. لا مبلغ رد معتمد أو تخصيص فعلي؛ يجب عدم تنفيذ جلسة تتطلب إصدار فاتورة أو الاعتماد على إرسال سند قبض حتى حل المانع المالي. الشاشات متاحة بحسب صلاحيات المدير؛ لا منح أدوار جديدة. لا ادعاء اكتمال نشر الواجهة قبل workflow.
 
 ## P10.03 — PREPARATION_DEPLOYED_18.56.194 / OPERATIONAL_FINANCIAL_ACTIVATION_HOLD (2026-12-21)
 

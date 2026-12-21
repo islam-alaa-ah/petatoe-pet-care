@@ -1,3 +1,4 @@
+import {collectionInvoiceNotes,collectionReferenceMatches} from './p10-document-notes.mjs';
 import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,exactDiscountCents,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
@@ -59,13 +60,13 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
      const verifiedPredecessor=x=>history?.some(h=>same(h.invoiceId,x.id)&&Number(h.gross)>0&&Number(x.summary_total)===Number(h.gross)&&Number(x.summary_refund)===Number(h.gross)&&isLinkedRefund(h));
      const verifiedPayment=x=>history?.some(h=>h.payments.some(([invoiceId,paymentId])=>same(invoiceId,x.invoice_id)&&same(paymentId,x.id))&&isLinkedRefund(h));
      const sameMoney=(a,b)=>Number(b)>0&&Number(a)===Number(b);
-     const knownInvoice=x=>known?.invoices?.some(k=>same(k.id,x.id)&&k.reference!==i.reference&&x.po_number===k.reference&&x.notes===k.reference&&String(x.date).slice(0,10)===k.day&&sameMoney(x.summary_total,k.gross)&&Number(x.summary_refund)===0&&Number(x.summary_credit_note)===0&&x.e_invoice_status==='Valid'&&String(x.draft)==='0'&&String(x.type)==='0');
+     const knownInvoice=x=>known?.invoices?.some(k=>same(k.id,x.id)&&k.reference!==i.reference&&x.po_number===k.reference&&x.notes===collectionInvoiceNotes(k)&&String(x.date).slice(0,10)===k.day&&sameMoney(x.summary_total,k.gross)&&Number(x.summary_refund)===0&&Number(x.summary_credit_note)===0&&x.e_invoice_status==='Valid'&&String(x.draft)==='0'&&String(x.type)==='0');
      const knownPayment=x=>known?.payments?.some(k=>same(k.invoiceId,x.invoice_id)&&same(k.id,x.id)&&k.reference&&x.transaction_id===k.reference&&x.payment_method===k.method&&same(k.treasuryId,x.treasury_id)&&String(x.date).slice(0,10)===k.day&&sameMoney(x.amount,k.amount)&&String(x.status)==='1'&&x.currency_code==='SAR');
      if(!documents.invoices.every(x=>verifiedPredecessor(x)||knownInvoice(x))||!sameDayPayments.every(x=>verifiedPayment(x)||knownPayment(x)))return {reason:'REMOTE_DUPLICATE_OR_SAME_DAY_HOLD'};
     }
     return {reason:'PRE_SEND_MATCH',fingerprint:snapshot.fingerprint,remoteAbsenceProven:true};
    }
-   const invs=documents.invoices.filter(x=>x.po_number===i.reference||x.notes===i.reference);
+   const invs=documents.invoices.filter(x=>collectionReferenceMatches(x,i.reference));
    if(invs.length!==1||references.invoices.length!==1||!same(invs[0].id,references.invoices[0].id)||remoteId!==null&&!same(remoteId,invs[0].id)||snapshot.remoteId!=null&&!same(snapshot.remoteId,invs[0].id))return {reason:'REMOTE_DOCUMENT_COUNT_HOLD'};
    const inv=invs[0],pays=documents.payments.filter(x=>same(x.invoice_id,inv.id));
    if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id))||references.payments.length!==pays.length||!pays.every(p=>references.payments.some(r=>same(r.id,p.id)))||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id)))))return {reason:'DOCUMENT_READBACK_HOLD'};

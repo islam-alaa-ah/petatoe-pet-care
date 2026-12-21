@@ -1,3 +1,4 @@
+import {collectionInvoiceNotes,collectionReferenceMatches} from './p10-document-notes.mjs';
 // P09.28 collection contract. A receivable is not a payment.
 import {verifyMultiMath,unitMatchesPlan} from './multi-service-v2.mjs';
 const SCALE=100000000000000n,CENT=SCALE/100n,TOL=100000000n;
@@ -27,19 +28,20 @@ export function collectionContract(plan){
  const ids=new Set(),refs=new Set(),eventIds=new Set();let total=0n;
  for(const e of events){if(!uuid(e.paymentIntentId)||e.reference!=='PETATOE-PAY-'+e.paymentIntentId||!id(e.eventId)||ids.has(e.paymentIntentId)||refs.has(e.reference)||eventIds.has(String(e.eventId))||!day(e.date)||e.date<i.executionDate||e.date>i.issueDate||!((e.method==='cash'&&e.treasuryId==='1')||(['bank','manual_payment_20'].includes(e.method)&&e.treasuryId==='2'))||cents(e.amount)<=0n)throw Error('COLLECTION_EVENT_HOLD');ids.add(e.paymentIntentId);refs.add(e.reference);eventIds.add(String(e.eventId));total+=cents(e.amount);}
  if(total!==paid||total>gross)throw Error('COLLECTION_SUM_HOLD');
+ if(Object.hasOwn(i,'contractSession')){collectionInvoiceNotes(i);if(events.length!==0||paid!==0n||outstanding!==gross)throw Error('P10_CONTRACT_CREDIT_ONLY');}
  return {gross,net,vat,before,discount,paid,outstanding,events};
 }
 export function buildCollectionPayload(snapshot,issueId){
  const p=snapshot?.plan,i=p?.intent,c=collectionContract(p);
  if(!['UNRESERVED_PLAN_PREVIEW','STORED_PLAN_INTEGRITY_PASS'].includes(snapshot?.reason)||! /^[a-f0-9]{64}$/.test(snapshot?.fingerprint??'')||!/^visits:[a-f0-9]{64}$/.test(snapshot?.scopeKey??'')||!uuid(issueId)||p.issueRequestId!==issueId||!uuid(p.requestId)||!uuid(p.anchorVisitId)||! /^[a-f0-9]{64}$/.test(p.snapshotSha256??'')||i.reference!=='PETATOE-'+snapshot.scopeKey.slice(7))throw Error('COLLECTION_SCOPE_HOLD');
- const store=Number(i.storeId),body={Invoice:{client_id:Number(i.clientId),store_id:store,branch_id:1,order_source_id:Number(i.sourceId),currency_code:'SAR',date:i.invoiceDate,issue_date:i.issueDate,po_number:i.reference,notes:i.reference,draft:false,is_offline:true,...(c.discount>0n?{discount_amount:amount(c.discount)}:{})},InvoiceItem:i.lines.map(l=>({product_id:Number(l.productId),quantity:Number(l.quantity),unit_price:Number(l.grossUnit),tax1:1,tax2:null,store_id:store}))};
+ const store=Number(i.storeId),body={Invoice:{client_id:Number(i.clientId),store_id:store,branch_id:1,order_source_id:Number(i.sourceId),currency_code:'SAR',date:i.invoiceDate,issue_date:i.issueDate,po_number:i.reference,notes:collectionInvoiceNotes(i),draft:false,is_offline:true,...(c.discount>0n?{discount_amount:amount(c.discount)}:{})},InvoiceItem:i.lines.map(l=>({product_id:Number(l.productId),quantity:Number(l.quantity),unit_price:Number(l.grossUnit),tax1:1,tax2:null,store_id:store}))};
  if(c.events.length)body.Payment=c.events.map(e=>({amount:Number(e.amount),payment_method:e.method,treasury_id:Number(e.treasuryId),date:e.date,transaction_id:e.reference}));
  return {url:'https://petatoecare.daftra.com/api2/invoices?request_branch_id=1',body,dispatchAllowed:false,remoteEvidenceVerified:false};
 }
 export function verifyCollectionDocuments(snapshot,inv,listed){
  try{
  const p=snapshot.plan,i=p.intent,c=collectionContract(p);buildCollectionPayload(snapshot,p.issueRequestId);
- if(!same(inv?.id,snapshot.remoteId)||!same(inv.client_id,i.clientId)||!same(inv.branch_id,1)||!same(inv.store_id,i.storeId)||!same(inv.order_source_id,i.sourceId)||inv.currency_code!=='SAR'||String(inv.type)!=='0'||String(inv.draft)!=='0'||inv.deleted_at!==null||inv.po_number!==i.reference||inv.notes!==i.reference||date(inv.date)!==i.invoiceDate||inv.issue_date!==i.issueDate||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(inv.submission_date??'')||inv.submission_date.slice(0,10)<i.issueDate||inv.e_invoice_status!=='Valid'||!/^[A-Za-z0-9/_-]{1,64}$/.test(String(inv.no))||inv.original_date!=null&&date(inv.original_date)!==i.invoiceDate)return null;
+ if(!same(inv?.id,snapshot.remoteId)||!same(inv.client_id,i.clientId)||!same(inv.branch_id,1)||!same(inv.store_id,i.storeId)||!same(inv.order_source_id,i.sourceId)||inv.currency_code!=='SAR'||String(inv.type)!=='0'||String(inv.draft)!=='0'||inv.deleted_at!==null||inv.po_number!==i.reference||inv.notes!==collectionInvoiceNotes(i)||date(inv.date)!==i.invoiceDate||inv.issue_date!==i.issueDate||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(inv.submission_date??'')||inv.submission_date.slice(0,10)<i.issueDate||inv.e_invoice_status!=='Valid'||!/^[A-Za-z0-9/_-]{1,64}$/.test(String(inv.no))||inv.original_date!=null&&date(inv.original_date)!==i.invoiceDate)return null;
  if(m(inv.summary_total)!==c.gross||m(inv.summary_paid)!==c.paid||m(inv.summary_unpaid)!==c.outstanding||!zero(inv.summary_refund)||!zero(inv.summary_credit_note??null)||!zero(inv.discount)||!zero(inv.item_discount_amount??null)||!zero(inv.shipping_amount??null)||!zero(inv.adjustment_value)||!zero(inv.retention_value)||m(inv.summary_discount??0)!==c.discount||m(inv.discount_amount??0)!==c.discount||!equivalent(m(inv.summary_subtotal),inverse(c.gross)+c.discount))return null;
  const rows=inv.InvoiceItem,taxes=inv.InvoiceTax,t=taxes?.[0];
  if(!unique(rows)||rows.length!==i.lines.length||!Array.isArray(taxes)||taxes.length!==1||!same(t.invoice_id,inv.id)||!same(t.tax_id,1)||String(t.included)!=='1'||m(t.value)!==15n*SCALE||!equivalent(m(t.invoice_value),c.gross-inverse(c.gross)))return null;
@@ -134,7 +136,7 @@ export async function auditCollectionScope(scope,transport){
  const ex=collectionContract(p);
  if(m(c.gross)!==ex.gross||m(c.collected)!==ex.paid||m(c.outstanding)!==ex.outstanding||c.paymentCount!==ex.events.length||!Array.isArray(c.payments)||c.payments.length!==ex.events.length)return fail('AUDIT_SCOPE_HOLD');
  const [documents,refs,groups,linked]=await Promise.all([transport.readDocuments(i,p.paymentEvents),transport.readReferenceDocuments(p),Promise.all(collectionAccountSpecs(p).map(([k,id])=>transport.readAccountsByEntity(k,id))),transport.readLinkedDocuments(i)]);
- const hits=documents.invoices.filter(x=>same(x.id,s.remoteId)||x.po_number===i.reference||x.notes===i.reference),pays=documents.payments.filter(x=>same(x.invoice_id,s.remoteId));
+ const hits=documents.invoices.filter(x=>same(x.id,s.remoteId)||collectionReferenceMatches(x,i.reference)),pays=documents.payments.filter(x=>same(x.invoice_id,s.remoteId));
  if(hits.length!==1||refs.invoices.length!==1||!same(refs.invoices[0].id,s.remoteId))return fail('LIST_DOCUMENT_SCOPE_HOLD');
  if(pays.length>ex.events.length)return await auditLaterCollections(scope,transport,{documents,refs,groups,linked,invoice:hits[0],pays,ex});
  if(refs.payments.length!==pays.length||!pays.every(x=>refs.payments.some(r=>same(r.id,x.id))))return fail('LIST_DOCUMENT_SCOPE_HOLD');

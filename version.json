@@ -1,15 +1,15 @@
 {
-  "version": "18.56.194",
-  "build": 185794,
+  "version": "18.56.195",
+  "build": 185795,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "العقود والاشتراكات — وضع التجهيز",
-  "titleEn": "Contracts & subscriptions — preparation mode",
+  "title": "إدارة العقود والاشتراكات — التشغيل المحلي",
+  "titleEn": "Contracts & subscriptions — local operations",
   "notes": [
-    "تجهيز شاشات العقود والاشتراكات وإتاحة المسودات والقوالب للمدير؛ الحجز والتكامل المالي للعقود غير مفعّلين بعد. نظام المواعيد والفوترة الحالي دون تغيير."
+    "تفعيل الحجز وإدارة العقود وإثبات القبض المحلي، وربط جلسات العقود بالمواعيد. إصدار فواتير الجلسات وإرسال الدفعات ورد الأموال إلى دفترة مقيد لحين التحقق المالي."
   ],
   "notesEn": [
-    "Contracts workspace preparation, including drafts and templates for administrators. Contract booking and financial dispatch remain disabled; existing appointments and billing remain unchanged."
+    "Local contract booking, management and receipt evidence; contract sessions linked to appointments. Daftra session invoices, receipt dispatch and refunds remain gated pending financial verification."
   ],
-  "cacheToken": "petatoe-pwa-18-56-194-contracts-preparation"
+  "cacheToken": "petatoe-pwa-18-56-195-contracts-operations"
 }
