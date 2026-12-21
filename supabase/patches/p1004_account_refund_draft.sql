@@ -53,7 +53,11 @@ begin
  if p_action='status' then
   if p_review is not null or p_amount is not null or p_method is not null or p_treasury_label is not null then raise exception 'P10_REFUND_INPUT_HOLD';end if;
   select * into op from petatoe_p10_refund.operations where contract_id=c.id and state='review_hold';
-  if not found then return jsonb_build_object('contractId',c.id,'state','not_registered','dispatchAllowed',false,'refundAllowed',false,'availableCredit',null);end if;
+  if not found then
+   select o.* into op from petatoe_p10_refund.operations o join public.p10_contract_settlement_reviews s on s.id=o.review_id where o.contract_id=c.id and o.state='review_withdrawn' and s.withdrawn_at is null and s.resolved_at is null order by o.withdrawn_at desc limit 1;
+   if found then return jsonb_build_object('contractId',c.id,'state','review_withdrawn','reviewId',op.review_id,'operationId',op.operation_id,'dispatchAllowed',false,'refundAllowed',false,'availableCredit',null);end if;
+   return jsonb_build_object('contractId',c.id,'state','not_registered','dispatchAllowed',false,'refundAllowed',false,'availableCredit',null);
+  end if;
  else
   if p_review is null then raise exception 'P10_REFUND_INPUT_HOLD';end if;
   -- Match existing lock order: settlement review and contract, then customer lock.
