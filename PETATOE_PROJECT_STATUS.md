@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — 18.56.200؛ اكتشاف مسار رد رصيد الحساب وموانع القبول المالي
+آخر تحديث: 2026-12-21 الرياض | P10.04 — 18.56.200؛ اختبار مرشح مطابقة سند رد الرصيد والقيد
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — ACCOUNT_REFUND_EVIDENCE_CANDIDATE_TESTED / FINANCIAL_ACCEPTANCE_HOLD (2026-12-21)
+
+- استكمال من main 0a31884201677ca20416e2045fbd4c8ae1c7abd2 دون إعادة محركات الربط/القبض/الفوترة. API الرسمي [Add New Expense](https://docs.daftara.dev/40881052e0) يثبت POST /api2/expenses وExpense wrapper ودعم unique_id ومنع الازدواج عند التكرار حسب الوثائق؛ لم يُختبر سلوك المفتاح في إنتاج PETATOE ولم يُستدعَ POST. [دليل سند الصرف](https://docs.daftra.com/tutorial/إنشاء-سند-صرف/) و[تحويل الرصيد](https://docs.daftra.com/tutorial/تحويل-رصيد-أو-مبلغ-من-عميل-إلى-عميل-آخر/) يدعمان المسار الوظيفي للحساب الفرعي والخزينة. حقول OAuth المرشحة لا تعتبر إثبات صلاحية إرسال.
+- قراءة مستقلة لثلاثة سندات صرف وقيدها من branch 1: entity_type=expense، سطر subkey=account مدين وسطر treasury دائن، SAR؛ GET detail يعرض journal_account_id وtreasury_id وamount وstatus=issued وis_income=0، accounts_data="[]"؛ total=0 في العينات رغم amount الموجب والقيد المتوازن. unique_id غير ظاهر في تفاصيل العينات، لذلك لا يُستعمل وحده في التحقق أو الاسترداد. هذه مصروفات عادية، ليست سندات رد رصيد حساب عميل. عينة قيد واحدة قرئت بفلتر entity_type+entity_id وأرجعت سجلًا واحدًا مطابقًا.
+- **تنفيذ مرشح برمجي معزول** على فرع [p10-04-account-refund-evidence](https://github.com/islam-alaa-ah/petatoe-pet-care/tree/p10-04-account-refund-evidence)، head [205a83f86df98e79b215785fb154c52f74004f20](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/205a83f86df98e79b215785fb154c52f74004f20). ملف supabase/functions/daftra-execution/p10-account-refund-evidence.mjs: buildAccountRefundCandidate ينتج معاينة ثابتة مرتبطة بمعرف عملية UUID ووصف العقد ومطابقة حسابي العميل والخزينة الأصليين، verifyAccountRefundEvidence يطابق سندًا صادرًا وحيدًا بمعرف معروف ومبلغ ومرجع وحساب وفرع وعملة، وقيدًا آليًا وحيدًا بسطرين صحيحين دون ضريبة أو تكرار. يرفض أي غموض أو اختلاف، ويعيد structure_match فقط عند المطابقة. جميع النتائج dispatchAllowed=false/refundAllowed=false/financialPostingVerified=false/availableCredit=null/writeAttempts=0. لا شبكة أو حفظ أو إرسال أو تعديل بوابة؛ لا استيراد للوحدة من Edge index حتى تثبت صلاحية المسار ورصيد العميل. استرداد unknown response ومنع التكرار على مستوى قاعدة البيانات لا يزالان غير منفذين لرد الرصيد، ولا يُفهم دعم unique_id الموثق على أنه ضمان حي.
+- اختبار scripts/p10-account-refund-evidence-fixture-test.mjs: P10_ACCOUNT_REFUND_EVIDENCE_FIXTURE_PASS 70 assertion عبر V8 على نفس الدوال المحفوظة، إعادة قراءة الملفين من الفرع ومطابقة النص بالكامل (blobs 49a4c1bf4c225d58ebdea831ee411166d4ecbd87 و42fbec9db75d87b90f4b5bf1eb09706f1e8312e4). يغطي القيم/الفرع/العملة/الحسابات/الضريبة/التكرار/القيد الخاطئ وغياب المستند، وعدم فتح صلاحية مالية. لا workflow push ظاهر للفرع في الاستعلام الحالي؛ لا ادعاء نجاح CI أو اختبار Node/متصفح/ربط حي. لم يدمج الفرع أو ينشر Edge لأن الوحدة مرشحة وغير متصلة.
+- تحقق الإنتاج النهائي: version.json=18.56.200/build185800، Edge daftra-execution v60 ACTIVE JWT=true؛ contracts=0، sessions=0، receipts=0، dispatches=0، booking_ready=true، financial_ready=false، dispatch_ready=false، invoice_ready=false، revision=6. النشر المؤكد السابق Pages 50757805827 محفوظ؛ لا نشر جديد أو اختبار متصفح أو SQL كتابة أو مستند مالي. لا مساس بقرار سند الحساب أو P09.
+- المتبقي: قراءة رصيد ائتماني نقدي موثوق بالعملة من دفترة (ليس رصيد عضوية أو حد ائتمان أو رصيد دفتر أستاذ فقط)، إثبات سند صرف حقيقي على حساب عميل والقيد وتأثيره على تخصيص الفواتير، سجل claim/recovery دائم ومفتاح منع التكرار، ربط المرشح بمسار التسوية والصلاحيات بعد الإثبات، تجديد دليل العميل قرب أول استخدام، قبول أول سند وجلسة حقيقيين والواجهة، ثم التفعيل. استكمال من مرشح 205a83f دون إعادة بناء المدقق. P10.04 IN PROGRESS / FINANCIAL_ACCEPTANCE_HOLD، لا CLOSED.
 
 ## P10.04 — ACCOUNT_REFUND_ROUTE_DISCOVERED / FINANCIAL_ACCEPTANCE_HOLD (2026-12-21)
 
