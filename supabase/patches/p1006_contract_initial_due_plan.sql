@@ -30,32 +30,20 @@ begin
  end loop;
  select coalesce(sum(e.amount),0),count(*) into total,cnt from public.p10_contract_receipt_evidence e where e.contract_id=cid;
  if cnt<>jsonb_array_length(receipts) then raise exception 'P10_INITIAL_RECEIPT_READBACK';end if;
- -- Reference wizard: use canonical approved value and actual local receipt evidence.
  select contract_value into strict cv from public.customer_contracts where id=cid;
- if d.payload ? 'target_total' and (jsonb_typeof(d.payload->'target_total') is distinct from 'string' or coalesce(d.payload->>'target_total','') !~ '^[0-9]{1,10}([.][0-9]{1,2})?
- update public.p10_contract_events set evidence=evidence||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false)
- where contract_id=cid and event_type='approved';
- return r||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false);
-end $function$
- or (d.payload->>'target_total')::numeric is distinct from cv) then raise exception 'P10_TARGET_TOTAL_MISMATCH';end if;
+ if d.payload ? 'target_total' then
+  if jsonb_typeof(d.payload->'target_total') is distinct from 'string' or coalesce(d.payload->>'target_total','') !~ '^[0-9]{1,10}([.][0-9]{1,2})?$' then raise exception 'P10_TARGET_TOTAL_MISMATCH';end if;
+  if (d.payload->>'target_total')::numeric is distinct from cv then raise exception 'P10_TARGET_TOTAL_MISMATCH';end if;
+ end if;
  pm:=d.payload->>'payment_mode';
  if d.payload ? 'payment_mode' and (pm is null or pm not in ('full','partial','installments','deferred')) then raise exception 'P10_PAYMENT_MODE_HOLD';end if;
  if (pm='full' and total<>cv) or (pm='partial' and (total<=0 or total>=cv)) or (pm='deferred' and total<>0) then raise exception 'P10_PAYMENT_MODE_MISMATCH';end if;
  plan:=coalesce(d.payload->'initial_due_plan','[]'::jsonb);
- if jsonb_typeof(plan) is distinct from 'array' or jsonb_array_length(plan)>120 then raise exception 'P10_INVALID_DUE_PLAN';end if;
+ if jsonb_typeof(plan) is distinct from 'array' then raise exception 'P10_INVALID_DUE_PLAN';end if;
+ if jsonb_array_length(plan)>120 then raise exception 'P10_INVALID_DUE_PLAN';end if;
  if jsonb_array_length(plan)>0 and pm is distinct from 'installments' then raise exception 'P10_DUE_PLAN_MODE_HOLD';end if;
  for item in select value from jsonb_array_elements(plan) loop
-  if jsonb_typeof(item) is distinct from 'object' or coalesce(item->>'date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
- update public.p10_contract_events set evidence=evidence||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false)
- where contract_id=cid and event_type='approved';
- return r||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false);
-end $function$
- or coalesce(item->>'amount','') !~ '^[0-9]{1,10}([.][0-9]{1,2})?
- update public.p10_contract_events set evidence=evidence||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false)
- where contract_id=cid and event_type='approved';
- return r||jsonb_build_object('receipt_count',cnt,'receipt_ids',receipt_ids,'declared_received',total,'planned_due_count',due_count,'planned_due_total',planned,'remote_payments_created',false);
-end $function$
- then raise exception 'P10_INVALID_DUE_ROW';end if;
+  if jsonb_typeof(item) is distinct from 'object' or coalesce(item->>'date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(item->>'amount','') !~ '^[0-9]{1,10}([.][0-9]{1,2})?$' then raise exception 'P10_INVALID_DUE_ROW';end if;
   due_date:=(item->>'date')::date;due_amount:=(item->>'amount')::numeric;
   if due_date<(d.payload->>'start_date')::date or due_date>(d.payload->>'end_date')::date or due_amount<=0 then raise exception 'P10_INVALID_DUE_ROW';end if;
   planned:=planned+due_amount;due_count:=due_count+1;
@@ -132,7 +120,7 @@ begin
    if d is null or d<c.start_date or d>c.end_date or amount is null or amount<=0 or amount<>round(amount,2) then raise exception 'P10_INVALID_DUE_ROW';end if;
    total:=total+amount;n:=n+1;
   end loop;
-  if n>0 and total<>case when exists(select 1 from public.p10_contract_drafts d0 where d0.approved_contract_id=c.id and d0.payload ? 'initial_due_plan') then greatest(c.contract_value-(select coalesce(sum(e.amount),0) from public.p10_contract_receipt_evidence e where e.contract_id=c.id),0) else c.contract_value end then raise exception 'P10_DUE_TOTAL_MISMATCH';end if;
+  if n>0 and total<>(case when exists(select 1 from public.p10_contract_drafts d0 where d0.approved_contract_id=c.id and d0.payload ? 'initial_due_plan') then greatest(c.contract_value-(select coalesce(sum(e.amount),0) from public.p10_contract_receipt_evidence e where e.contract_id=c.id),0) else c.contract_value end) then raise exception 'P10_DUE_TOTAL_MISMATCH';end if;
   delete from public.p10_contract_due_plan where contract_id=c.id;
   insert into public.p10_contract_due_plan(contract_id,ordinal,due_date,amount)
   select c.id,j.ordinality::integer,(j.value->>'date')::date,(j.value->>'amount')::numeric
