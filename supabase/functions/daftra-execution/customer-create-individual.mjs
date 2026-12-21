@@ -1,6 +1,6 @@
 // P09.25D: explicit individual customer creation, one durable claim, never replay a POST.
 import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone} from './appointment-preflight.mjs';
-import {selectExactExistingCustomer} from './customer-match-link.mjs';
+import {selectExactExistingCustomer,readStableCustomerCoverage} from './customer-match-link.mjs';
 
 export function buildCustomerContactFields(customer={}){
  const clean=(v,max=500)=>{if(v==null)return "";if(typeof v!=="string"||v.length>max)throw Error("CUSTOMER_CONTACT_HOLD");return v.trim()};
@@ -22,7 +22,6 @@ export function verifyCustomerContactFields(detail,expected){
 export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,readCustomers,digest,step,sendOnce,readIndividual}){
  const out=(reason,http=200,extra={})=>({http,data:{buildTag:"P0925D_INDIVIDUAL_CUSTOMER_CREATE",status:"HOLD",reason,dispatchAllowed:false,retryPostAllowed:false,...extra}});
  const uuid=x=>typeof x==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
- const coverageDigest=async coverage=>{const canonical=canonicalCustomerCoverage(coverage),sha=await digest(JSON.stringify(canonical));if(!/^[0-9a-f]{64}$/.test(sha))throw Error("COVERAGE_HOLD");return {sha,count:canonical.total};};
  return async(body,token)=>{
   let claimed=false,attempted=false;
   if(typeof token!=="string"||!/^Bearer [^\s]+$/.test(token))return out("AUTH_REQUIRED",401);
@@ -32,15 +31,16 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    const a=await readScope(body.requestNumber,actor);
    if(a?.scopeReady!==true||a.requestNumber!==body.requestNumber||![a.request?.id,a.request?.customer_id,a.visit?.id].every(uuid))return out("CUSTOMER_SCOPE_HOLD");
    if(a.linkedId!==null)return out("CUSTOMER_ALREADY_LINKED",200,{status:"LINKED",remoteWrites:0});
-   const coverage=await readCustomers(),ref=await coverageDigest(coverage),review=reviewCustomerIdentity(a.customer,null,coverage);
+   const ref=await readStableCustomerCoverage(readCustomers,digest),coverage=ref.coverage,review=reviewCustomerIdentity(a.customer,null,coverage);
    if(review.searchComplete!==true||await isAdmin(actor)!==true)return out("CUSTOMER_REFERENCE_HOLD");
    const b=await readScope(body.requestNumber,actor);if(JSON.stringify(a)!==JSON.stringify(b))return out("CUSTOMER_SCOPE_CHANGED");
    const args={p_actor:actor,p_request_number:body.requestNumber,p_request:a.request.id,p_visit:a.visit.id,p_crm:a.request.customer_id,p_coverage_sha256:ref.sha,p_count:ref.count};
    if(review.reason==="EXISTING_LINK_REVIEW_READY"){
     const remote=selectExactExistingCustomer(a.customer,coverage);if(!remote)return out("CUSTOMER_DUPLICATE_HOLD");
-    const detail=await readIndividual(remote.id);if(!detail||String(detail.id)!==String(remote.id))return out("CUSTOMER_TYPE_HOLD");
+    const contact=buildCustomerContactFields(a.customer),detail=await readIndividual(remote.id,Object.keys(contact));if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("CUSTOMER_TYPE_HOLD");
     const recovered=await step({...args,p_action:"recover",p_remote:{...remote,...detail}});
     if(recovered?.state!=="linked"||recovered.postAllowed!==false||recovered.dispatchAllowed!==false)return out("CUSTOMER_EXISTING_MATCH_REVIEW");
+   const saved=await readScope(body.requestNumber,actor);if(String(saved?.linkedId)!==String(remote.id)||saved?.request?.customer_id!==a.request.customer_id)return out("CUSTOMER_LINK_READBACK_HOLD",200,{status:"RECOVERY_REQUIRED",remoteWrites:0});
     return out("CUSTOMER_RECOVERED_LINKED",200,{status:"LINKED",remoteWrites:0});
    }
    if(review.reason!=="CUSTOMER_CREATION_REVIEW_READY"||review.verifiedCandidateCount!==0||review.phoneCandidateCount!==0||review.nameCandidateCount!==0)return out("CUSTOMER_DUPLICATE_HOLD");
@@ -54,13 +54,14 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    // Once this durable claim exists, there is no repeat POST even on timeout or HTTP error.
    let remoteId=null;attempted=true;
    try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:"",...contact}});}catch{}
-   const after=await readCustomers();await coverageDigest(after);
+   const afterRef=await readStableCustomerCoverage(readCustomers,digest),after=afterRef.coverage;
    const remote=selectExactExistingCustomer(a.customer,after);
    if(!remote||coverage.rows.some(x=>String(x.id)===String(remote.id))||(remoteId!==null&&String(remoteId)!==String(remote.id)))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    if(await isAdmin(actor)!==true)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    const detail=await readIndividual(remote.id,Object.keys(contact));if(!detail||String(detail.id)!==String(remote.id)||!verifyCustomerContactFields(detail,contact))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
-   const final=await step({...args,p_action:"finish",p_remote:{...remote,...detail}});
+   const final=await step({...args,p_coverage_sha256:afterRef.sha,p_count:afterRef.count,p_action:remoteId===null?"recover":"finish",p_remote:{...remote,...detail}});
    if(final?.state!=="linked"||final.postAllowed!==false||final.dispatchAllowed!==false)return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
+   const saved=await readScope(body.requestNumber,actor);if(String(saved?.linkedId)!==String(remote.id)||saved?.request?.customer_id!==a.request.customer_id)return out("CUSTOMER_LINK_READBACK_HOLD",200,{status:"RECOVERY_REQUIRED",remoteWrites:1});
    return out("CUSTOMER_CREATED_LINKED",200,{status:"LINKED",remoteWrites:1});
   }catch{return out(claimed||attempted?"CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY":"CUSTOMER_REFERENCE_OR_CREATE_HOLD",200,{status:claimed||attempted?"RECOVERY_REQUIRED":"HOLD",remoteWrites:attempted?1:0});}
  };
