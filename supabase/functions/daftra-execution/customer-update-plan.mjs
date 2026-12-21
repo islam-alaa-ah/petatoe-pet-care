@@ -4,6 +4,16 @@ import {buildCustomerContactFields} from "./customer-create-individual.mjs";
 import {normalizeCustomerPhone} from "./appointment-preflight.mjs";
 const fields="CustomModel active_secondary_address address1 address2 birth_date bn1 bn1_label bn2 bn2_label branch_id building_no business_name category category_id city client_number country_code created credit_limit credit_period default_currency_code email extra_details first_name follow_up_status gender group_price_id id identifier_type is_government_entity is_offline language_code last_ip last_login last_name link map_location modified national_id notes original_site_id phone1 phone2 photo postal_code secondary_address1 secondary_address2 secondary_building_no secondary_city secondary_country_code secondary_follow_up_status secondary_name secondary_postal_code secondary_short_address secondary_state short_address site_id staff_id starting_balance state suspend timezone type".split(" ").sort();
 const norm=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/gu," "):"";
+// A standalone Arabic district prefix is a display-only difference, not a change of address.
+const sameContact=(k,a,b)=>{
+ const x=norm(a),y=norm(b);
+ if(k==="email")return x.toLowerCase()===y.toLowerCase();
+ if(k==="address1"){
+  const district=v=>v.replace(/^حي\s+/u,"");
+  return x===y||Boolean(x&&y&&district(x)&&district(x)===district(y));
+ }
+ return x===y;
+};
 const canonical=x=>JSON.stringify(x, function(k,v){if(v&&typeof v==="object"&&!Array.isArray(v))return Object.fromEntries(Object.keys(v).sort().map(a=>[a,v[a]]));return v});
 const validClient=(client,id)=>client&&typeof client==="object"&&!Array.isArray(client)&&Object.keys(client).sort().join("|")===fields.join("|")&&String(client.id)===String(id)&&String(client.branch_id)==="1"&&String(client.type)==="2"&&String(client.suspend)==="0"&&client.country_code==="SA"&&client.default_currency_code==="SAR"&&![client.bn1,client.bn2].some(v=>norm(v))&&norm(client.business_name)&&client.CustomModel&&typeof client.CustomModel==="object"&&!Array.isArray(client.CustomModel);
 export function planLinkedCustomerUpdate({client,local,linkedId}){
@@ -13,7 +23,7 @@ export function planLinkedCustomerUpdate({client,local,linkedId}){
  let contact;try{contact=buildCustomerContactFields(local)}catch{return {status:"HOLD",reason:"CUSTOMER_CONTACT_HOLD"}}
  const changes={};
  for(const [k,v] of Object.entries(contact)){
-  if((k==="email"?norm(client[k]).toLowerCase():norm(client[k]))===(k==="email"?norm(v).toLowerCase():norm(v)))continue;
+  if(sameContact(k,client[k],v))continue;
   // Never pair a different street/city with an existing national-address number.
   if((k==="address1"||k==="city")&&[client.building_no,client.short_address,client.address2,client.postal_code].some(x=>norm(x)))return {status:"HOLD",reason:"CUSTOMER_NATIONAL_ADDRESS_REVIEW"};
   changes[k]=v;
