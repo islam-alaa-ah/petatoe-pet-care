@@ -74,7 +74,7 @@ export function createRefundReviewHandler({authenticate,readScope,transportFor,a
    const read=()=>refundRead('LOCAL_SCOPE',()=>readScope(actor,body.issueId,body.revision)),s=await read();
    if(!validScope(s,body.issueId,body.revision))return reply('REFUND_SCOPE_HOLD');
    const tr=transportFor(),i=s.snapshot.plan.intent,remoteId=s.snapshot.remoteId,when=now();
-   const [row,branch,client]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(remoteId)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i))]);
+   const [row,branch,client]=await Promise.all([refundRead('INVOICE_DETAIL',()=>tr.readWarehouseInvoice(remoteId,i)),refundRead('BRANCH_LINKS',()=>tr.readBranchLinkedDocuments()),refundRead('CLIENT_LINKS',()=>tr.readLinkedDocuments(i))]);
    const o=original(s,row,when),links=await refundRead('LINK_COMPARISON',()=>linked(s,branch,client));
    const stable=async()=>{const f=await read();return validScope(f,body.issueId,body.revision)&&JSON.stringify(s.snapshot)===JSON.stringify(f.snapshot)&&JSON.stringify(s.finalization)===JSON.stringify(f.finalization)&&s.mode===f.mode;};
    if(links.refunds.length||links.credits.length){
