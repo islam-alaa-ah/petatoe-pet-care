@@ -1,15 +1,15 @@
 {
-  "version": "18.56.212",
-  "build": 185812,
+  "version": "18.56.213",
+  "build": 185813,
   "forceUpdate": false,
   "releaseDate": "2026-12-21",
-  "title": "إعادة التأكيد بعد المرتجع",
-  "titleEn": "Return confirmation choice",
+  "title": "إضافة الدفعات وحالة السداد",
+  "titleEn": "Receipt totals and payment status",
   "notes": [
-    "بعد إغلاق المرتجع المثبت، يمكن تأكيد نفس الموعد بفاتورة جديدة أو بدون فاتورة، دون إعادة استخدام التحصيل الأصلي."
+    "الحفاظ على الإيصالات الأصلية عند تعديل الخصم؛ احتساب الدفعات الجديدة وحالة السداد في المعاينة والتحقق من الحالة المحفوظة قبل الإصدار."
   ],
   "notesEn": [
-    "After verified return release, confirm the same appointment with a new invoice or without an invoice, without reusing prior receipts."
+    "Preserve original receipt identity on discount edits; preview new receipts and payment status and verify persisted status before issuance."
   ],
-  "cacheToken": "petatoe-pwa-18-56-212-return-confirmation-choice"
+  "cacheToken": "petatoe-pwa-18-56-213-receipt-status"
 }
