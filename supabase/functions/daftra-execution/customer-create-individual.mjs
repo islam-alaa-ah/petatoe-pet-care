@@ -52,6 +52,7 @@ export function createIndividualCustomerHandler({authenticate,isAdmin,readScope,
    const claim=await step({...args,p_action:"claim",p_remote:null});
    if(claim?.state!=="create_unknown"||claim.replay!==false||claim.postAllowed!==true||claim.dispatchAllowed!==false||!uuid(claim.operationId))return out("CUSTOMER_CLAIM_HOLD");
    claimed=true;
+   if(await isAdmin(actor)!==true||JSON.stringify(a)!==JSON.stringify(await readScope(body.requestNumber,actor)))return out("CUSTOMER_CREATE_UNKNOWN_RECOVERY_ONLY",200,{status:"RECOVERY_REQUIRED",remoteWrites:0});
    // Once this durable claim exists, there is no repeat POST even on timeout or HTTP error.
    let remoteId=null;attempted=true;
    try{remoteId=await sendOnce({Client:{business_name:name,phone2:"+"+primary,...(secondary&&secondary!==primary?{phone1:"+"+secondary}:{}),country_code:"SA",default_currency_code:"SAR",bn1:"",bn2:"",...contact}});}catch{}
