@@ -234,7 +234,7 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   throw Error("ACCOUNT_DETAIL_HOLD");
  }
  async function readAccountsByEntity(entity,entityId){
-  if(!["sales","income_tax","treasury","client","sales_cost","store"].includes(entity)||!/^\d{1,15}$/.test(String(entityId))||(String(entityId)==="0")!==["sales","sales_cost"].includes(entity))throw Error("ACCOUNT_ENTITY_SCOPE_HOLD");
+  if(!["sales","income_tax","treasury","client","sales_cost","store","returns"].includes(entity)||!/^\d{1,15}$/.test(String(entityId))||(String(entityId)==="0")!==["sales","sales_cost","returns"].includes(entity))throw Error("ACCOUNT_ENTITY_SCOPE_HOLD");
   const fields=["id","entity_type","entity_id","type","branch_id","is_hidden","journal_cat_id"];
   // Native entity list contract: direct rows and Laravel pagination. Entity keys
   // are server-owned candidates, never supplied by the browser.
@@ -345,9 +345,15 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   return r;
  }
  async function readRefundReceiptDetail(value){
-  const n=id(value),x=await request("/api2/refund_receipts/"+n+".json",{},{oauth:true}),r=x.data?.RefundReceipt;
-  if(!r||!same(r.id,n)||!same(r.branch_id,1)||String(r.type)!=="6")throw Error("REFUND_DETAIL_HOLD");
-  const out={...r};for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment"]){if(Object.hasOwn(x.data,k)&&Object.hasOwn(r,k))throw Error("REFUND_DETAIL_HOLD");if(Object.hasOwn(x.data,k))out[k]=x.data[k];}
+  const n=id(value),u=makeURL("/api2/refund_receipts/"+n+".json",origin);
+  if(u.origin!==origin)throw Error("ROUTE_HOLD");u.searchParams.set("request_branch_id","1");
+  const response=await fetcher(u.href,{method:"GET",headers:await headers(true),redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs)});
+  if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("HTTP_OR_FORMAT_HOLD");}
+  const x=await readJson(response,4194304);
+  if(!x||typeof x!=="object"||Array.isArray(x)||x.success===false||(Object.hasOwn(x,"result")&&x.result!=="successful")||(Object.hasOwn(x,"code")&&Number(x.code)!==200))throw Error("REFUND_DETAIL_HOLD");
+  const d=x.data,r=d?.RefundReceipt??d;
+  if(!r||typeof r!=="object"||Array.isArray(r)||!same(r.id,n)||!same(r.branch_id,1)||String(r.type)!=="6")throw Error("REFUND_DETAIL_HOLD");
+  const out={...r};if(r!==d)for(const k of ["InvoiceItem","InvoiceTax","InvoicePayment"]){if(Object.hasOwn(d,k)&&Object.hasOwn(r,k))throw Error("REFUND_DETAIL_HOLD");if(Object.hasOwn(d,k))out[k]=d[k];}
   return out;
  }
  // Only a freshly committed return claim may reach the documented refund endpoint.
