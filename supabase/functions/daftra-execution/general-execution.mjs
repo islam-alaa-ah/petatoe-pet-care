@@ -1,3 +1,4 @@
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 import {collectionInvoiceNotes,collectionReferenceMatches} from './p10-document-notes.mjs';
 import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verifyMultiTax,verifyMultiArithmetic,verifyMultiJournals} from './multi-service-v2.mjs';
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
@@ -15,7 +16,7 @@ function scopedCatalog(plan,resources){
 }
 function accountIdentities(plan,groups){
  const e=plan.paymentEvents[0]??{treasuryId:'2'},i=plan.intent;
- const rules=[["sales","0",0,69],["income_tax","1",0,72],["treasury",e.treasuryId,1,36],["client",i.clientId,1,31]];
+ const rules=[["sales","0",0,69],["income_tax","1",0,72],["treasury",e.treasuryId,1,approvedTreasuryCategory(e.treasuryId)],["client",i.clientId,1,31]];
  const out={},id=x=>/^[1-9]\d{0,14}$/.test(String(x));
  if(!Array.isArray(groups)||groups.length!==4)return null;
  for(let k=0;k<4;k++){const [entity,entityId,type,cat]=rules[k],r=groups[k];if(r?.reason!=="ACCOUNT_NATIVE_MATCH"||!Array.isArray(r.rows)||r.rows.length!==1)return null;const x=r.rows[0];if(!id(x.id)||x.entity_type!==entity||String(x.entity_id)!==String(entityId)||String(x.type)!==String(type)||String(x.journal_cat_id)!==String(cat)||String(x.branch_id)!=="1"||String(x.is_hidden)!=="0"||(x.disabled!=null&&String(x.disabled)!=="0"))return null;out[["sales","vat","treasury","client"][k]]=String(x.id);}

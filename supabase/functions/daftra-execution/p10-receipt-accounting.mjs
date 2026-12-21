@@ -1,3 +1,4 @@
+import {approvedTreasuryCategory} from './treasury-account-category.mjs';
 // Receipt accounting observation. No dispatch, allocation, refund, or tax approval.
 // The client_payment entity type is a candidate until confirmed by a real on-account receipt.
 const id=x=>/^[1-9]\d{0,14}$/.test(String(x))&&Number.isSafeInteger(Number(x));
@@ -17,7 +18,7 @@ const account=(g,entity,entityId,cat)=>{
 export function verifyAccountReceiptJournal(plan,receiptId,clientGroup,treasuryGroup,journals){
  try{
   if(!plan||!id(receiptId)||!id(plan.client_id)||!id(plan.treasury_id)||plan.branch_id!==1||plan.currency_code!=="SAR"||!/^\d{4}-\d{2}-\d{2}$/.test(plan.date)||minor(plan.amount)<=0n)return {status:"scope_hold",journalId:null};
-  const client=account(clientGroup,"client",plan.client_id,31),treasury=account(treasuryGroup,"treasury",plan.treasury_id,36);
+  const client=account(clientGroup,"client",plan.client_id,31),treasury=account(treasuryGroup,"treasury",plan.treasury_id,approvedTreasuryCategory(plan.treasury_id));
   if(!client||!treasury||client===treasury)return {status:"account_hold",journalId:null};
   if(!Array.isArray(journals))return {status:"read_hold",journalId:null};
   if(journals.length===0)return {status:"not_visible",journalId:null};
@@ -40,7 +41,7 @@ export async function observeAccountReceiptJournal(plan,receiptId,transport){
  try{
   const client=await transport.readAccountsByEntity("client",String(plan.client_id));
   const treasury=await transport.readAccountsByEntity("treasury",String(plan.treasury_id));
-  if(!account(client,"client",plan.client_id,31)||!account(treasury,"treasury",plan.treasury_id,36))return {status:"account_hold",journalId:null};
+  if(!account(client,"client",plan.client_id,31)||!account(treasury,"treasury",plan.treasury_id,approvedTreasuryCategory(plan.treasury_id)))return {status:"account_hold",journalId:null};
   const journals=await transport.readClientReceiptJournalCandidate(receiptId);
   return verifyAccountReceiptJournal(plan,receiptId,client,treasury,journals);
  }catch{return {status:"read_hold",journalId:null}}
