@@ -5,7 +5,7 @@ import {createPaidServiceTransport} from '../supabase/functions/daftra-execution
 async function integration({buildAccountRefundCandidate:build,observeAccountRefundRecovery:recover,createAccountRefundReviewHandler:handler,createPaidServiceTransport:transport}){
  let assertions=0;const eq=(x,y)=>{assertions++;if(x!==y)throw Error("check "+assertions+": "+x+" !== "+y)};
  const contractId="11111111-1111-4111-8111-111111111111",actor="22222222-2222-4222-8222-222222222222",operationId="33333333-3333-4333-8333-333333333333";
- const scope={contractId,state:"review_hold",operationId,contractNumber:"CTR-FIXTURE",clientId:123,treasuryId:2,branchId:1,currency:"SAR",date:"2026-12-21",amount:"100.00"};
+ const scope={contractId,state:"review_hold",operationId,contractNumber:"CTR/FIXTURE",clientId:123,treasuryId:2,branchId:1,currency:"SAR",date:"2026-12-21",amount:"100.00"};
  const account=(entity,id,accountId,category)=>({id:accountId,entity_type:entity,entity_id:id,type:1,branch_id:1,is_hidden:0,journal_cat_id:category});
  const ac=account("client",123,901,31),at=account("treasury",2,902,36),group=x=>({reason:"ACCOUNT_NATIVE_MATCH",rows:[x]});
  const c=build(scope,group(ac),group(at));eq(c.state,"candidate");
@@ -18,7 +18,7 @@ async function integration({buildAccountRefundCandidate:build,observeAccountRefu
  const fillers=Array.from({length:100},(_,i)=>({id:1000+i,branch_id:1,note:i%2?null:"ordinary expense"}));
  const request={action:"contract_account_refund_audit",contractId};
  async function run(mode="ok",s=scope){
-  const calls=[];let scans=0,scopeReads=0;
+  const calls=[];let scans=0,scopeReads=0,saves=0;
   const fetcher=async(u,opts)=>{
    calls.push(u.path);eq(opts.method,"GET");eq(u.params.request_branch_id,"1");eq(opts.headers.Authorization,"Bearer fixture");
    let payload;
@@ -32,14 +32,15 @@ async function integration({buildAccountRefundCandidate:build,observeAccountRefu
    return {status:200,headers:{get:()=>"application/json"},payload};
   };
   const t=()=>transport({apiKey:()=>{throw Error("unexpected key")},getToken:async()=>({ok:true,token:"fixture"}),readJson:async r=>r.payload,fetcher,makeURL:url,timeoutSignal:()=>null});
-  const h=handler({authenticate:async()=>actor,scope:async()=>{scopeReads++;return mode==="scope_changed"&&scopeReads>1?{...s,amount:"101.00"}:s},transportFor:t,build,recover});
+  const h=handler({authenticate:async()=>actor,scope:async()=>{scopeReads++;return mode==="scope_changed"&&scopeReads>1?{...s,amount:"101.00"}:s},transportFor:t,build,recover,persist:async(a,c,s,x,j)=>{saves++;eq(a,actor);eq(c,contractId);eq(s.operationId,operationId);eq(x,77);eq(j,88);if(mode==="save_failed")throw Error("DB");return {state:"observed",operationId,expenseId:x,journalId:j,dispatchAllowed:false,refundAllowed:false,financialPostingVerified:false}}});
   const r=(await h(request,"token")).data;
   for(const k of ["dispatchAllowed","retryAllowed","refundAllowed","financialPostingVerified"])eq(r[k],false);
   eq(r.writeAttempts,0);eq(r.availableCredit,null);eq(r.refundDue,null);
-  return {r,calls,scans,scopeReads};
+  return {r,calls,scans,scopeReads,saves};
  }
- let x=await run();eq(x.r.status,"document_observed");eq(x.r.observed,true);eq(x.scans,2);eq(x.scopeReads,2);eq(x.calls.length,10);
- for(const [mode,status] of [["missing","not_visible"],["duplicate","reference_conflict"],["wrong_branch","read_hold"],["bad_pagination","read_hold"],["wrong_amount","evidence_hold"],["wrong_journal","read_hold"],["changed","changed_or_incomplete"],["scope_changed","scope_changed"]]){x=await run(mode);eq(x.r.status,status);eq(x.r.observed,false)}
+ let x=await run();eq(x.r.status,"document_observed");eq(x.r.observed,true);eq(x.scans,2);eq(x.scopeReads,2);eq(x.calls.length,10);eq(x.r.saved,true);eq(x.saves,1);
+ for(const [mode,status] of [["missing","not_visible"],["duplicate","reference_conflict"],["wrong_branch","read_hold"],["bad_pagination","read_hold"],["wrong_amount","evidence_hold"],["wrong_journal","read_hold"],["changed","changed_or_incomplete"],["scope_changed","scope_changed"]]){x=await run(mode);eq(x.r.status,status);eq(x.r.observed,false);eq(x.saves,0)}
+ x=await run("save_failed");eq(x.r.status,"observation_save_hold");eq(x.r.saved,false);eq(x.r.observed,true);eq(x.saves,1);
  x=await run("ok",{contractId,state:"not_registered"});eq(x.r.status,"not_registered");eq(x.calls.length,0);
  return assertions;
 }
