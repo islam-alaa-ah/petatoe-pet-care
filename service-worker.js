@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-212-return-confirmation-choice";
+const CACHE_VERSION = "petatoe-pwa-18-56-213-receipt-status";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
