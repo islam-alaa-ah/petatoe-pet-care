@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-21 الرياض | P10.04 — 18.56.200؛ تثبيت سجل رد الرصيد الخاص واختبار مرشح الاسترداد
+آخر تحديث: 2026-12-21 الرياض | P10.04 — Edge v61؛ دمج 18.56.201 ومراجعة رد الرصيد للقراءة فقط
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,17 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P10.04 — READ_ONLY_REFUND_REVIEW_INTEGRATED / EDGE_V61_DEPLOYED / UI_18.56.201_MERGED (2026-12-21)
+
+- استكمال من main 5dfc7c48a2ad406da80e577d00f2fec215d6d08a وفرع مرشح الاسترداد بعد انقطاع الاتصال. لم تُعد المراحل السابقة. دمج [PR #2](https://github.com/islam-alaa-ah/petatoe-pet-care/pull/2) ناجح في main [805ff871c48c141285e8b757c9f2c6d7fd271d56](https://github.com/islam-alaa-ah/petatoe-pet-care/commit/805ff871c48c141285e8b757c9f2c6d7fd271d56) من head 78fe50f144d0f5ba3d49234f692ec555b2165696؛ version.json=18.56.201/build185801، تحديث index.html وpwa.js وservice-worker.js والكاش. GitHub Pages للنشر الجديد غير مؤكد: الاستعلام عن push/workflow_dispatch/pull_request وcombined status لم يرجع تشغيلًا أو status. لا ادعاء نجاح نشر الواجهة أو اختبار متصفح مصادق عليه؛ آخر Pages مؤكد 18.56.200.
+- تم تنفيذ p10-account-refund-read-adapter.mjs وربطه بـ production-transport.mjs: GET OAuth فقط لمسح سندات الصرف في الفرع 1 مع pagination كاملة بحد 10 صفحات/1000 مستند ومطابقة المرجع محليًا دون الاعتماد على فلتر note/client. GET detail حسب معرف مثبت وjournals حسب expense/entity_id. رفض تجاوز الحدود أو التكرار أو اختلاف الفرع/القيد أو الرد غير المطابق، عدم اعتبار عدم الظهور إثبات عدم الصرف. جميع عمليات الاسترداد للمراجعة فقط.
+- p10-account-refund-review.mjs وindex.js: action contract_account_refund_audit، مدخلات action/contractId فقط، مصادقة الخادم ثم قراءة نطاق السجل الخاص من Supabase ثم مطابقة حسابي العميل والخزينة وإعادة قراءة المستند والقيد مرتين وإعادة فحص scope. لا كتابة أو claim أو انتقال حالة أو POST، لا إعادة إرسال أو حفظ تسوية مالية. contracts-workspace.mjs يضيف زر «مراجعة رد رصيد الحساب (قراءة فقط)» في التسويات ورسائل AR/EN مع حارس الجلسة/الشاشة. حالة not_registered واضحة عند عدم وجود سجل؛ لا إنشاء سجل تجريبي أو اعتماد تلقائي.
+- Supabase migration 20261221090437 p1004_account_refund_review_scope مثبتة. P10_REFUND_SCOPE_REAL_SCHEMA_ROLLBACK_PASS (no_persistent_objects=true قبل التثبيت) وP10_REFUND_SCOPE_INSTALL_VERIFY_PASS بعد التثبيت، رفض actor غير صالح وcontract غير موجود، anon/authenticated execute=false، service_role execute=true لدالة القراءة فقط مع شرط active super_admin وارتباط المراجعة والعقد والعميل. السجل الخاص وRLS وبوابة review_hold السابقة لم تتغير؛ لا صلاحية مباشرة للسجل ولا مسار تشغيل مالي جديد.
+- P10_REFUND_READ_ADAPTER_FIXTURE_PASS 44 assertions؛ P10_REFUND_REVIEW_FIXTURE_PASS 91 assertions؛ P10_ACCOUNT_REFUND_INTEGRATION_FIXTURE_PASS 319 assertions على نص الملفات الفعلية من الفرع في V8 باستخدام HTTP fixtures تشمل تعدد الصفحات، عدم وجود المرجع، التكرار، الفرع والقيد غير المطابقين، تغير المستند والنطاق. كل الطلبات GET؛ syntax check 5/5 للملفات المتأثرة. اختبارات محفوظة في scripts/p10-account-refund-*-fixture-test.mjs. لا ادعاء اختبار Node/CI/Browser/Live OAuth على عملية رد حقيقية.
+- نشر Edge daftra-execution v61 ACTIVE/JWT=true، 49 ملفًا، نسخة v60 الأصلية مطابقة لـmain في الملفين المعدلين، الحفاظ على 43 ملفًا آخر دون تغيير وإضافة 4 ملفات، imports مفقودة=0. بعد النشر تطابق 6/6 ملفات معدلة/جديدة مع GitHub. لا تعديل لـP09 أو إعدادات الوضع المالي.
+- التحقق الأخير من الإنتاج: refund_reviews=0، contracts=0، receipts=0، dispatches=0، booking_ready=true، financial_ready=false، dispatch_ready=false، invoice_ready=false، revision=6. لم تُرسل أموال أو تنشأ عقود أو فواتير أو سندات. قرار المستخدم سند الحساب فقط ثابت.
+- المرحلة التالية الفعلية: التحقق من نشر Pages 18.56.201؛ إثبات القراءة الرسمية للرصيد الائتماني النقدي SAR (لا يساوي رصيد الحساب المحاسبي أو حد الائتمان أو أرصدة العضوية)، إثبات OAuth لصرف حساب العميل وقيده وتأثيره على توزيع الرصيد. ثم انتقالات claim/recovery المصرح بها مع سجل دائم ومنع ازدواج الإرسال والتزامن مع القبض والفوترة، وقبول أول قبض وجلسة حقيقيين وتجديد دليل العميل قرب الاستخدام واختبار واجهة AR/EN Desktop/Mobile Light/Dark والتفعيل حسب الأدلة. لا فتح بوابات بناء على fixture. لا تزال P10.04 IN PROGRESS / FINANCIAL_ACCEPTANCE_HOLD؛ ليست CLOSED.
 
 ## P10.04 — PRIVATE_REFUND_LEDGER_INSTALLED / READ_ONLY_RECOVERY_CANDIDATE_TESTED (2026-12-21)
 
