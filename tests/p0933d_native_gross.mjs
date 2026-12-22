@@ -62,4 +62,26 @@ for(const [field,value] of Object.entries({currency:'USD',discount:'0.01',prepai
 for(const [field,value] of Object.entries({netUnit:'30.44',vat:'4.56',gross:'34.99',quantity:'2.00',baseQuantity:'2.00',taxRate:'0.00',productId:'244'})){
  eq(verifyNativeGrossXmlAmounts(inclusiveLines,{...xmlSample,lines:[xmlSample.lines[0],{...xmlSample.lines[1],[field]:value}]}).amountsMatch,false,field);
 }
+// Synthetic single-line fixture only. No issued document or dispatch authorization.
+const single35Lines = [line('259','35.00')];
+const single35Header = {id:'999999999999999',branch_id:'1',currency_code:'SAR',e_invoice_status:'Valid',summary_total:'35.00',summary_subtotal:'30.43478260869565',summary_discount:'0.00',adjustment_value:''};
+const single35Rows = [{invoice_id:single35Header.id,product_id:'259',quantity:'1',unit_price:'35.00',tax1:'1',tax2:null,subtotal:'35.00',summary_tax1:'4.565217391304348',calculated_discount:'0.00'}];
+const single35Taxes = [{invoice_id:single35Header.id,tax_id:'1',included:'1',value:'15.00',invoice_value:'4.565217391304348'}];
+const single35Journal = {receivableDebit:'35.00',salesCredit:'30.43478260869565',vatCredit:'4.565217391304348'};
+const single35Xml = {currency:'SAR',discount:'0.00',prepaid:'0.00',payableRounding:null,lineExtension:'30.43',net:'30.43',taxable:'30.43',vat:'4.57',categoryVat:'4.57',gross:'35.00',payable:'35.00',lines:[{productId:'259',quantity:'1',baseQuantity:'1',taxRate:'15.00',netUnit:'30.43',net:'30.43',vat:'4.57',gross:'35.00'}]};
+const read35 = (h=single35Header,r=single35Rows,t=single35Taxes,j=single35Journal)=>verifyNativeGrossEvidence(single35Lines,'0.00',h,r,t,j);
+const xml35 = x=>verifyNativeGrossXmlAmounts(single35Lines,x);
+eq([read35().amountsMatch,read35().journalAmountsMatch,read35().dispatchAllowed,read35().financialApproved],[true,true,false,false]);
+eq([xml35(single35Xml).amountsMatch,xml35(single35Xml).net,xml35(single35Xml).vat,xml35(single35Xml).gross,xml35(single35Xml).dispatchAllowed,xml35(single35Xml).financialApproved],[true,'30.43','4.57','35.00',false,false]);
+for(const wrong of ['34.99','35.01']){
+ eq(read35({...single35Header,summary_total:wrong}).amountsMatch,false);
+ eq(read35(single35Header,[{...single35Rows[0],unit_price:wrong}]).amountsMatch,false);
+ eq(read35(single35Header,single35Rows,single35Taxes,{...single35Journal,receivableDebit:wrong}).amountsMatch,false);
+ eq(xml35({...single35Xml,payable:wrong}).amountsMatch,false);
+}
+eq(read35(single35Header,single35Rows,single35Taxes,{...single35Journal,salesCredit:'30.43',vatCredit:'4.57'}).amountsMatch,false);
+eq(xml35({...single35Xml,vat:'4.56',categoryVat:'4.56'}).amountsMatch,false);
+eq(xml35({...single35Xml,payableRounding:'0.01'}).amountsMatch,false);
+eq(read35({...single35Header,e_invoice_status:'Invalid'}).amountsMatch,false);
+
 console.log('P0933D_NATIVE_GROSS_PASS '+checks);
