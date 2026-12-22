@@ -1,9 +1,9 @@
 // P09.31: linked-customer update planning. Whole Client readback contract,
 // confirmed against the account's 63-field GET shape. No partial PUT.
 import {buildCustomerContactFields} from "./customer-create-individual.mjs";
-import {normalizeCustomerPhone} from "./appointment-preflight.mjs";
+import {normalizeCustomerPhone,normalizeCustomerContactText} from "./appointment-preflight.mjs";
 const fields="CustomModel active_secondary_address address1 address2 birth_date bn1 bn1_label bn2 bn2_label branch_id building_no business_name category category_id city client_number country_code created credit_limit credit_period default_currency_code email extra_details first_name follow_up_status gender group_price_id id identifier_type is_government_entity is_offline language_code last_ip last_login last_name link map_location modified national_id notes original_site_id phone1 phone2 photo postal_code secondary_address1 secondary_address2 secondary_building_no secondary_city secondary_country_code secondary_follow_up_status secondary_name secondary_postal_code secondary_short_address secondary_state short_address site_id staff_id starting_balance state suspend timezone type".split(" ").sort();
-const norm=x=>typeof x==="string"?x.normalize("NFC").trim().replace(/\s+/gu," "):"";
+const norm=normalizeCustomerContactText;
 // A standalone Arabic district prefix is a display-only difference, not a change of address.
 const sameContact=(k,a,b,localDistrict)=>{
  const x=norm(a),y=norm(b);
@@ -45,7 +45,7 @@ export function sameLinkedClient(a,b){return canonical(a)===canonical(b)}
 // Never use this for pre-write concurrency/identity checks or meaningful data.
 const emptyReadback=Object.freeze({
  notes:"",last_login:"0000-00-00 00:00:00",last_ip:"",photo:"",
- birth_date:"0000-00-00",map_location:"",national_id:"",link:"",extra_details:"{}"
+ birth_date:"0000-00-00",map_location:"",national_id:"",link:"",extra_details:"{}",category:"",secondary_name:"",bn1:""
 });
 function sameUnchangedField(k,before,after){
  return canonical(before)===canonical(after)||

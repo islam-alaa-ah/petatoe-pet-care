@@ -39,14 +39,18 @@ export function reviewGrossDiscount(request,lines,visitLines,collection){
  }catch{return stop("DISCOUNT_INPUT_HOLD");}
 }
 
+export function normalizeCustomerContactText(value){
+ return typeof value==="string"?value.normalize("NFC").replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/gu,"").trim().replace(/\s+/gu," "):"";
+}
+
 export function normalizeCustomerPhone(value,loose=false){
  if(typeof value!=="string"||!value.trim())return "";
- let x=value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
+ let x=normalizeCustomerContactText(value).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
  x=loose?x.replace(/[^0-9]/g,""):x.replace(/[\s()-]/g,"");
  if(/^\+?9665\d{8}$/.test(x))return x.replace(/^\+/,"");
  if(/^009665\d{8}$/.test(x))return x.slice(2);
  if(/^05\d{8}$/.test(x))return "966"+x.slice(1);
- if(loose&&/^5\d{8}$/.test(x))return "966"+x;
+ if(/^5\d{8}$/.test(x))return "966"+x;
  return "";
 }
 
@@ -65,7 +69,7 @@ export function parseCustomerCoveragePage(body,page,per=100){
 
 export function reviewCustomerIdentity(local,linkedId,coverage){
  const result=(reason,extra={})=>({reason,searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0,...extra});
- const name=v=>typeof v==="string"?v.normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase():"";
+ const name=v=>normalizeCustomerContactText(v).toLowerCase();
  try{
   const a=normalizeCustomerPhone(local.phone),b=normalizeCustomerPhone(local.normalized_phone),secondary=normalizeCustomerPhone(local.secondary_phone),primary=a||b,identity=name(local.customer_name);
   if(!primary||!identity||a&&b&&a!==b||[[local.phone,a],[local.normalized_phone,b],[local.secondary_phone,secondary]].some(([raw,n])=>raw!=null&&String(raw).trim()&&!n)||linkedId!==null&&!/^[1-9]\d{0,14}$/.test(String(linkedId)))return result("LOCAL_IDENTITY_HOLD");

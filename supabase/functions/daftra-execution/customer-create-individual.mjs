@@ -1,21 +1,26 @@
 // P09.25D: explicit individual customer creation, one durable claim, never replay a POST.
-import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone} from './appointment-preflight.mjs';
+import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone,normalizeCustomerContactText} from './appointment-preflight.mjs';
 import {selectExactExistingCustomer,readStableCustomerCoverage} from './customer-match-link.mjs';
 
 export function buildCustomerContactFields(customer={}){
- const clean=(v,max=500)=>{if(v==null)return "";if(typeof v!=="string"||v.length>max)throw Error("CUSTOMER_CONTACT_HOLD");return v.trim()};
- const address=clean(customer.appointment_address)||clean(customer.customer_address),district=clean(customer.district),city=clean(customer.city),email=clean(customer.email,254);
+ const clean=(v,max=500)=>{if(v==null)return "";if(typeof v!=="string"||v.length>max)throw Error("CUSTOMER_CONTACT_HOLD");return normalizeCustomerContactText(v)};
+ const street=value=>/^(?:https?:\/\/|www\.)/iu.test(value)?"":value;
+ const address=street(clean(customer.appointment_address))||street(clean(customer.customer_address));
+ const district=clean(customer.district),city=clean(customer.city),email=clean(customer.email,254);
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("CUSTOMER_EMAIL_HOLD");
  const type=clean(customer.customer_type,100);
  if(type&&!["فرد","فردي","أفراد","individual","person","personal"].includes(type.toLowerCase()))throw Error("CUSTOMER_TYPE_HOLD");
  // Saudi address2 is the additional number, not a district. Preserve district in the textual address when it is not already present. Do not invent a building number or short address.
- const addressText=address&&district&&!address.includes(district)?address+" — "+district:address||district;
+ const districtWords=value=>value.replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/^حي\s+/u,"").replace(/[أإآٱ]/gu,"ا").toLowerCase();
+ const districtKey=districtWords(district);
+ const addressIncludesDistrict=Boolean(districtKey&&(" "+districtWords(address)+" ").includes(" "+districtKey+" "));
+ const addressText=address&&district&&!addressIncludesDistrict?address+" — "+district:address||district;
  if(addressText.length>500)throw Error("CUSTOMER_ADDRESS_HOLD");
  const out={};for(const [k,v] of Object.entries({address1:addressText,city,email}))if(v)out[k]=v;
  return out;
 }
 export function verifyCustomerContactFields(detail,expected){
- const canon=v=>typeof v==="string"?v.normalize("NFC").trim().replace(/\s+/gu," "):"";
+ const canon=normalizeCustomerContactText;
  return Boolean(detail)&&Object.entries(expected).every(([key,value])=>key==="email"?canon(detail[key]).toLowerCase()===canon(value).toLowerCase():canon(detail[key])===canon(value));
 }
 
