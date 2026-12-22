@@ -1,6 +1,6 @@
 {
-  "version": "18.56.218",
-  "build": 185818,
+  "version": "18.56.219",
+  "build": 185819,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
   "title": "صلاحيات التأكيد المحلي والتحصيل",
@@ -11,5 +11,5 @@
   "notesEn": [
     "Enforce scoped no-invoice confirmation and local receipt permissions; non-admin Daftra dispatch remains gated."
   ],
-  "cacheToken": "petatoe-pwa-18-56-218-local-confirmation"
+  "cacheToken": "petatoe-pwa-18-56-219-delegated-actions"
 }
