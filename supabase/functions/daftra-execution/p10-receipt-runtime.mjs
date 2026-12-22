@@ -103,7 +103,7 @@ export function createReceiptRuntimeHandler({authenticate,context,serviceDb,tran
     const reason=await receiptPreflight(ctx,transport,readRoutes);
     if(reason!=="P10_RECEIPT_PREFLIGHT_PASS")return reply("held",reason);
    }
-   const port=createReceiptDispatchPort(serviceDb);
+   const port=createReceiptDispatchPort(serviceDb,actor);
    let networkAttempted=false;
    const adapter={
     async recordClientPayment(p,claim){
