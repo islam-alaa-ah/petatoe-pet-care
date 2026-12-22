@@ -78,7 +78,7 @@ export function createLinkedCustomerUpdateHandler({authenticate,isAdmin,readScop
    if(plan.status==="UNCHANGED")return out("VERIFIED","CUSTOMER_UNCHANGED",{remoteWrites:0,changedFields:[]});
    // PUT is permitted only after two equal complete reads and a fresh scoped mode check.
    // Never automatically retry a failed or ambiguous PUT; compare the resulting record instead.
-   if(!modeOK(await readMode(token,a.request.id),body))return out("HOLD","MODE_CHANGED",{remoteWrites:0});
+   if(await isAdmin(actor)!==true||!sameLinkedClient(a,await readScope(body.requestNumber,actor))||!modeOK(await readMode(token,a.request.id),body))return out("HOLD","CUSTOMER_SCOPE_CHANGED",{remoteWrites:0});
    attempted=true;try{await putClientOnce(a.linkedId,plan.body)}catch{}
    const after=await readClient(a.linkedId);
    if(!verifyLinkedCustomerUpdate(before,after,plan))return out("RECOVERY_REQUIRED","CUSTOMER_UPDATE_RESULT_UNCONFIRMED",{remoteWrites:1});
