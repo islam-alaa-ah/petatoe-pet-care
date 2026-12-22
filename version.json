@@ -3,13 +3,15 @@
   "build": 185819,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "صلاحيات التأكيد المحلي والتحصيل",
-  "titleEn": "Scoped local confirmation and receipts",
+  "title": "تفويض إجراءات دفترة والمخزون حسب الصلاحيات",
+  "titleEn": "Scoped Daftra and warehouse actions",
   "notes": [
-    "اعتماد صلاحيات التأكيد بدون فاتورة والتحصيل المحلي ونطاق الموعد؛ إرسال دفترة لغير المدير ما زال مقيدًا."
+    "تفويض إصدار دفترة والتصحيح والتحصيل اللاحق حسب الصلاحية ومالك العملية؛ فصل أذونات المخزون وعرض العقود ضمن النطاق.",
+    "لا يشمل تفويض عمليات مستخدم آخر أو كامل إجراءات العقود؛ الاختبار المالي الفعلي لم يُنفذ."
   ],
   "notesEn": [
-    "Enforce scoped no-invoice confirmation and local receipt permissions; non-admin Daftra dispatch remains gated."
+    "Scoped Daftra issuance, corrections and later collections for the operation owner; separate warehouse actions and scoped contract overview.",
+    "Cross-actor operations and full contract workflows remain gated; live financial acceptance testing is pending."
   ],
   "cacheToken": "petatoe-pwa-18-56-219-delegated-actions"
 }
