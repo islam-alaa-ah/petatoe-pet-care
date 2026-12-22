@@ -29,6 +29,7 @@ try{
    window.PetatoeLocalization={effectiveLanguage:()=>lang};
    window.CustomerAuth={getState:()=>({user:{id:window.__actor},profile:{id:window.__actor,role:'super_admin'}})};
    window.CustomerPermissions={canAction:()=>true,currentRole:()=> 'super_admin'};
+   window.PermissionEngine={can:()=>true,canView:()=>true};
    window.InstallationsServiceSafe={
     requestEditDetail:async()=>structuredClone(detail),requestEditOptions:async()=>({serviceTypes:[{id:service,name:'Test service'}]}),
     completionQuantitySummary:async()=>[{requestServiceId:service,serviceName:'Test service',requestedQuantity:1,remainingQuantity:1,scheduledCurrentQuantity:1,executedQuantity:0,unitPrice:100}],
@@ -38,7 +39,8 @@ try{
     reviewDaftraIssueHandoff:async()=>({generalEligible:true,scopeReady:true,revision:6}),
     prepareDaftraIssuePilot:async()=>{window.__calls.push('prepare');return{id:visit}}
    };
-   window.customerSupabase={rpc:async(name)=>{
+   window.customerSupabase={rpc:async(name,args)=>{
+    if(name==='p10_contract_confirmation_policy')return {data:{request_id:args.p_request,kind:'ordinary'}};
     if(name==='daftra_p0931_confirmation_mode')return{data:{code:'P0931_CONFIRMATION_MODE',requested_mode:window.__mode==='simulation'?'simulation':'manual',selected_mode:window.__mode,controlled_enabled:window.__mode==='controlled',revision:6,controlled_generation:3,dispatchAllowed:false}};
     if(name==='daftra_p0931_confirmation_receipts')return{data:{code:'P0931_CONFIRMATION_RECEIPTS',state:'uncollected',rows:[],total:'0.00',dispatchAllowed:false}};
     throw Error('unexpected rpc '+name)
