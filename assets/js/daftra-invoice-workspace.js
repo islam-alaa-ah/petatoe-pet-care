@@ -27,7 +27,7 @@
   clientCheck:['مراجعة العميل','Customer review'],duplicateCheck:['مراجعة التكرار','Duplicate review']
  });
  Object.assign(words,{
-  completed:['الفواتير المكتملة','Completed invoices'],emptyCompleted:['لا توجد فواتير مكتملة مرتبطة بحسابك.','No completed invoices are linked to your account.'],
+  completed:['الفواتير المكتملة','Completed invoices'],emptyCompleted:['لا توجد فواتير مكتملة ضمن نطاق صلاحياتك.','No completed invoices are within your permitted scope.'],
   audit:['التحقق من الفاتورة والتحصيل والقيود','Audit invoice, payment and journals'],recover:['مراجعة نتيجة إرسال غير مؤكدة','Review uncertain delivery'],planPreview:['معاينة الخطة المالية','Preview financial plan'],issueStatus:['حالة طلب الإصدار','Issue request status'],
   checking:['جارٍ التحقق…','Checking…'],held:['توقف الفحص الآمن. لا توجد صلاحية للإرسال.','Safe review stopped. Dispatch is not authorized.'],
   statusOK:['تمت قراءة الحالة من الخادم','Server status read'],planOK:['مطابقة شكل الخطة المالية — لم يتم إرسال فاتورة','Financial plan shape matched — no invoice sent'],
@@ -51,7 +51,7 @@
  let handoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
  const autoRecoverySeen=new Set();
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
- const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean'));
+ const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean')&&(r.canExecute===undefined||typeof r.canExecute==='boolean'));
  const valid=d=>d?.code==='P0914_INVOICE_WORKSPACE'&&['manual','simulation','live'].includes(d.mode)&&Number.isSafeInteger(d.revision)&&d.dispatchAllowed===false&&Array.isArray(d.queue)&&d.queue.length<=50&&d.queue.every(r=>safeRow(r,'queue'))&&Array.isArray(d.preview)&&d.preview.length<=50&&d.preview.every(r=>safeRow(r,'preview'))&&Array.isArray(d.completed)&&d.completed.length<=50&&d.completed.every(r=>safeRow(r,'completed'));
  const current=(id,n)=>active&&owner===id&&id===actor()&&seq===n&&can()&&online();
  function confirmAction(message){
@@ -231,7 +231,7 @@
  function exactReturnMatch(data,x){
   if(data?.code!=='P0914_RETURN_ROWS'||data.dispatchAllowed!==false||data.revision!==x.revision||!Array.isArray(data.completed)||data.completed.length!==1)return null;
   const r=data.completed[0];
-  return safeRow(r,'completed')&&r.localInvoiceId===x.localInvoiceId&&r.issueId===x.issueId&&r.requestNumber===x.requestNumber&&r.verifiedNumber===x.verifiedNumber&&r.executionState==='complete'&&['nonstock','review_required'].includes(r.stockReturnState)?r:null;
+  return safeRow(r,'completed')&&r.canExecute===true&&r.localInvoiceId===x.localInvoiceId&&r.issueId===x.issueId&&r.requestNumber===x.requestNumber&&r.verifiedNumber===x.verifiedNumber&&r.executionState==='complete'&&['nonstock','review_required'].includes(r.stockReturnState)?r:null;
  }
  async function openExactReturn(x){
   const who=owner,n=seq;
@@ -243,7 +243,7 @@
    const r=!error&&exactReturnMatch(data,x);
    busy=false;
    if(!r){render();root()?.append(el('p',document.documentElement.lang?.startsWith('en')?'Verified return link is unavailable.':'تعذر التحقق من رابط المرتجع.','daftra-foundation-warning'));return;}
-   model={...model,completed:[{...r,canExecute:true},...model.completed.filter(z=>z.issueId!==r.issueId)].slice(0,50)};
+   model={...model,completed:[r,...model.completed.filter(z=>z.issueId!==r.issueId)].slice(0,50)};
    focusIssue=r.issueId;query='';tab='completed';render();openReview(r,null);schedulePoll(0);
   }catch{if(current(who,n)){busy=false;render();root()?.append(el('p',t('failed'),'daftra-foundation-warning'));}}
   finally{if(current(who,n)&&busy){busy=false;render();}}
