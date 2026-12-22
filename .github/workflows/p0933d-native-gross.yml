@@ -1,0 +1,17 @@
+name: P09.33D native gross contract verification
+on:
+  push:
+    branches: [p0933d-native-gross-contract]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/p0933d_native_gross.mjs && node tests/p0933d_financial_math.cjs && node tests/p0933_shared_handoff.cjs && node tests/p0933c_cash_confirmation.cjs
