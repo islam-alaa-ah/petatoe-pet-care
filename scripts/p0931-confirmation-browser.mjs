@@ -19,7 +19,7 @@ try{
   await context.route('**/*',r=>r.abort());
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.setContent('<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body data-theme="'+theme+'">'+dialog+'</body></html>');
+  await page.route('https://petatoe-fixture.invalid/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body data-theme="'+theme+'">'+dialog+'</body></html>'}));await page.goto('https://petatoe-fixture.invalid/');assert.equal(await page.evaluate(()=>typeof crypto.randomUUID),'function');
   await page.addStyleTag({content:css});
   await page.evaluate(({lang})=>{
    const id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',visit='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',service='cccccccc-cccc-cccc-cccc-cccccccccccc';
