@@ -29,6 +29,7 @@ try{
    window.PetatoeLocalization={effectiveLanguage:()=>lang};
    window.CustomerAuth={getState:()=>({user:{id:window.__actor},profile:{id:window.__actor,role:'super_admin'}})};
    window.CustomerPermissions={canAction:()=>true,currentRole:()=> 'super_admin'};
+   window.PermissionEngine={can:()=>true,canView:()=>true};
    window.InstallationsServiceSafe={
     requestEditDetail:async()=>structuredClone(detail),requestEditOptions:async()=>({serviceTypes:[{id:service,name:'Test service'}]}),
     completionQuantitySummary:async()=>[{requestServiceId:service,serviceName:'Test service',requestedQuantity:1,remainingQuantity:1,scheduledCurrentQuantity:1,executedQuantity:0,unitPrice:100}],
@@ -36,9 +37,11 @@ try{
     saveCompletionWorkspace:async()=>{window.__calls.push('save')},
     confirmActualQuantitiesAndInvoice:async p=>{if(!p.withoutInvoice||p.invoiceNumber)throw Error('unexpected invoice');window.__calls.push('local')},
     reviewDaftraIssueHandoff:async()=>({generalEligible:true,scopeReady:true,revision:6}),
-    prepareDaftraIssuePilot:async()=>{window.__calls.push('prepare');return{id:visit}}
+    waitDaftraIssueReadiness:async(payload,options)=>{if(payload.id!==id||payload.visitId!==visit||options.revision!==6||!options.isCurrent())throw Error('unexpected readiness scope');await options.checkMode();window.__calls.push('readiness');return{generalEligible:true,scopeReady:true,revision:6}},
+    prepareDaftraIssuePilot:async(payload)=>{if(payload.review?.revision!==6||!payload.authorizationRetry?.isCurrent())throw Error('unexpected preparation scope');await payload.authorizationRetry.checkMode();window.__calls.push('prepare');return{id:visit}}
    };
-   window.customerSupabase={rpc:async(name)=>{
+   window.customerSupabase={rpc:async(name,args)=>{
+    if(name==='p10_contract_confirmation_policy')return {data:{request_id:args.p_request,kind:'ordinary'}};
     if(name==='daftra_p0931_confirmation_mode')return{data:{code:'P0931_CONFIRMATION_MODE',requested_mode:window.__mode==='simulation'?'simulation':'manual',selected_mode:window.__mode,controlled_enabled:window.__mode==='controlled',revision:6,controlled_generation:3,dispatchAllowed:false}};
     if(name==='daftra_p0931_confirmation_receipts')return{data:{code:'P0931_CONFIRMATION_RECEIPTS',state:'uncollected',rows:[],total:'0.00',dispatchAllowed:false}};
     throw Error('unexpected rpc '+name)
@@ -73,6 +76,8 @@ try{
    if(route==='invoice')assert.equal(status.invoiceNumber,'TEST-INVOICE');
    const calls=await page.evaluate(()=>window.__calls.splice(0));
    assert.equal(calls.filter(x=>x==='issue').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='readiness').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='prepare').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='customer_update_linked').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='local').length,route==='no'?1:0);
    await close();checks++;

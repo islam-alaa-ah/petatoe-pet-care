@@ -1,0 +1,22 @@
+name: P09.33 isolated stability verification
+on:
+  push:
+    branches: [p0933b-contract-stability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/p0933_sales_freshness.cjs && node tests/p0932h_approval_renewal_ui.cjs
+      - run: node scripts/p10-contract-balance-fixture-test.mjs && node scripts/p10-receipt-accounting-fixture-test.mjs && node scripts/p10-pooled-credit-fixture-test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/p0933b-contract-browser.mjs
+      - run: node scripts/p0931-confirmation-browser.mjs
