@@ -94,10 +94,10 @@
  }
  function paintProgress(){const r=rowById(focusIssue);if(!r)return;for(const node of root()?.querySelectorAll('.diw-flow')||[])if(node.dataset.issueId===r.issueId)updateTimeline(node,r);}
  function stopPoll(){if(pollTimer!==null)clearTimeout(pollTimer);pollTimer=null;}
- function schedulePoll(ms=1800){stopPoll();if(!active||!canExecute()||!online()||!focusIssue)return;pollTimer=setTimeout(()=>{pollTimer=null;void poll();},ms);}
+ function schedulePoll(ms=1800){stopPoll();if(!active||!canRow(rowById(focusIssue))||!online()||!focusIssue)return;pollTimer=setTimeout(()=>{pollTimer=null;void poll();},ms);}
  async function readWorkspace(){const {data,error}=await window.customerSupabase.rpc('daftra_p0914_workspace');if(error||!valid(data))throw Error('WORKSPACE_INVALID');return data;}
  async function poll(){
-  if(pollBusy||!active||!canExecute()||!online()||!focusIssue||busy){schedulePoll();return;}
+  if(pollBusy||!active||!canRow(rowById(focusIssue))||!online()||!focusIssue||busy){schedulePoll();return;}
   const id=focusIssue,who=owner,n=seq;pollBusy=true;
   try{
    const [{data,error},fresh]=await Promise.all([window.customerSupabase.rpc('daftra_p0922_progress_read',{p_issue:id}),readWorkspace()]);
@@ -137,7 +137,7 @@
  }
  // One explicitly authorized issue; one proven pre-send authorization retry, or recovery without resend.
  async function runFinancial(id,revision,action){
-  if(run||inlineRun||!active||!canExecute()||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
+  if(run||inlineRun||!active||!canRow(rowById(id))||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
   const r=rowById(id);if(!canRow(r)||r.status!=='awaiting_issue'||(action==='issue'?!(issueReady(model,r)||renewalPending(model,r)):!recoverable(r)))return;
   const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&canExecute()&&online();
@@ -257,7 +257,7 @@
    tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();
    if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else schedulePoll(0);return;
   }
-  if(!focusIssue||!rowById(focusIssue)){focusIssue=model.queue[0]?.issueId||model.completed[0]?.issueId||null;progress=null;if(focusIssue&&model.queue.length===0&&tab==='queue')tab='completed';render();}
+  if(!focusIssue||!canRow(rowById(focusIssue))){focusIssue=model.queue.find(canRow)?.issueId||model.completed.find(canRow)?.issueId||null;progress=null;if(focusIssue&&model.queue.length===0&&tab==='queue')tab='completed';render();}
   schedulePoll(0);
  }
  function closeReview(){const d=reviewDialog;reviewDialog=null;if(d?.open)d.close();d?.remove();}
