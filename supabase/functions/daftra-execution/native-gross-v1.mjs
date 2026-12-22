@@ -21,7 +21,7 @@ export function nativeGrossAmounts(lines,discountAmount="0.00"){
  const f=g-d,b=g||1n,n=(f*100n+57n)/115n;
  return {basis:GROSS_NATIVE_BASIS,taxRate:"15.00",taxIncluded:true,dispatchAllowed:false,financialApproved:false,
  grossBeforeDiscount:dec(g),discount:dec(d),gross:dec(f),net:dec(n),vat:dec(f-n),
- raw:{netBeforeDiscount:ratio(g,115n),net:ratio(f,115n),vat:ratio(f*15n,11500n)},
+ raw:{netBeforeDiscount:ratio(g,115n),daftraHeaderSubtotal:ratio(f*100n+d*115n,11500n),net:ratio(f,115n),vat:ratio(f*15n,11500n)},
  lines:items.map(l=>({productId:l.productId,quantity:l.quantity,grossUnit:dec(l.unit),raw:{
  grossBeforeDiscount:ratio(l.gross,100n),discount:ratio(l.gross*d,b*100n),gross:ratio(l.gross*f,b*100n),net:ratio(l.gross*f,b*115n),vat:ratio(l.gross*f*15n,b*11500n)}}))};
 }
@@ -43,7 +43,9 @@ export function verifyNativeGrossEvidence(lines,discountAmount,h,rows,taxes,jour
  const fail=reason=>({amountsMatch:false,reason,dispatchAllowed:false,financialApproved:false});
  try{
   const p=nativeGrossAmounts(lines,discountAmount);
-  if(!h||!id(String(h.id))||h.e_invoice_status!=="Valid"||String(h.branch_id)!=="1"||h.currency_code!=="SAR"||!(h.adjustment_value===null||h.adjustment_value===""||exact(h.adjustment_value,"0.00"))||!exact(h.summary_total,p.gross)||!matches(h.summary_discount,ratio(cents(p.discount),100n))||!matches(h.summary_subtotal,p.raw.netBeforeDiscount))return fail("GROSS_NATIVE_HEADER");
+  // Daftra observed header subtotal = net after discount + gross discount.
+  // Keep true pre-discount net separate; this is not a tax-base change.
+  if(!h||!id(String(h.id))||h.e_invoice_status!=="Valid"||String(h.branch_id)!=="1"||h.currency_code!=="SAR"||!(h.adjustment_value===null||h.adjustment_value===""||exact(h.adjustment_value,"0.00"))||!exact(h.summary_total,p.gross)||!matches(h.summary_discount,ratio(cents(p.discount),100n))||!matches(h.summary_subtotal,p.raw.daftraHeaderSubtotal))return fail("GROSS_NATIVE_HEADER");
   if(!Array.isArray(taxes)||taxes.length!==1||String(taxes[0].invoice_id)!==String(h.id)||String(taxes[0].tax_id)!=="1"||String(taxes[0].included)!=="1"||!exact(taxes[0].value,"15.00")||!matches(taxes[0].invoice_value,p.raw.vat))return fail("GROSS_NATIVE_TAX");
   if(!Array.isArray(rows)||rows.length!==p.lines.length)return fail("GROSS_NATIVE_ROWS");
   for(const l of p.lines){

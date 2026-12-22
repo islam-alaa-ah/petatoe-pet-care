@@ -1,7 +1,7 @@
 name: P09.33D native gross contract verification
 on:
   push:
-    branches: [p0933d-native-gross-contract]
+    branches: [p0933d-native-gross-contract, p0933d-native-discount-readback]
   workflow_dispatch:
 permissions:
   contents: read
