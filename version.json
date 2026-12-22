@@ -1,19 +1,17 @@
 {
-  "version": "18.56.226",
-  "build": 185826,
+  "version": "18.56.227",
+  "build": 185827,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "استقرار التأكيد النقدي والتحقق من التحصيل",
-  "titleEn": "Cash confirmation stability",
+  "title": "توحيد حساب الإجماليات بالهللة",
+  "titleEn": "Exact minor-unit financial totals",
   "notes": [
-    "التحقق المالي مباشرة من الخادم.",
-    "حفظ الإجمالي المعدل قبل تصحيح دفعة قديمة.",
-    "توزيع فرق التقريب في التأكيد بدون فاتورة فقط بشرط تطابق الإجمالي."
+    "توحيد حساب الأسعار والضريبة والخصم في إنشاء الموعد وتأكيده والفواتير الداخلية.",
+    "لا تغيير لدقة تخزين الأسعار أو منطق الفوترة المالية القائم."
   ],
   "notesEn": [
-    "Uncached financial readback.",
-    "Save edited total before correcting an existing receipt.",
-    "Bounded rounding only without invoice and with exact overall total."
+    "Shared exact-cent pricing, VAT and discounts in appointment creation, confirmation and internal invoice forms.",
+    "No change to stored price precision or financial dispatch rules."
   ],
-  "cacheToken": "petatoe-pwa-18-56-226-cash-confirmation"
+  "cacheToken": "petatoe-pwa-18-56-227-financial-math"
 }

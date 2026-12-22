@@ -59,6 +59,7 @@ try{
    }}};
    window.DaftraInvoiceWorkspace={confirm:async()=>true,runInline:async()=>{window.__calls.push('issue');return{state:'complete',stage:7,invoiceNumber:'TEST-INVOICE'}}};
   },{lang});
+  await page.addScriptTag({content:fs.readFileSync('assets/js/financial-math.js','utf8')});
   await page.addScriptTag({content:testSource});
   const close=()=>page.evaluate(()=>{document.querySelector('#installationQuantityConfirmationDialog').close();window.__fixture.reset()});
   const open=mode=>page.evaluate(async m=>{window.__mode=m;await window.__fixture.open(window.__record)},mode);
