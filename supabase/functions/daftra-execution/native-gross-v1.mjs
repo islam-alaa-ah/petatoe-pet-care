@@ -58,3 +58,48 @@ export function verifyNativeGrossEvidence(lines,discountAmount,h,rows,taxes,jour
   return {amountsMatch:true,reason:"GROSS_NATIVE_AMOUNT_EVIDENCE_MATCH",journalAmountsMatch:journal!==undefined,dispatchAllowed:false,financialApproved:false};
  }catch{return fail("GROSS_NATIVE_INVALID");}
 }
+
+// The undiscounted XML sample rounds each line before aggregating the document.
+// API and journal amounts are verified separately against unrounded fractions.
+export function verifyNativeGrossXmlAmounts(lines, xml) {
+  const result = (amountsMatch, reason, totals = {}) => ({
+    amountsMatch, reason, ...totals, dispatchAllowed: false, financialApproved: false
+  });
+  try {
+    const plan = nativeGrossAmounts(lines);
+    if (!xml || xml.currency !== "SAR" || !Array.isArray(xml.lines) || xml.lines.length !== plan.lines.length ||
+        !exact(xml.discount, "0.00") || !exact(xml.prepaid, "0.00") ||
+        !(xml.payableRounding === null || exact(xml.payableRounding, "0.00"))) {
+      return result(false, "GROSS_NATIVE_XML_SCOPE");
+    }
+
+    const netOf = gross => (gross * 100n + 57n) / 115n;
+    let net = 0n;
+    let vat = 0n;
+    for (const line of plan.lines) {
+      const rows = xml.lines.filter(row => row.productId === line.productId);
+      const row = rows[0];
+      const unitGross = cents(line.grossUnit);
+      const lineGross = unitGross * BigInt(line.quantity);
+      const lineNet = netOf(lineGross);
+      const lineVat = lineGross - lineNet;
+      if (rows.length !== 1 || !exact(row.quantity, dec(BigInt(line.quantity) * 100n)) ||
+          !exact(row.baseQuantity, "1.00") || !exact(row.taxRate, "15.00") ||
+          !exact(row.netUnit, dec(netOf(unitGross))) || !exact(row.net, dec(lineNet)) ||
+          !exact(row.vat, dec(lineVat)) || !exact(row.gross, dec(lineGross))) {
+        return result(false, "GROSS_NATIVE_XML_LINE");
+      }
+      net += lineNet;
+      vat += lineVat;
+    }
+
+    if (![xml.lineExtension, xml.net, xml.taxable].every(value => exact(value, dec(net))) ||
+        ![xml.vat, xml.categoryVat].every(value => exact(value, dec(vat))) ||
+        ![xml.gross, xml.payable].every(value => exact(value, plan.gross))) {
+      return result(false, "GROSS_NATIVE_XML_TOTAL");
+    }
+    return result(true, "GROSS_NATIVE_XML_AMOUNT_EVIDENCE_MATCH", {net: dec(net), vat: dec(vat), gross: plan.gross});
+  } catch {
+    return result(false, "GROSS_NATIVE_XML_INVALID");
+  }
+}

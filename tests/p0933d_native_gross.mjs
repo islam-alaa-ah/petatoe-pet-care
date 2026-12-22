@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {nativeGrossAmounts,verifyNativeGrossEvidence} from '../supabase/functions/daftra-execution/native-gross-v1.mjs';
+import {nativeGrossAmounts,verifyNativeGrossEvidence,verifyNativeGrossXmlAmounts} from '../supabase/functions/daftra-execution/native-gross-v1.mjs';
 let checks=0;const eq=(a,b,msg)=>{assert.deepEqual(a,b,msg);checks++};
 const line=(productId,grossUnit,quantity=1)=>({productId,grossUnit,quantity});
 const ratio=r=>Number(r.numerator)/Number(r.denominator);
@@ -42,4 +42,24 @@ eq(nativeGrossAmounts([line('1','35')]).gross,'35.00');eq(nativeGrossAmounts([li
 eq(nativeGrossAmounts([line('1','0')]).gross,'0.00');eq(nativeGrossAmounts([line('1','35')],'35').gross,'0.00');
 for(const bad of [[],[line('1','-1')],[line('1','35.001')],[line('1','35',0)],[line('1','35',1.5)],[line('1','35'),line('1','10')],[line('1','10000000.01')]]){assert.throws(()=>nativeGrossAmounts(bad));checks++}
 assert.throws(()=>nativeGrossAmounts([line('1','35')],'35.01'));checks++;
+// Monetary fields only, transcribed from the observed undiscounted XML sample.
+const inclusiveLines = [line('244','202'),line('259','35')];
+const xmlSample = {
+ currency:'SAR', discount:'0.00', prepaid:'0.00', payableRounding:null,
+ lineExtension:'206.08', net:'206.08', taxable:'206.08', vat:'30.92', categoryVat:'30.92', gross:'237.00', payable:'237.00',
+ lines:[
+  {productId:'244',quantity:'1.00',baseQuantity:'1.00',taxRate:'15.00',netUnit:'175.65',net:'175.65',vat:'26.35',gross:'202.00'},
+  {productId:'259',quantity:'1.00',baseQuantity:'1.00',taxRate:'15.00',netUnit:'30.43',net:'30.43',vat:'4.57',gross:'35.00'}
+ ]
+};
+const aggregateView = nativeGrossAmounts(inclusiveLines);
+eq([aggregateView.net,aggregateView.vat,aggregateView.gross],['206.09','30.91','237.00']);
+const xmlView = verifyNativeGrossXmlAmounts(inclusiveLines,xmlSample);
+eq([xmlView.amountsMatch,xmlView.net,xmlView.vat,xmlView.gross,xmlView.dispatchAllowed,xmlView.financialApproved],[true,'206.08','30.92','237.00',false,false]);
+for(const [field,value] of Object.entries({currency:'USD',discount:'0.01',prepaid:'1.00',payableRounding:'0.01',payable:'236.99',vat:'30.91',categoryVat:'30.91',taxable:'206.09',lineExtension:'206.09'})){
+ eq(verifyNativeGrossXmlAmounts(inclusiveLines,{...xmlSample,[field]:value}).amountsMatch,false,field);
+}
+for(const [field,value] of Object.entries({netUnit:'30.44',vat:'4.56',gross:'34.99',quantity:'2.00',baseQuantity:'2.00',taxRate:'0.00',productId:'244'})){
+ eq(verifyNativeGrossXmlAmounts(inclusiveLines,{...xmlSample,lines:[xmlSample.lines[0],{...xmlSample.lines[1],[field]:value}]}).amountsMatch,false,field);
+}
 console.log('P0933D_NATIVE_GROSS_PASS '+checks);
