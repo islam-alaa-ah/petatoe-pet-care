@@ -10,7 +10,7 @@ const css=[...html.matchAll(/<link\b[^>]*href="(assets\/css\/[^"?]+)(?:\?[^"]*)?
 const path='assets/js/installation-completion.js';
 const source=fs.readFileSync(path,'utf8');
 assert.match(source,/\}\)\(\);\s*$/);
-const testSource=source.replace(/\}\)\(\);\s*$/, 'window.__fixture={open:openQuantityConfirmation,reset:p0931Reset,paint:()=>p0931&&p0931Paint(p0931),get:()=>p0931};})();');
+const testSource=source.replace(/\}\)\(\);\s*$/, '$("installationQuantityDiscountAmount").addEventListener("input",syncConfirmationDiscount);window.__fixture={open:openQuantityConfirmation,reset:p0931Reset,paint:()=>p0931&&p0931Paint(p0931),get:()=>p0931};})();');
 const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.PETATOE_CHROMIUM?{executablePath:process.env.PETATOE_CHROMIUM}:{})});
 let checks=0;
 try{
@@ -116,6 +116,15 @@ try{
    assert.equal(await input.inputValue(),'35.006');
    assert.equal(await input.getAttribute('aria-invalid'),'false');
    assert.match(await total.textContent(),/35[.,]01/);
+   const discount=page.locator('#installationQuantityDiscountAmount');
+   await discount.fill('0.005');
+   assert.equal(await discount.getAttribute('aria-invalid'),'true');
+   assert.equal(await total.textContent(),'—');
+   await next.click();
+   assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'2');
+   await discount.fill('٠٫٠١');
+   assert.equal(await discount.inputValue(),'0.01');
+   assert.match(await total.textContent(),/35[.,]00/);
    await next.click();
    assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'3');
    const calls=await page.evaluate(()=>window.__calls.splice(0));
