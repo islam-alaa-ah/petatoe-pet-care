@@ -1,17 +1,17 @@
 {
-  "version": "18.56.228",
-  "build": 185828,
+  "version": "18.56.229",
+  "build": 185829,
   "forceUpdate": false,
-  "releaseDate": "2026-12-22",
-  "title": "توحيد الحسابات المالية الدقيقة",
-  "titleEn": "Exact financial totals",
+  "releaseDate": "2026-12-23",
+  "title": "تعديل المبالغ في تأكيد الموعد",
+  "titleEn": "Appointment price editing",
   "notes": [
-    "توحيد حساب الإجماليات والضريبة والخصم بالهللة في المواعيد والفواتير الداخلية.",
-    "لا تغيير لدقة تخزين الأسعار أو ضوابط الفوترة والتحصيل."
+    "عرض بدائل الأسعار القابلة للحفظ عند وجود فرق تقريب.",
+    "تطابق الإجمالي المعروض مع الأسعار المعتمدة قبل حفظ التحصيل."
   ],
   "notesEn": [
-    "Exact cent-based totals across appointments and internal invoices.",
-    "Existing storage precision and financial guards retained."
+    "Show supported price choices when an entered amount cannot be saved exactly.",
+    "Show the confirmed total only after the price entry is valid."
   ],
-  "cacheToken": "petatoe-pwa-18-56-228-financial-math"
+  "cacheToken": "petatoe-pwa-18-56-229-price-edit"
 }

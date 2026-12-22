@@ -10,8 +10,8 @@ const css=[...html.matchAll(/<link\b[^>]*href="(assets\/css\/[^"?]+)(?:\?[^"]*)?
 const path='assets/js/installation-completion.js';
 const source=fs.readFileSync(path,'utf8');
 assert.match(source,/\}\)\(\);\s*$/);
-const testSource=source.replace(/\}\)\(\);\s*$/, 'window.__fixture={open:openQuantityConfirmation,reset:p0931Reset,paint:()=>p0931&&p0931Paint(p0931),get:()=>p0931};})();');
-const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const testSource=source.replace(/\}\)\(\);\s*$/, '$("installationQuantityDiscountAmount").addEventListener("input",syncConfirmationDiscount);window.__fixture={open:openQuantityConfirmation,reset:p0931Reset,paint:()=>p0931&&p0931Paint(p0931),get:()=>p0931};})();');
+const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.PETATOE_CHROMIUM?{executablePath:process.env.PETATOE_CHROMIUM}:{})});
 let checks=0;
 try{
  for(const [lang,theme,width] of [['ar','light',1440],['en','dark',1440],['ar','dark',390],['en','light',390]]){
@@ -88,6 +88,47 @@ try{
    assert.equal(calls.filter(x=>x==='prepare').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='customer_update_linked').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='local').length,route==='no'?1:0);
+   await close();checks++;
+  }
+  for(const route of ['no','invoice']){
+   await open('controlled');
+   const next=page.locator('.p0931-nav').nth(1);
+   await page.locator('.p0931-choice').nth(route==='invoice'?0:1).click();
+   await page.waitForFunction(()=>!document.querySelectorAll('.p0931-nav')[1].disabled);
+   await next.click();
+   const input=page.locator('.p0931-gross-input');
+   const total=page.locator('#installationQuantityFinalAmount');
+   await input.fill('35,00');
+   assert.equal(await input.inputValue(),'35.00');
+   assert.equal(await input.getAttribute('aria-invalid'),'true');
+   assert.equal(await total.textContent(),'—');
+   assert.equal(await page.locator('.p0931-gross-output').textContent(),'—');
+   await next.click();
+   assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'2');
+   assert.equal(await page.locator('.p0933-apply-price').count(),2);
+   await input.fill('-35');
+   assert.equal(await input.inputValue(),'-35');
+   assert.equal(await total.textContent(),'—');
+   assert.equal(await page.locator('.p0933-apply-price').count(),0);
+   await input.fill('٣٥٫٠٠');
+   assert.equal(await input.inputValue(),'35.00');
+   await page.locator('.p0933-apply-price').last().click();
+   assert.equal(await input.inputValue(),'35.006');
+   assert.equal(await input.getAttribute('aria-invalid'),'false');
+   assert.match(await total.textContent(),/35[.,]01/);
+   const discount=page.locator('#installationQuantityDiscountAmount');
+   await discount.fill('0.005');
+   assert.equal(await discount.getAttribute('aria-invalid'),'true');
+   assert.equal(await total.textContent(),'—');
+   await next.click();
+   assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'2');
+   await discount.fill('٠٫٠١');
+   assert.equal(await discount.inputValue(),'0.01');
+   assert.match(await total.textContent(),/35[.,]00/);
+   await next.click();
+   assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'3');
+   const calls=await page.evaluate(()=>window.__calls.splice(0));
+   assert.equal(calls.some(x=>['save','append','issue','local'].includes(x)),false);
    await close();checks++;
   }
   // Reproduce 202 + 249 cash on a 451 edited appointment with no Daftra invoice.
