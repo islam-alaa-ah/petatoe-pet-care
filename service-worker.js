@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-223-automatic-approval-renewal";
+const CACHE_VERSION = "petatoe-pwa-18-56-224-sales-freshness";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;

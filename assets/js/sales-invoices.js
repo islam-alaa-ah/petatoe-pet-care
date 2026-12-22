@@ -196,7 +196,7 @@
     });
     for(const event of ["petatoe-sales-financial-changed","petatoe-refund-released"])window.addEventListener(event,e=>{void financialChanged(e);});
     for(const event of ["customer-auth-ready","kyum-navigation-permissions-applied"])window.addEventListener(event,()=>{
-      if(listOwner!==readOwner()||!canRead()){resetList();$("salesInvoiceEditDialog")?.close();$("manualSalesInvoiceDialog")?.close();}
+      if(event==="kyum-navigation-permissions-applied"||listOwner!==readOwner()||!canRead()){resetList();$("salesInvoiceEditDialog")?.close();$("manualSalesInvoiceDialog")?.close();}
       if(canRead()&&listVisible())void load(true);
     });
     window.addEventListener("petatoe-language-changed",()=>{window.PetatoeLocalization?.applyStatic?.(document);render();if($("manualSalesInvoiceDialog")?.open){renderManualCustomerResults();syncManualReferenceOptions();calculateManualTotals()}if($("salesInvoiceEditDialog")?.open&&editingWorkspace){renderEditAttachments();calculateEditServices()}});

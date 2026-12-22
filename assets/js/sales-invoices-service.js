@@ -90,7 +90,8 @@
 
   async function makeContext(kind,action,parts=[]){
     requireAction(action);
-    await cacheBarrier;
+    // A second invalidation may be queued while the first barrier is draining.
+    for(;;){const barrier=cacheBarrier;await barrier;if(barrier===cacheBarrier)break;}
     const epoch=cacheEpoch;
     const ns=await namespace();
     const scope=await resolveScope();
@@ -197,6 +198,7 @@
     const cached=await readCached(context);
     assertEpoch(context);
     window.PetatoeReadBatch.assertOwner(owner,context.namespace);
+    if(context.permissionHash!==permissionFingerprint(action))throw invalidated();
     if(cached&&(!force||navigator.onLine===false)){
       setReadStatus(kind,"cache",cached.metadata||null,Boolean(cached.stale));
       if(navigator.onLine!==false)fetchAndPersist(kind,context,fetcher,{emit:true}).catch(error=>{console.warn(`Sales invoices ${kind} background refresh skipped:`,error);window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);});

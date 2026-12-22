@@ -1,17 +1,17 @@
 {
-  "version": "18.56.223",
-  "build": 185823,
+  "version": "18.56.224",
+  "build": 185824,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "تجديد اعتماد الفواتير تلقائيًا لجميع المستخدمين المؤهلين",
-  "titleEn": "Automatic scoped invoice approval renewal",
+  "title": "استقرار تحديث المبيعات والتحصيل بعد العمليات المالية",
+  "titleEn": "Sales and collection data freshness",
   "notes": [
-    "تجديد اعتماد الطلب غير المرسل دون اشتراط بقاء منشئه نشطًا، مع الحفاظ على الصلاحيات وسجل التنفيذ ومنع التكرار.",
-    "إتاحة متابعة الإصدار أثناء تجديد الاعتماد التلقائي من شاشة الطلبات المحفوظة، دون إنشاء طلب جديد. القبول المالي الفعلي مؤجل لأول طلب مؤهل."
+    "إعادة تحميل سجل المبيعات وتقارير التحصيل بعد ثبوت نجاح إصدار فاتورة أو مرتجع أو دفعة لاحقة، دون إعادة إرسال مالي.",
+    "حماية نتائج القراءة والذاكرة المحلية من التزامن وتغيير جلسة المستخدم. لا تغيير للصلاحيات أو القيود المالية."
   ],
   "notesEn": [
-    "Renew unsent approval without requiring the original creator to remain active, preserving permission scope, audit and duplicate protection.",
-    "Continue saved requests during automatic authorization refresh without creating another issue. Live financial acceptance awaits an eligible request."
+    "Refresh sales and later collections after verified invoice, refund or receipt completion without repeating financial requests.",
+    "Guard read results and local caches against concurrent invalidation and session changes. No financial policy or role changes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-223-automatic-approval-renewal"
+  "cacheToken": "petatoe-pwa-18-56-224-sales-freshness"
 }
