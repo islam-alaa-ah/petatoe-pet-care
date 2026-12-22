@@ -1,6 +1,9 @@
 (()=>{
   "use strict";
-  let rows=[];
+  let rows=[],listOwner=null,listReadSeq=0,listDirty=false;
+  const readOwner=()=>window.CustomerAuth?.getState?.()?.user?.id||window.CustomerAuth?.getState?.()?.profile?.id||((navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline===true)?window.KYUMOfflineSessionStore?.currentUserId?.():null)||null;
+  const canRead=()=>Boolean(readOwner()&&(window.PermissionEngine?.can?.("salesInvoices","view")??window.CustomerPermissions?.canAction?.("salesInvoices","view")));
+  const listVisible=()=>window.KYUMNavigation?.current?.()==="salesInvoices";
   let returnWorkspace=null,returnOwner=null,returnSeq=0,returnRun=null;
   let editingInvoice=null;
   let editingWorkspace=null;
@@ -134,7 +137,28 @@
   async function hydrateAttachmentPreviews(files){if(navigator.onLine===false){files.forEach((file,index)=>{const preview=document.querySelector(`[data-sales-invoice-preview="${index}"]`);if(!preview)return;const fallback=document.createElement("div");fallback.className="sales-invoice-attachment-file-preview";fallback.textContent=t("invoices.attachments.previewUnavailable","المعاينة المباشرة غير متاحة دون اتصال.");preview.replaceChildren(fallback)});return}await Promise.allSettled(files.map(async(file,index)=>{const preview=document.querySelector(`[data-sales-invoice-preview="${index}"]`);if(!preview)return;try{const url=await window.InstallationsServiceSafe.signedFileUrl(file.storagePath);if(isImageAttachment(file)){const img=document.createElement("img");img.src=url;img.alt=file.originalName||`${t("invoices.attachments.item","مرفق")} ${index+1}`;img.loading="lazy";img.decoding="async";preview.replaceChildren(img)}else{const fallback=document.createElement("div");fallback.className="sales-invoice-attachment-file-preview";fallback.textContent=t("invoices.attachments.previewUnavailable","المعاينة المباشرة غير متاحة لهذا النوع من الملفات.");preview.replaceChildren(fallback)}}catch(err){const failed=document.createElement("div");failed.className="sales-invoice-attachment-preview-error";failed.textContent=t("invoices.attachments.previewError","تعذر تحميل معاينة المرفق.");preview.replaceChildren(failed)}}))}
   function clearSalesInvoiceAttachmentDialogScope(){$("appointmentAttachmentsDialog")?.classList.remove("sales-invoice-attachments-preview-dialog")}
   function openAttachments(r){const box=$("appointmentAttachmentsList"),dialog=$("appointmentAttachmentsDialog"),files=Array.isArray(r.attachments)?r.attachments:[];$("appointmentAttachmentsTitle").textContent=t("invoices.attachments.title","المرفقات");$("appointmentAttachmentsSubtitle").textContent=`${r.requestNumber} — ${r.customerName}`;dialog?.classList.add("sales-invoice-attachments-preview-dialog");box.innerHTML=files.length?files.map(attachmentCard).join(""):`<p class="empty-state">${esc(t("invoices.attachments.none","لا توجد مرفقات"))}</p>`;dialog?.showModal();if(files.length)hydrateAttachmentPreviews(files)}
-  async function load(force=false){status(t("invoices.loading","جاري تحميل الفواتير..."));try{rows=await window.SalesInvoicesService.list({force:Boolean(force)});void refreshReturnActions();const cached=cacheStatusMessage("list");status(cached||"")}catch(e){status(uiMessage(e?.message),"error")}}
+  function resetList(){++listReadSeq;++returnSeq;rows=[];listOwner=null;returnWorkspace=null;returnOwner=null;returnRun=null;render();}
+  async function load(force=false){
+    const who=readOwner();
+    if(!canRead()){resetList();return;}
+    if(listOwner!==who)resetList();
+    const seq=++listReadSeq,requiredFresh=Boolean(force||listDirty||navigator.onLine!==false);
+    const current=()=>seq===listReadSeq&&who===readOwner()&&canRead();
+    status(t("invoices.loading","جاري تحميل الفواتير..."));
+    try{
+      const next=await window.SalesInvoicesService.list({force:requiredFresh});
+      if(!current())return;
+      rows=next;listOwner=who;listDirty=window.SalesInvoicesService.getReadStatus("list")?.source==="cache";
+      void refreshReturnActions();status(cacheStatusMessage("list")||"");
+    }catch(e){if(current())status(uiMessage(e?.message),"error");}
+  }
+  async function financialChanged(event){
+    const who=readOwner();
+    if(!who||event.detail?.actorId!==who)return;
+    listDirty=true;resetList();
+    await window.SalesInvoicesService.invalidateCache();
+    if(who===readOwner()&&canRead()&&listVisible())void load(true);
+  }
 
   function manualCustomerMatches(){const q=($("manualSalesInvoiceCustomerSearch")?.value||"").trim().toLocaleLowerCase();if(!q)return manualCatalog.customers.slice(0,30);return manualCatalog.customers.filter(c=>[c.customer_name,c.customer_number,c.phone].join(" ").toLocaleLowerCase().includes(q)).slice(0,30)}
   function renderManualCustomerResults(){const box=$("manualSalesInvoiceCustomerResults");if(!box)return;const list=manualCustomerMatches();box.innerHTML=list.length?list.map(c=>`<button type="button" role="option" data-manual-customer-id="${esc(c.id)}"><strong>${esc(c.customer_name||"—")}</strong><small>${esc([c.customer_number,c.phone].filter(Boolean).join(" · "))}</small></button>`).join(""):`<div class="empty-state">${esc(t("invoices.manual.customerNone","لا توجد نتائج مطابقة."))}</div>`;box.classList.remove("hidden")}
@@ -165,7 +189,16 @@
 
   document.addEventListener("DOMContentLoaded",()=>{
     window.addEventListener("kyum-view-changed",e=>{if(e.detail?.view==="salesInvoices")load()});
-    window.addEventListener("sales-invoices-data-updated",e=>{if(e.detail?.kind!=="list"||!Array.isArray(e.detail?.data))return;rows=e.detail.data;void refreshReturnActions();if(navigator.onLine!==false)status("")});
+    window.addEventListener("sales-invoices-data-updated",e=>{
+      const d=e.detail,who=readOwner();
+      if(!listVisible()||!canRead()||d?.kind!=="list"||d.namespace!=="user:"+who||!Array.isArray(d.data)||!window.SalesInvoicesService.acceptsUpdate(d))return;
+      rows=d.data;listOwner=who;listDirty=false;void refreshReturnActions();if(navigator.onLine!==false)status("");
+    });
+    for(const event of ["petatoe-sales-financial-changed","petatoe-refund-released"])window.addEventListener(event,e=>{void financialChanged(e);});
+    for(const event of ["customer-auth-ready","kyum-navigation-permissions-applied"])window.addEventListener(event,()=>{
+      if(listOwner!==readOwner()||!canRead()){resetList();$("salesInvoiceEditDialog")?.close();$("manualSalesInvoiceDialog")?.close();}
+      if(canRead()&&listVisible())void load(true);
+    });
     window.addEventListener("petatoe-language-changed",()=>{window.PetatoeLocalization?.applyStatic?.(document);render();if($("manualSalesInvoiceDialog")?.open){renderManualCustomerResults();syncManualReferenceOptions();calculateManualTotals()}if($("salesInvoiceEditDialog")?.open&&editingWorkspace){renderEditAttachments();calculateEditServices()}});
     $("refreshSalesInvoicesBtn")?.addEventListener("click",()=>load(true));
     ["salesInvoicesSearch","salesInvoicesSourceFilter","salesInvoicesStatusFilter","salesInvoicesDateFrom","salesInvoicesDateTo"].forEach(id=>$(id)?.addEventListener(id.includes("Search")?"input":"change",render));

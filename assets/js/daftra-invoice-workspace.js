@@ -9,6 +9,11 @@
  const canLater=()=>canExecute()&&permit('salesInvoices','edit')&&permit(screen,'edit')&&permit('installationExecution','edit');
  const canRow=r=>canExecute()&&uuid(r?.issueId)&&(r.status==='awaiting_issue'||r.status==='complete'&&r.canExecute===true);
  const online=()=>navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline;
+ const publishFinancialChange=(who,kind)=>{
+  if(!who||actor()!==who||!['issue','refund','later_collection'].includes(kind))return;
+  const actorId=window.CustomerAuth?.getState?.()?.user?.id||who;
+  window.dispatchEvent(new CustomEvent(kind==='refund'?'petatoe-refund-released':'petatoe-sales-financial-changed',{detail:{actorId,kind}}));
+ };
  const words={title:['إنشاء فواتير دفترة','Daftra Invoice Creation'],notice:['تظهر خيارات الإصدار والاسترداد حسب حالة كل طلب وصلاحية المستخدم.','Issue and recovery actions depend on each request’s status and your permissions.'],refresh:['تحديث','Refresh'],queue:['طلبات الإصدار المحفوظة','Saved issue requests'],preview:['معاينة قبل التأكيد','Before-confirmation preview'],emptyQueue:['لا توجد طلبات إصدار محفوظة. المواعيد القديمة لا تُدرج تلقائيًا.','No saved issue requests. Historical appointments are not automatically queued.'],emptyPreview:['لا توجد مجموعات متاحة للمعاينة.','No groups available for preview.'],search:['بحث برقم الطلب أو اسم العميل','Search request number or customer'],loading:['جارٍ التحميل…','Loading…'],failed:['تعذر تحميل البيانات. تحقق من تركيب SQL والصلاحيات والاتصال.','Unable to load. Check SQL installation, permissions and connectivity.'],offline:['الاتصال مطلوب؛ لم يتم حفظ بيانات مالية محليًا.','Online connection required; financial data is not cached locally.'],denied:['تحتاج صلاحية عرض إنشاء فواتير دفترة وتأكيد المواعيد.','View permissions for Daftra invoices and appointment confirmation are required.'],scopedReadOnly:['تظهر الطلبات والفواتير ضمن نطاق بياناتك. إجراءات الإرسال والاسترداد تخضع للصلاحية ونطاق العملية.','Requests and invoices are shown within your data scope. Dispatch and recovery depend on permissions and operation scope.'],ready:['توجد طلبات جاهزة للإصدار','Requests are ready to issue'],request:['رقم الطلب','Request no.'],customer:['العميل','Customer'],date:['تاريخ التنفيذ','Execution date'],visits:['عدد الزيارات','Visits'],gross:['الإجمالي المعتمد محليًا','Locally confirmed gross'],net:['الصافي المحفوظ','Stored net'],status:['الحالة','Status'],waiting:['بانتظار الإصدار — غير معتمد ماليًا','Awaiting issue — not financially approved'],pending:['معاينة فقط — الكميات غير معتمدة','Preview only — quantities not final'],line:['الخدمة','Service'],qty:['الكمية','Quantity'],price:['سعر الوحدة المحفوظ','Stored unit price'],limit:['أول 50 سجلًا لكل قائمة؛ البحث داخل النتائج المعروضة فقط.','First 50 records per list; search covers displayed results only.'],locked:['الإصدار غير متاح','Issue unavailable']};
  Object.assign(words,{reviewIssue:['مراجعة تفاصيل الإصدار','Review issue details'],reviewTitle:['مراجعة طلب إصدار الفاتورة','Invoice issue request review'],reviewHold:['هذه نافذة مراجعة فقط. إصدار الفاتورة والتحصيل غير متاحين حتى اعتماد التنفيذ المالي.','Review only. Invoice and payment dispatch remain unavailable until financial execution is approved.'],vat:['فرق الضريبة المحفوظ','Stored VAT difference'],close:['إغلاق','Close'],currency:['ريال سعودي','SAR']});
  Object.assign(words,{
@@ -170,7 +175,7 @@
     fresh=await readWorkspace();if(!same())return;
    }
    model=fresh;const done=fresh.completed.some(r=>r.issueId===id&&r.executionState==='complete');
-   if(done){tab='completed';query='';}else op.reason=x?.reason&&/^[A-Z0-9_]{1,90}$/.test(x.reason)?x.reason:'RESULT_UNCONFIRMED';
+   if(done){publishFinancialChange(op.actor,'issue');tab='completed';query='';}else op.reason=x?.reason&&/^[A-Z0-9_]{1,90}$/.test(x.reason)?x.reason:'RESULT_UNCONFIRMED';
    render();await poll();
   }catch{if(same()){op.reason='RESULT_UNCONFIRMED';paintProgress();}}
   finally{if(run===op){const last=op.reason;run=null;if(active&&owner===actor()){if(last&&rowById(id)?.status!=='complete'){progress={issueId:id,stage:Math.max(1,Math.min(6,progress?.stage??(recoverable(rowById(id))?3:1))),state:'hold',reason:last,fresh:false};}render();schedulePoll(0);}}}
@@ -186,7 +191,7 @@
   const emit=value=>{if(same()&&typeof onProgress==='function'){try{onProgress(value)}catch{}}};
   let timer=null,reading=false,finished=false,lastStage=0;
   const completed=m=>m.completed.find(r=>r.issueId===id&&r.executionState==='complete'&&r.status==='complete'&&r.verifiedNumber);
-  const outcome=(m,reason='RESULT_UNCONFIRMED')=>{const row=completed(m);return row?{state:'complete',stage:7,invoiceNumber:row.verifiedNumber,issueId:id}:{state:'hold',stage:lastStage,reason,issueId:id}};
+  const outcome=(m,reason='RESULT_UNCONFIRMED')=>{const row=completed(m);if(row)publishFinancialChange(who,'issue');return row?{state:'complete',stage:7,invoiceNumber:row.verifiedNumber,issueId:id}:{state:'hold',stage:lastStage,reason,issueId:id}};
   async function readProgress(){
    if(finished||reading||!same())return;reading=true;
    try{const {data,error}=await window.customerSupabase.rpc('daftra_p0922_progress_read',{p_issue:id});
@@ -381,7 +386,7 @@
         const {data:reply,error:failure}=await window.customerSupabase.functions.invoke('daftra-execution',{body:{action:'correction_refund_send',issueId:r.issueId,revision,confirmFullReversal:true,date:data.proposedDate,expectedGross:data.gross,expectedReversed:data.reversedTotal,reason:why}});
         if(!validView())return;
         if(failure||reply?.buildTag!=='P0929D3_CORRECTION_REFUND'||![0,1].includes(reply.writeAttempts)||reply.dispatchAllowed!==false||reply.retryAllowed!==false)throw Error('unsafe');
-        if(reply.status==='COMPLETE'&&reply.released===true&&reply.financialVerified===true&&reply.unlockAllowed===true){window.dispatchEvent(new CustomEvent('petatoe-refund-released'));closeReview();await load();return;}
+        if(reply.status==='COMPLETE'&&reply.released===true&&reply.financialVerified===true&&reply.unlockAllowed===true){publishFinancialChange(owner,'refund');closeReview();await load();return;}
         const code=typeof reply.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(reply.reason)?reply.reason:'';
         reverseOut.replaceChildren(el('p',t(reply.pending||reply.claimRecorded?'refundPending':'refundUnavailable')+' '+code,'daftra-foundation-warning'));
        }catch{if(validView())reverseOut.replaceChildren(el('p',t('refundPending'),'daftra-foundation-warning'));}
@@ -399,7 +404,7 @@
      if(!validView())return;
      if(error||data?.buildTag!=='P0929D3_CORRECTION_REFUND'||data.writeAttempts!==0||data.dispatchAllowed!==false||data.retryAllowed!==false)throw Error('unsafe');
      const code=typeof data.reason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.reason)?data.reason:'';
-     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){window.dispatchEvent(new CustomEvent('petatoe-refund-released'));closeReview();await load();return;}const recoveryCode=typeof data.recoveryReason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.recoveryReason)?data.recoveryReason:code;const recoveryStage=typeof data.recoveryStage==='string'&&/^[A-Z_]{1,40}$/.test(data.recoveryStage)?data.recoveryStage:'';stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')));if(recoveryCode)stateOut.append(el('p',[recoveryCode,recoveryStage].filter(Boolean).join(' · ')));
+     if(data.status==='COMPLETE'&&data.released===true&&data.financialVerified===true&&data.unlockAllowed===true){publishFinancialChange(owner,'refund');closeReview();await load();return;}const recoveryCode=typeof data.recoveryReason==='string'&&/^[A-Z0-9_]{1,90}$/.test(data.recoveryReason)?data.recoveryReason:code;const recoveryStage=typeof data.recoveryStage==='string'&&/^[A-Z_]{1,40}$/.test(data.recoveryStage)?data.recoveryStage:'';stateOut.replaceChildren(el('p',data.pending===true||data.claimRecorded===true?t('refundPending'):t('refundUnavailable')));if(recoveryCode)stateOut.append(el('p',[recoveryCode,recoveryStage].filter(Boolean).join(' · ')));
     }catch{if(validView())stateOut.replaceChildren(el('p',t('refundUnavailable')));}
     finally{pending=false;if(validView())controls.forEach(x=>x.disabled=false);}
    });

@@ -8,6 +8,10 @@
   const activeContexts=new Map();
   const refreshes=new Map();
   const readStatus={};
+  let cacheEpoch=0,cacheBarrier=Promise.resolve();
+  const cacheDisabledNamespaces=new Set();
+  const invalidated=()=>Object.assign(new Error("SALES_READ_INVALIDATED"),{code:"READ_SESSION_CHANGED"});
+  const assertEpoch=context=>{if(context.epoch!==cacheEpoch)throw invalidated();};
 
   const t=(key,fallback,vars={})=>{const value=window.PetatoeLocalization?.t?.(key,vars);return value&&!/^\[.+\]$/.test(value)?value:fallback};
   const db=()=>{if(!window.customerSupabase)throw new Error("اتصال Supabase غير جاهز.");return window.customerSupabase};
@@ -86,12 +90,15 @@
 
   async function makeContext(kind,action,parts=[]){
     requireAction(action);
+    await cacheBarrier;
+    const epoch=cacheEpoch;
     const ns=await namespace();
     const scope=await resolveScope();
+    if(epoch!==cacheEpoch||await namespace()!==ns)throw invalidated();
     const permissionHash=permissionFingerprint(action);
     const scopeHash=scopeFingerprint(scope);
     const contextToken=token(parts);
-    return {kind,action,namespace:ns,scope,permissionHash,scopeHash,contextToken,key:`${CACHE_PREFIX}${permissionHash}:${scopeHash}:${kind}:${contextToken}${kind==="list"?":cent-v1":""}`};
+    return {kind,action,epoch,namespace:ns,scope,permissionHash,scopeHash,contextToken,key:`${CACHE_PREFIX}${permissionHash}:${scopeHash}:${kind}:${contextToken}${kind==="list"?":cent-v1":""}`};
   }
 
   function setReadStatus(kind,source,metadata=null,stale=false){
@@ -100,11 +107,12 @@
   }
 
   function emitUpdate(kind,context,data,source){
-    window.dispatchEvent?.(new CustomEvent("sales-invoices-data-updated",{detail:{kind,contextKey:context?.key||"",data,source,updatedAt:Date.now()}}));
+    window.dispatchEvent?.(new CustomEvent("sales-invoices-data-updated",{detail:{kind,contextKey:context?.key||"",namespace:context?.namespace||"",epoch:context?.epoch,data,source,updatedAt:Date.now()}}));
   }
 
   async function persist(context,data,source="supabase"){
-    if(!window.KYUMSmartCache)return null;
+    if(!window.KYUMSmartCache||cacheDisabledNamespaces.has(context.namespace))return null;
+    assertEpoch(context);
     return window.KYUMSmartCache.set(context.key,data,{namespace:context.namespace,ttlMs:CACHE_TTL_MS,staleMaxMs:CACHE_STALE_MAX_MS,source,schemaVersion:CACHE_SCHEMA_VERSION});
   }
 
@@ -112,10 +120,13 @@
   const usesInvoiceManifest=context=>context.kind==="list"&&context.scope?.mode==="all"&&window.CustomerAuth?.getState?.().profile?.role==="super_admin"&&typeof window.KYUMSyncEngine?.syncManifest==="function";
   const invoiceDeltaKey=context=>context.key+":manifest-v1";
   async function readInvoiceDelta(context){
+    if(cacheDisabledNamespaces.has(context.namespace))return null;
     const hit=await window.KYUMSmartCache?.get(invoiceDeltaKey(context),{namespace:context.namespace,allowStale:true,staleMaxMs:CACHE_STALE_MAX_MS});
     return hit?.hit&&hit.data?.version===1&&Array.isArray(hit.data.rows)?{...hit,data:hit.data.rows,bundle:hit.data}:null;
   }
   async function persistInvoiceDelta(context,bundle){
+    assertEpoch(context);
+    if(cacheDisabledNamespaces.has(context.namespace))return null;
     return window.KYUMSmartCache?.set(invoiceDeltaKey(context),bundle,{namespace:context.namespace,ttlMs:CACHE_TTL_MS,staleMaxMs:CACHE_STALE_MAX_MS,source:"supabase",schemaVersion:CACHE_SCHEMA_VERSION});
   }
   function validInvoiceRows(rows,ids){if(!Array.isArray(rows)||rows.length!==ids.length)return false;const wanted=new Set(ids);return rows.every(row=>wanted.delete(String(row?.id||"")))&&wanted.size===0;}
@@ -128,7 +139,7 @@
     return {data:{rows},error:null};
   }
   async function readCached(context){
-    if(!window.KYUMSmartCache)return null;
+    if(!window.KYUMSmartCache||cacheDisabledNamespaces.has(context.namespace))return null;
     if(usesInvoiceManifest(context)){const delta=await readInvoiceDelta(context);if(delta)return delta;}
     const hit=await window.KYUMSmartCache.get(context.key,{namespace:context.namespace,allowStale:true,staleMaxMs:CACHE_STALE_MAX_MS});
     return hit?.hit?hit:null;
@@ -143,11 +154,12 @@
 
   async function fetchAndPersist(kind,context,fetcher,{emit=false}={}){
     ensureOnline();
-    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${context.namespace}:${context.key}`;
+    assertEpoch(context);
+    const owner=window.PetatoeReadBatch.captureOwner(),flightKey=`${context.epoch}:${context.namespace}:${context.key}`;
     window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     if(refreshes.has(flightKey))return refreshes.get(flightKey);
     const operation=(async()=>{
-      const assertContext=async()=>{window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(await namespace()!==context.namespace||context.permissionHash!==permissionFingerprint(context.action))throw Object.assign(new Error(t("users.error.sessionExpired","Your sign-in session changed; reopen the screen.")),{code:"READ_SESSION_CHANGED"});};
+      const assertContext=async()=>{assertEpoch(context);window.PetatoeReadBatch.assertOwner(owner,context.namespace);if(await namespace()!==context.namespace||context.permissionHash!==permissionFingerprint(context.action)||context.epoch!==cacheEpoch)throw Object.assign(new Error(t("users.error.sessionExpired","Your sign-in session changed; reopen the screen.")),{code:"READ_SESSION_CHANGED"});};
       let data,meta,mode="full",changedRows=null;
       if(usesInvoiceManifest(context)){
         try{
@@ -168,8 +180,8 @@
       await assertContext();
       window.KYUMSyncEngine?.reportSuccess?.("sales_invoices_read");
       const active=activeContexts.get(kind);
-      if(active?.context?.key===context.key)setReadStatus(kind,"network",{updatedAt:meta?.updatedAt||Date.now(),recordCount:Array.isArray(data)?data.length:meta?.recordCount??null,syncMode:mode,changedRows},false);
-      if(emit)emitUpdate(kind,context,data,"network-background");
+      if(active?.context?.key===context.key&&active.context.namespace===context.namespace&&active.context.epoch===context.epoch)setReadStatus(kind,"network",{updatedAt:meta?.updatedAt||Date.now(),recordCount:Array.isArray(data)?data.length:meta?.recordCount??null,syncMode:mode,changedRows},false);
+      if(emit&&active?.context?.key===context.key&&active.context.namespace===context.namespace&&active.context.epoch===context.epoch)emitUpdate(kind,context,data,"network-background");
       return data;
     })();
     refreshes.set(flightKey,operation);
@@ -179,15 +191,19 @@
   async function loadWorkspace({kind,action,parts=[],fetcher,force=false}){
     const owner=window.PetatoeReadBatch.captureOwner();
     const context=await makeContext(kind,action,parts);
+    assertEpoch(context);
+    window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     activeContexts.set(kind,{context,fetcher,parts:[...parts],action});
     const cached=await readCached(context);
+    assertEpoch(context);
     window.PetatoeReadBatch.assertOwner(owner,context.namespace);
     if(cached&&(!force||navigator.onLine===false)){
       setReadStatus(kind,"cache",cached.metadata||null,Boolean(cached.stale));
       if(navigator.onLine!==false)fetchAndPersist(kind,context,fetcher,{emit:true}).catch(error=>{console.warn(`Sales invoices ${kind} background refresh skipped:`,error);window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);});
       return cached.data;
     }
-    try{const result=await fetchAndPersist(kind,context,fetcher,{emit:false});window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){
+    try{const result=await fetchAndPersist(kind,context,fetcher,{emit:false});assertEpoch(context);window.PetatoeReadBatch.assertOwner(owner,context.namespace);return result;}catch(error){
+      assertEpoch(context);
       window.PetatoeReadBatch.assertOwner(owner,context.namespace);
       window.KYUMSyncEngine?.reportFailure?.("sales_invoices_read",error);
       if(error?.code==="42501"||error?.status===401||error?.status===403||error?.code==="READ_SESSION_CHANGED"||context.permissionHash!==permissionFingerprint(action))throw error;
@@ -196,12 +212,25 @@
     }
   }
 
-  async function invalidateCache(){
-    const ns=await namespace().catch(()=>null);
-    if(ns&&window.KYUMSmartCache)await window.KYUMSmartCache.removePrefix(CACHE_PREFIX,{namespace:ns});
+  function invalidateCache(){
+    // Invalidate synchronously, then drain old readers before deleting their cache writes.
+    ++cacheEpoch;
+    const oldReads=[...refreshes.values()],nsPromise=namespace().catch(()=>null),previous=cacheBarrier;
     Object.keys(readStatus).forEach(key=>delete readStatus[key]);
     activeContexts.clear();
+    cacheBarrier=(async()=>{
+      const ns=await nsPromise;
+      if(ns)cacheDisabledNamespaces.add(ns);
+      await previous;
+      await Promise.allSettled(oldReads);
+      if(ns&&window.KYUMSmartCache){
+        try{await window.KYUMSmartCache.removePrefix(CACHE_PREFIX,{namespace:ns});cacheDisabledNamespaces.delete(ns);}
+        catch(error){console.warn("Sales cache invalidation failed; cache disabled for this session",error);}
+      }
+    })();
+    return cacheBarrier;
   }
+  const acceptsUpdate=detail=>Boolean(detail&&detail.epoch===cacheEpoch&&activeContexts.get(detail.kind)?.context?.key===detail.contextKey&&activeContexts.get(detail.kind)?.context?.namespace===detail.namespace);
 
   async function fetchListFromNetwork(ids=null){
     ensureOnline();
@@ -360,7 +389,7 @@
       try{
         if(await namespace()!==entry.context.namespace){activeContexts.delete(kind);continue;}
         const next=await makeContext(kind,entry.action,entry.parts);
-        if(next.key!==entry.context.key){
+        if(next.key!==entry.context.key||next.epoch!==entry.context.epoch){
           await window.KYUMSmartCache?.remove?.(entry.context.key,{namespace:entry.context.namespace});
           activeContexts.set(kind,{...entry,context:next});
         }
@@ -374,7 +403,7 @@
 
   window.SalesInvoicesService={
     list,manualCatalog,createManual,createFromQuotation,createFromInstallationVisit,editWorkspace,updateFullInvoice,updateInvoice,
-    invalidateCache,
+    invalidateCache,acceptsUpdate,
     getReadStatus:kind=>readStatus[kind]||null,
     refreshActiveContexts
   };

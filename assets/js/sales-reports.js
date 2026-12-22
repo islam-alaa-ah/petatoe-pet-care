@@ -1,10 +1,10 @@
 (() => {
   "use strict";
 
-  const CACHE_PREFIX = "sales-reports:v3-complete:";
+  const CACHE_PREFIX = "sales-reports:v4-owner:";
   const CACHE_TTL_MS = 10 * 60 * 1000;
   const CACHE_STALE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
-  const CACHE_SCHEMA_VERSION = 3;
+  const CACHE_SCHEMA_VERSION = 4;
   const RPC_PAGE_SIZE = 500;
   const RPC_MAX_PAGES = 200;
   const MONTH_KEYS = Object.freeze([
@@ -87,27 +87,26 @@
   let renderedRows = 10;
   let lastLoadedAt = 0;
   let laterCollections = null;
+  let reportEpoch=0, reportBarrier=Promise.resolve(), reportWrite=Promise.resolve();
+  const reportCacheDisabled=new Set();
 
   function userId() {
-    return window.KYUMOfflineSessionStore?.currentUserId?.()
+    return window.CustomerAuth?.getState?.()?.user?.id
       || window.CustomerAuth?.getState?.()?.profile?.id
-      || window.CustomerAuth?.getState?.()?.user?.id
-      || "anonymous";
+      || ((navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline===true)?window.KYUMOfflineSessionStore?.currentUserId?.():null)
+      || null;
   }
 
-  async function cacheNamespace() {
-    return `user:${userId()}`;
-  }
+  const canReadReport=()=>Boolean(userId()&&window.PermissionEngine?.can?.("salesReports","view"));
+  const reportCurrent=(owner,epoch)=>owner===userId()&&epoch===reportEpoch&&canReadReport();
+  const cacheNamespace=owner=>`user:${owner}`;
+  const cacheKey=owner=>`${CACHE_PREFIX}${owner}`;
 
-  async function cacheKey() {
-    return `${CACHE_PREFIX}${userId()}`;
-  }
-
-  async function readCache() {
-    if (!window.KYUMSmartCache) return null;
+  async function readCache(owner) {
+    if (!window.KYUMSmartCache||!owner||reportCacheDisabled.has(owner)) return null;
     try {
-      const hit = await window.KYUMSmartCache.get(await cacheKey(), {
-        namespace: await cacheNamespace(),
+      const hit = await window.KYUMSmartCache.get(cacheKey(owner), {
+        namespace: cacheNamespace(owner),
         allowStale: true,
         staleMaxMs: CACHE_STALE_MAX_MS
       });
@@ -117,17 +116,35 @@
     }
   }
 
-  async function writeCache(rows) {
-    if (!window.KYUMSmartCache) return;
-    try {
-      await window.KYUMSmartCache.set(await cacheKey(), rows, {
-        namespace: await cacheNamespace(),
+  async function writeCache(rows,owner,epoch) {
+    if (!window.KYUMSmartCache||!reportCurrent(owner,epoch)||reportCacheDisabled.has(owner)) return;
+    reportWrite=(async()=>{try {
+      await window.KYUMSmartCache.set(cacheKey(owner), rows, {
+        namespace: cacheNamespace(owner),
         ttlMs: CACHE_TTL_MS,
         staleMaxMs: CACHE_STALE_MAX_MS,
         source: "supabase",
         schemaVersion: CACHE_SCHEMA_VERSION
       });
-    } catch (_) {}
+    } catch (_) {}})();
+    await reportWrite;
+  }
+  function invalidateReport(owner){
+    ++reportEpoch;laterCollections=null;
+    const previous=reportBarrier,writing=reportWrite;
+    if(owner)reportCacheDisabled.add(owner);
+    reportBarrier=(async()=>{
+      await previous;await writing;
+      if(owner&&window.KYUMSmartCache){
+        try{await window.KYUMSmartCache.removePrefix(cacheKey(owner),{namespace:cacheNamespace(owner)});reportCacheDisabled.delete(owner);}
+        catch(error){console.warn("Sales report cache invalidation failed; cache disabled",error);}
+      }
+    })();
+    return reportBarrier;
+  }
+  function clearReport(){
+    allRows=[];filteredRows=[];loadedOwner=null;lastLoadedAt=0;laterCollections=null;
+    render();
   }
 
   function setStatus(message, type = "") {
@@ -817,6 +834,7 @@
 
   function render() {
     if (!initialized || $("salesReportsView")?.classList.contains("hidden")) return;
+    if(!canReadReport()||loadedOwner!==userId()){allRows=[];filteredRows=[];}
     const filters = selectedFilters();
     filteredRows = filterRows(filters);
     const summary = summarize(filteredRows);
@@ -843,15 +861,19 @@
   async function load(force = false) {
     if (loading) { if (force) reloadQueued = true; return; }
     const owner = userId();
-    if (loadedOwner !== owner) { allRows = []; lastLoadedAt = 0; loadedOwner = null; }
+    if(!canReadReport()){clearReport();return;}
+    const epoch=reportEpoch;
+    if (loadedOwner !== owner) clearReport();
     loading = true;
     if (force) { laterCollections = null; renderLaterCollections(selectedFilters()); }
     const button = $("refreshSalesReportsBtn");
     if (button) button.disabled = true;
     setStatus(t("salesReports.status.loading", "جاري تحميل بيانات المبيعات..."));
     try {
+      await reportBarrier;
+      if(!reportCurrent(owner,epoch))return;
       const offline = navigator.onLine === false || window.CustomerAuth?.getState?.()?.offline === true;
-      let rows = offline ? await readCache() : null;
+      let rows = offline ? await readCache(owner) : null;
       if (!Array.isArray(rows)) {
         if (offline) throw new Error(t("payroll.error.onlineRequired", "هذه العملية تحتاج اتصالًا بالإنترنت."));
         // PostgREST applies its max-rows limit to RPC results. Fetch every page;
@@ -864,7 +886,7 @@
           const { data, error } = await window.customerSupabase
             .rpc("sales_reports_rows_r44r38r20r35")
             .range(start, start + RPC_PAGE_SIZE - 1);
-          if (userId() !== owner) throw new Error("READ_SESSION_CHANGED");
+          if (!reportCurrent(owner,epoch)) throw new Error("READ_SESSION_CHANGED");
           if (error) throw error;
           if (!Array.isArray(data)) throw new Error("Unexpected sales RPC response");
           for (const row of data) {
@@ -876,9 +898,9 @@
           if (data.length < RPC_PAGE_SIZE) { complete = true; break; }
         }
         if (!complete) throw new Error("Sales report result exceeded safe pagination limit; refusing incomplete totals");
-        await writeCache(rows);
+        await writeCache(rows,owner,epoch);
       }
-      if (userId() !== owner) throw new Error("READ_SESSION_CHANGED");
+      if (!reportCurrent(owner,epoch)) throw new Error("READ_SESSION_CHANGED");
       const preserve = loadedOwner === owner && lastLoadedAt > 0;
       allRows = rows.map(normalizeRow).filter(row => row.invoiceDate);
       loadedOwner = owner; loadedOffline = offline;
@@ -888,12 +910,13 @@
       setStatus(loadedOffline ? (isEnglish() ? "Offline cached report — recent returns may not be reflected." : "تقرير محفوظ دون اتصال — قد لا يتضمن المرتجعات الحديثة.") : t("salesReports.status.ready", "تم تحديث تقرير المبيعات."));
       window.dispatchEvent(new CustomEvent("sales-reports-data-updated", { detail: { rows: allRows, updatedAt: lastLoadedAt } }));
     } catch (error) {
+      if(!reportCurrent(owner,epoch))return;
       console.error("Sales reports load failed", error);
       setStatus(`${t("salesReports.error.load", "تعذر تحميل بيانات تقارير المبيعات.")} ${error?.message || ""}`.trim(), "error");
     } finally {
       loading = false;
       if (button) button.disabled = false;
-      if (reloadQueued) { reloadQueued = false; if (window.KYUMNavigation?.current?.() === "salesReports") void load(false); }
+      if (reloadQueued) { reloadQueued = false; if (window.KYUMNavigation?.current?.() === "salesReports"&&canReadReport()) void load(true); }
     }
   }
 
@@ -935,7 +958,10 @@
     for (const event of ["customer-auth-ready", "kyum-navigation-permissions-applied", "offline", "online"]) {
       window.addEventListener(event, () => {
         laterCollections = null;
-        renderLaterCollections(selectedFilters());
+        if(event==="customer-auth-ready"||event==="kyum-navigation-permissions-applied"){
+          ++reportEpoch;clearReport();
+          if(window.KYUMNavigation?.current?.()==="salesReports"&&canReadReport())void load(true);
+        }else renderLaterCollections(selectedFilters());
       });
     }
     $("salesReportsShowMore")?.addEventListener("click", () => { renderedRows += 10; render(); });
@@ -953,9 +979,10 @@
     window.addEventListener("petatoe-localization-updated", () => { if (initialized) { populateFilters(true); render(); } });
     window.addEventListener("kyum-customer-cache-updated", () => { if (window.KYUMNavigation?.current?.() === "salesReports") load(true); });
     window.addEventListener("kyum-geography-cache-updated", () => { if (window.KYUMNavigation?.current?.() === "salesReports") load(true); });
-    window.addEventListener("petatoe-refund-released", () => {
-      laterCollections = null;
-      if (window.KYUMNavigation?.current?.() === "salesReports") void load(true);
+    for(const event of ["petatoe-sales-financial-changed","petatoe-refund-released"])window.addEventListener(event,e=>{
+      const who=userId();if(!who||e.detail?.actorId!==who)return;
+      void invalidateReport(who);clearReport();
+      if(window.KYUMNavigation?.current?.()==="salesReports"&&canReadReport())void load(true);
     });
   }
 
