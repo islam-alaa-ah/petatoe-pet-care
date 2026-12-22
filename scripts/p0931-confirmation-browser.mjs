@@ -37,7 +37,8 @@ try{
     saveCompletionWorkspace:async()=>{window.__calls.push('save')},
     confirmActualQuantitiesAndInvoice:async p=>{if(!p.withoutInvoice||p.invoiceNumber)throw Error('unexpected invoice');window.__calls.push('local')},
     reviewDaftraIssueHandoff:async()=>({generalEligible:true,scopeReady:true,revision:6}),
-    prepareDaftraIssuePilot:async()=>{window.__calls.push('prepare');return{id:visit}}
+    waitDaftraIssueReadiness:async(payload,options)=>{if(payload.id!==id||payload.visitId!==visit||options.revision!==6||!options.isCurrent())throw Error('unexpected readiness scope');await options.checkMode();window.__calls.push('readiness');return{generalEligible:true,scopeReady:true,revision:6}},
+    prepareDaftraIssuePilot:async(payload)=>{if(payload.review?.revision!==6||!payload.authorizationRetry?.isCurrent())throw Error('unexpected preparation scope');await payload.authorizationRetry.checkMode();window.__calls.push('prepare');return{id:visit}}
    };
    window.customerSupabase={rpc:async(name,args)=>{
     if(name==='p10_contract_confirmation_policy')return {data:{request_id:args.p_request,kind:'ordinary'}};
@@ -75,6 +76,8 @@ try{
    if(route==='invoice')assert.equal(status.invoiceNumber,'TEST-INVOICE');
    const calls=await page.evaluate(()=>window.__calls.splice(0));
    assert.equal(calls.filter(x=>x==='issue').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='readiness').length,route==='invoice'?1:0);
+   assert.equal(calls.filter(x=>x==='prepare').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='customer_update_linked').length,route==='invoice'?1:0);
    assert.equal(calls.filter(x=>x==='local').length,route==='no'?1:0);
    await close();checks++;
