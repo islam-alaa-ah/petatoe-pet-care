@@ -1689,7 +1689,19 @@
   const readInstallationList=()=>appointmentCachedRead({kind:'requests',actions:[['installationRequests','view']],parts:['all'],fetcher:async ids=>withContractMarkers(await list(ids??null),'installationRequests')});
   const readInstallationOptions=()=>appointmentCachedRead({kind:'options',actions:[['installationRequests','view'],['installationRequestNew','view'],['installationRequestNew','add']],parts:['catalog'],fetcher:()=>options()});
   const readCustomerAppointmentDefaults=customerId=>appointmentCachedRead({kind:'customerDefaults',actions:[['installationRequests','view'],['installationRequestNew','view'],['installationRequestNew','add']],parts:['customer',customerId],fetcher:()=>customerAppointmentDefaults(customerId)});
-  const readRequestEditDetail=requestId=>appointmentCachedRead({kind:'requestDetail',actions:[['installationRequests','view'],['installationSchedule','view']],parts:['request',requestId],fetcher:()=>requestEditDetail(requestId)});
+  // Never use cached data or a pre-write in-flight request for financial verification.
+  async function readRequestEditDetail(requestId,options={}){
+    const actions=[['installationRequests','view'],['installationSchedule','view']];
+    if(options?.financialReadback!==true)return appointmentCachedRead({kind:'requestDetail',actions,parts:['request',requestId],fetcher:()=>requestEditDetail(requestId)});
+    ensureAppointmentOnline();requireAnyAppointmentAction(actions);
+    const auth=window.CustomerAuth?.getState?.()||{},actor=auth.user?.id||auth.profile?.id;
+    if(!actor||auth.offline)throw Error('P0933_FINANCIAL_READBACK_SESSION');
+    const owner=window.PetatoeReadBatch.captureOwner(),namespace='user:'+actor,permissionHash=appointmentPermissionFingerprint();
+    const verify=()=>{const state=window.CustomerAuth?.getState?.()||{};window.PetatoeReadBatch.assertOwner(owner,namespace);if((state.user?.id||state.profile?.id)!==actor||state.offline||permissionHash!==appointmentPermissionFingerprint()||navigator.onLine===false)throw Error('P0933_FINANCIAL_READBACK_SESSION');requireAnyAppointmentAction(actions);};
+    verify();const detail=await requestEditDetail(requestId);verify();
+    if(String(detail?.id)!==String(requestId))throw Error('P0933_FINANCIAL_READBACK_SCOPE');
+    return detail;
+  }
   const readRequestEditOptions=customerId=>appointmentCachedRead({kind:'requestEditOptions',actions:[['installationRequests','view'],['installationSchedule','view']],parts:['customer',customerId||'all'],fetcher:()=>requestEditOptions(customerId)});
   const readTechnicians=()=>appointmentCachedRead({kind:'technicians',actions:[['installationSchedule','view']],parts:['all'],fetcher:()=>technicians()});
   const readScheduleTeams=()=>appointmentCachedRead({kind:'scheduleTeams',actions:[['installationSchedule','view']],parts:['active'],fetcher:()=>scheduleTeams()});

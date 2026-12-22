@@ -392,7 +392,7 @@
     return state;
   }
   async function reloadWorkspaceQuantities(){invalidateP09Review();const quantities=await window.InstallationsServiceSafe.completionQuantitySummary(quantityCurrent.id,quantityCurrent.visitId||null,quantityCurrent.groupVisitIds||[]);quantityCurrent.quantities=quantities;$('installationQuantityLines').innerHTML=quantities.map(quantityLineHtml).join('')||`<p class="empty-state">${esc(t('appointments.completion.validation.noServicesToConfirm','No services are available for confirmation.'))}</p>`;syncQuantityResults()}
-  async function saveWorkspace(){const services=collectWorkspaceServices();if(!services.length)throw new Error(t('appointments.completion.validation.addService','Add at least one service.'));if(services.some(x=>!x.serviceTypeId||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isFinite(x.unitPrice)||x.unitPrice<0))throw new Error(t('appointments.completion.validation.services','Review service type, quantity, and price for all services.'));const existingIds=new Set();for(const x of services){if(!x.requestServiceId)continue;if(existingIds.has(x.requestServiceId))throw new Error(t('appointments.completion.error.serviceLineIdentity','Unable to uniquely identify the service row. Reopen the dialog and try again.'));existingIds.add(x.requestServiceId)}const f=workspaceFinancials();const amountDisplay=readCollectionAmount();if(moneyCents(amountDisplay)>moneyCents(f.final))throw new Error(t('appointments.completion.validation.collectionExceedsFinal','تعذر الحفظ: المبلغ المحصل أكبر من الإجمالي النهائي بعد تعديل الخدمات أو الأسعار أو الخصم. راجع قيمة التحصيل قبل الحفظ.'));const noInvoice=Boolean($('installationQuantityNoInvoice')?.checked);const payment=normalizePaymentMethod($('installationQuantityPaymentMethod').value);if(amountDisplay>0&&!payment)throw new Error(t('appointments.completion.validation.paymentRequired','Select a payment method before confirming the collection stage.'));const invoiceNumber=noInvoice?'':$('installationQuantityInvoiceNumber').value.trim();await window.InstallationsServiceSafe.saveCompletionWorkspace({id:quantityCurrent.id,visitId:quantityCurrent.visitId||null,services,discountAmount:f.discount,collection:{amountCollected:amountDisplay,paymentMethod:payment,invoiceNumber,notes:$('installationQuantityCollectionNotes').value.trim()}});quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id);renderWorkspace(quantityDetail);await reloadWorkspaceQuantities();quantityWorkspaceDirty=false}
+  async function saveWorkspace(){const services=collectWorkspaceServices();if(!services.length)throw new Error(t('appointments.completion.validation.addService','Add at least one service.'));if(services.some(x=>!x.serviceTypeId||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isFinite(x.unitPrice)||x.unitPrice<0))throw new Error(t('appointments.completion.validation.services','Review service type, quantity, and price for all services.'));const existingIds=new Set();for(const x of services){if(!x.requestServiceId)continue;if(existingIds.has(x.requestServiceId))throw new Error(t('appointments.completion.error.serviceLineIdentity','Unable to uniquely identify the service row. Reopen the dialog and try again.'));existingIds.add(x.requestServiceId)}const f=workspaceFinancials();const amountDisplay=readCollectionAmount();if(moneyCents(amountDisplay)>moneyCents(f.final))throw new Error(t('appointments.completion.validation.collectionExceedsFinal','تعذر الحفظ: المبلغ المحصل أكبر من الإجمالي النهائي بعد تعديل الخدمات أو الأسعار أو الخصم. راجع قيمة التحصيل قبل الحفظ.'));const noInvoice=Boolean($('installationQuantityNoInvoice')?.checked);const payment=normalizePaymentMethod($('installationQuantityPaymentMethod').value);if(amountDisplay>0&&!payment)throw new Error(t('appointments.completion.validation.paymentRequired','Select a payment method before confirming the collection stage.'));const invoiceNumber=noInvoice?'':$('installationQuantityInvoiceNumber').value.trim();await window.InstallationsServiceSafe.saveCompletionWorkspace({id:quantityCurrent.id,visitId:quantityCurrent.visitId||null,services,discountAmount:f.discount,collection:{amountCollected:amountDisplay,paymentMethod:payment,invoiceNumber,notes:$('installationQuantityCollectionNotes').value.trim()}});quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id,{financialReadback:true});renderWorkspace(quantityDetail);await reloadWorkspaceQuantities();quantityWorkspaceDirty=false}
 
   function requireQuantityDialog(){
     const ids=[
@@ -476,8 +476,52 @@
     if(n>1000000000n||round(g*q)!==round(n*115n*q))return null;
     return String(n/100n)+'.'+String(n%100n).padStart(2,'0');
   }
+  function p0933NetChoices(gross,quantity,route){
+    const g=p0931GrossUnits(gross);
+    if(g===null||!Number.isSafeInteger(quantity)||quantity<1||quantity>999999)return [];
+    const q=BigInt(quantity),round=v=>(v+50n)/100n,nearest=(g+57n)/115n;
+    const choices=route==='no'?[nearest,g/115n,(g+114n)/115n]:[nearest];
+    return [...new Set(choices)].filter(n=>n>=0n&&n<=1000000000n).map(n=>({net:String(n/100n)+'.'+String(n%100n).padStart(2,'0'),cents:n,lineDifference:Number(round(n*115n*q)-round(g*q))})).filter(x=>Math.abs(x.lineDifference)<=(route==='no'?1:0));
+  }
+  function p0933PricePlan(lines,route){
+    if(!lines.length||lines.length>200)return null;
+    const groups=lines.map(l=>p0933NetChoices(l.gross,l.quantity,route));
+    if(groups.some(g=>!g.length))return null;
+    const target=(lines.reduce((a,l)=>a+p0931GrossUnits(l.gross)*BigInt(l.quantity),0n)+50n)/100n;
+    const totals=groups.map((g,i)=>g[0].cents*BigInt(lines[i].quantity)),baseline=totals.reduce((a,b)=>a+b,0n);
+    const rounded=n=>(n*115n+50n)/100n;
+    if(rounded(baseline)===target)return groups.map(g=>g[0]);
+    if(route!=='no')return null;
+    // Search bounded alternative cent representations; prefer the nearest baseline and fewest altered rows.
+    let states=new Map([[0n,[]]]);
+    for(let i=0;i<groups.length;i++){
+      const q=BigInt(lines[i].quantity),next=new Map();
+      for(const [delta,picks] of states)for(const c of groups[i]){
+        const d=delta+c.cents*q-totals[i],p=[...picks,c];
+        const old=next.get(d);
+        if(!old||p.reduce((a,x,j)=>a+(x.net!==groups[j][0].net),0)<old.reduce((a,x,j)=>a+(x.net!==groups[j][0].net),0))next.set(d,p);
+        if(next.size>4096)return null;
+      }
+      states=next;
+    }
+    for(const [delta,picks] of states)if(rounded(baseline+delta)===target)return picks;
+    return null;
+  }
+  function p0933ApplyPricePlan(w){
+    if(!w||w.execution)return;
+    const rows=[...document.querySelectorAll('.installation-confirmation-service-row')],fields=rows.map(row=>({input:row.querySelector('.p0931-gross-input'),price:row.querySelector('.installation-confirmation-service-price'),qty:row.querySelector('.installation-confirmation-service-qty')}));
+    if(fields.some(x=>!x.input||!x.price||!x.qty))return;
+    const lines=fields.map(x=>({gross:x.input.value,quantity:Number(x.qty.value)})),plan=p0933PricePlan(lines,w.route);
+    fields.forEach((x,i)=>{
+      const candidate=plan?.[i]||p0933NetChoices(lines[i].gross,lines[i].quantity,w.route)[0];
+      x.input.setAttribute('aria-invalid',String(!candidate));
+      x.input.title=!candidate?p09ReviewText('السعر لا يمكن تمثيله بالدقة المحاسبية الحالية.','Price cannot be represented at current accounting precision.'):candidate.lineDifference?p09ReviewText('فرق تقريب السطر '+(candidate.lineDifference/100).toFixed(2)+' ريال؛ الإجمالي يجب أن يطابق المبلغ المدخل.','Line rounding '+(candidate.lineDifference/100).toFixed(2)+' SAR; the overall amount must match.'):'';
+      if(candidate)x.price.value=candidate.net;
+      const out=rows[i].querySelector('.p0931-gross-output');if(out)out.textContent=money(Math.round(Number(x.qty.value||0)*Number(x.price.value||0)*115)/100);
+    });
+  }
   function p0931SetGross(w,row,input,price,qty){
-    const requested=p0931GrossToNet(input.value,Number(qty.value));
+    const requested=p0933NetChoices(input.value,Number(qty.value),w.route)[0]?.net??null;
     input.setAttribute('aria-invalid',String(requested===null));
     input.title=requested===null?p09ReviewText('هذا السعر لا يمكن حفظه بدقة مع الكمية الحالية؛ عدّل السعر أو استخدم حتى أربع منازل عشرية.','This price cannot be stored exactly for this quantity; adjust it or use up to four decimal places.'):'';
     if(requested!==null)price.value=requested;
@@ -485,14 +529,8 @@
   function p0931CheckGrossDraft(services){
     const rows=[...document.querySelectorAll('.installation-confirmation-service-row')];
     if(!Array.isArray(services)||!rows.length||rows.length!==services.length)return false;
-    let requested=0n,stored=0n;
-    for(let i=0;i<rows.length;i++){
-      const v=rows[i].querySelector('.p0931-gross-input'),line=services[i];
-      if(!v||v.getAttribute('aria-invalid')==='true'||p0931GrossToNet(v.value,line.quantity)!==Number(line.unitPrice).toFixed(2))return false;
-      requested+=p0931GrossUnits(v.value)*BigInt(line.quantity);
-      stored+=BigInt(moneyCents(line.unitPrice))*115n*BigInt(line.quantity);
-    }
-    return (requested+50n)/100n===(stored+50n)/100n;
+    const plan=p0933PricePlan(rows.map((row,i)=>({gross:row.querySelector('.p0931-gross-input')?.value,quantity:services[i].quantity})),p0931?.route);
+    return Boolean(plan&&plan.every((x,i)=>x.net===Number(services[i].unitPrice).toFixed(2)));
   }
 
   function p0931RefreshRows(w){
@@ -528,6 +566,7 @@
       }
       const out=row.querySelector('.p0931-gross-output');if(out)out.textContent=money(Math.round(Number(qty.value||0)*Number(price.value||0)*115)/100);
     }
+    p0933ApplyPricePlan(w);
     const remaining=$('installationQuantityRemainingTotal');if(remaining)remaining.setAttribute('aria-live','polite');
   }
 
@@ -610,11 +649,13 @@
     if(error||!p0931Same(w)||data?.batchId!==batch||!p0931ValidateReceiptRead(data)||data.state!=='verified'||moneyCents(data.total)!==moneyCents(d.batch.total)||data.rows.length!==d.batch.expectedEvents.length+d.batch.receipts.length)throw Error('P0931_RECEIPT_BATCH_RESULT_UNCONFIRMED');
     const existing=data.rows.slice(0,d.batch.expectedEvents.length),added=data.rows.slice(existing.length);
     if(existing.some((r,i)=>r.eventId!==d.batch.expectedEvents[i])||added.some((r,i)=>r.amount!==d.batch.receipts[i].amount||normalizePaymentMethod(r.method)!==d.batch.receipts[i].method||String(r.reference||'')!==String(d.batch.receipts[i].reference||'')))throw Error('P0931_RECEIPT_BATCH_READBACK_HOLD');
-    const detail=await window.InstallationsServiceSafe.requestEditDetail(w.record.id);
+    const detail=await window.InstallationsServiceSafe.requestEditDetail(w.record.id,{financialReadback:true});
     if(!p0931Same(w)||moneyCents(detail.collection?.amountCollected)!==moneyCents(data.total)||normalizePaymentMethod(detail.collection?.paymentMethod)!==d.batch.receipts.at(-1).method||detail.collection?.collectionStatus!==p0931CollectionStatus(p0931CollectionPreview(Number(data.total),[],d.f.final)))throw Error('P0931_RECEIPT_AGGREGATE_READBACK_HOLD');
     w.receiptEvidence=data;w.pendingReceipts=[];quantityDetail=detail;
     $('installationQuantityAmountCollected').value=Number(data.total).toFixed(2);
-    $('installationQuantityPaymentMethod').value=d.batch.receipts.at(-1).method;
+    const payment=$('installationQuantityPaymentMethod'),method=d.batch.receipts.at(-1).method;
+    if(method&&![...payment.options].some(o=>o.value===method))payment.add(new Option(method,method));
+    payment.value=method;
     d.amount=Number(data.total);d.payment=d.batch.receipts.at(-1).method;
     $('installationQuantityCollectionStatus').value=p0931CollectionStatus(p0931CollectionPreview(d.amount,[],d.f.final));
     if(!p0931SavedMatches(d))throw Error('P0931_FINAL_DATA_READBACK_HOLD');
@@ -654,7 +695,7 @@
       if(response?.error){definite=!ambiguous&&typeof response.error.code==='string'&&/^[0-9A-Z]{5}$/.test(response.error.code);throw Error(response.error.message||'P09_PREISSUE_RESULT_HOLD')}
       const data=response?.data;
       if(!p09CorrectionReadback(data,d,batch))throw Error('P09_PREISSUE_RESULT_HOLD');
-      const detail=await window.InstallationsServiceSafe.requestEditDetail(w.record.id);
+      const detail=await window.InstallationsServiceSafe.requestEditDetail(w.record.id,{financialReadback:true});
       if(!p0931Same(w))return;
       const method=normalizePaymentMethod(data.rows.at(-1)?.method||'');
       if(moneyCents(detail.collection?.amountCollected)!==d.total||normalizePaymentMethod(detail.collection?.paymentMethod||'')!==method)throw Error('P09_PREISSUE_AGGREGATE_HOLD');
@@ -668,6 +709,26 @@
     }}
     finally{if(p0931Same(w)){w.busy=false;w.receiptCorrectionBusy=false;p0931Paint(w)}}
   }
+  async function p0933SaveBeforeCorrection(w){
+    if(!p09CorrectionAvailable(w))return;
+    const tr=p09ReviewText,notice=$('installationQuantityConfirmationStatus'),proof=w.receiptEvidence;
+    let draft;try{draft=p0931Draft();if(draft.attachments.length||draft.batch.receipts.length||draft.replacement||moneyCents(draft.amount)!==moneyCents(proof.total)||moneyCents(draft.f.final)<=moneyCents(quantityDetail?.finalAmount))throw Error('P0933_SAVE_SCOPE');}
+    catch(e){status(notice,tr('راجع الأسعار والمبلغ المثبت، واحفظ قبل إضافة المرفقات أو الدفعات الجديدة.','Review prices and verified receipts; save before adding attachments or new receipts.'),'error');return}
+    if(!await window.DaftraInvoiceWorkspace?.confirm?.(tr('حفظ الخدمات والأسعار المعدلة مع إبقاء الدفعات المثبتة دون تغيير؟','Save edited services and prices while retaining verified receipts unchanged?'))||!p09CorrectionAvailable(w)||w.receiptEvidence!==proof)return;
+    w.busy=true;p0931Paint(w);
+    try{
+      await p0931CheckMode(w);if(!p0931SavedMatches(draft))throw Error('P0933_DRAFT_CHANGED');
+      await saveWorkspace();if(!p0931Same(w))return;
+      const {data,error}=await window.customerSupabase.rpc('daftra_p0931_confirmation_receipts',{p_request:w.record.id,p_visit:w.record.visitId});
+      if(error||!p0931Same(w)||!p0931ValidateReceiptRead(data)||data.state!=='verified'||JSON.stringify(data.rows)!==JSON.stringify(proof.rows)||moneyCents(data.total)!==moneyCents(proof.total)||moneyCents(quantityDetail.finalAmount)!==moneyCents(draft.f.final)||!p0931SavedMatches(draft))throw Error('P0933_SERVICE_SAVE_READBACK_HOLD');
+      // Restore explicitly edited execution quantities and the selected date after the service readback.
+      p0931ExecutionLines(draft);
+      const edited=new Set(draft.qty.filter(x=>x.explicit).map(x=>x.requestServiceId));for(const field of document.querySelectorAll('.installation-confirmed-qty'))if(edited.has(field.dataset.requestServiceId))field.dataset.p0931Edited='true';
+      $('installationQuantityInvoiceDate').value=draft.invoiceDate;$('installationQuantityRemainingAction').value=draft.remainingAction;$('installationQuantityNoInvoice').checked=w.route==='no';syncNoInvoiceOption();
+      w.receiptEvidence=data;status(notice,tr('تم حفظ الإجمالي الجديد دون تعديل الدفعات؛ يمكنك تصحيح الدفعة إن لزم.','New total saved without changing receipts; correct the receipt if needed.'),'success');
+    }catch(e){if(p0931Same(w)){w.receiptUncertain=true;status(notice,tr('أعد فتح الموعد للتحقق من الإجمالي والدفعات قبل التصحيح.','Reopen the appointment to verify totals and receipts before correcting.'),'error')}}
+    finally{if(p0931Same(w)){w.busy=false;p0931Paint(w)}}
+  }
   function p09ReceiptCorrectionFields(w,r,g){
     if(!p09CorrectionAvailable(w))return;
     const tr=p09ReviewText,amount=p0931El('input',''),reason=p0931El('input',''),label=(text,node)=>{const l=p0931El('label','p0931-receipt-input');l.append(p0931El('small','',text),node);return l};
@@ -676,6 +737,9 @@
     amount.addEventListener('input',()=>normalizeNumericInput(amount));
     const button=p0931Btn(tr('حفظ تصحيح مبلغ الدفعة','Save receipt amount correction'),()=>void p09CorrectReceipt(w,r.eventId,amount.value,reason.value));
     g.append(label(tr('المبلغ الصحيح','Correct amount'),amount),label(tr('سبب التصحيح','Correction reason'),reason),button);
+    if(moneyCents(workspaceFinancials().final)>moneyCents(quantityDetail?.finalAmount)){
+      g.append(p0931Btn(tr('حفظ الإجمالي المعدل أولًا','Save edited total first'),()=>void p0933SaveBeforeCorrection(w)),p0931El('small','field-hint',tr('احفظ الإجمالي الجديد قبل زيادة دفعة قديمة. إذا استلمت فرقًا جديدًا أضفه كدفعة مستقلة.','Save the new total before increasing an old receipt. Add newly received funds separately.')));
+    }
   }
 
   function p0931PaintReceipts(w){
@@ -733,11 +797,12 @@
   }
   function p0931SyncDraftUi(w){
     if(p0931!==w||w.execution)return;
+    p0931RefreshRows(w);
     if(w.discountMode.value==='percent'){
       const gross=workspaceFinancials().gross,pct=Math.max(0,Math.min(100,Number(w.discountPercent.value)||0));
       const input=$('installationQuantityDiscountAmount'),value=(Math.round(gross*pct)/100).toFixed(2);if(input.value!==value){input.value=value;syncWorkspaceFinancials()}
     }
-    p0931RefreshRows(w);p0931FinancialPreview(w);
+    p0931FinancialPreview(w);
   }
 
   function p0931Draft(){
@@ -779,7 +844,7 @@
     titles.forEach((label,i)=>{const state=p.state==='complete'||i<p.stage?'done':i===p.stage?p.state==='hold'&&!renewalWaiting?'hold':p.state==='running'?'running':'waiting':'waiting';const li=p0931El('li','p0931-'+state),dot=p0931El('span','p0931-dot',state==='done'?'✓':state==='hold'?'!':'');dot.setAttribute('aria-hidden','true');const msg=p0931El('div','');msg.append(p0931El('strong','',label),p0931El('small','',state==='done'?tr('تم التحقق','Verified'):state==='running'?tr('جاري التنفيذ…','In progress…'):state==='hold'?tr('توقف للمراجعة','Review required'):tr('في الانتظار','Pending')));li.append(dot,msg);list.append(li)});box.append(list);
     if(p.authorizationRefreshing===true&&p.state==='running')box.append(p0931El('p','field-hint',tr('جاري تجديد التصريح تلقائيًا لنفس الطلب المحفوظ؛ لا يلزم أي إجراء يدوي.','Refreshing authorization automatically for the same saved request; no manual action required.')));
     if(p.state==='complete')box.append(p0931El('strong','',w.route==='no'?tr('تم تأكيد الموعد بدون فاتورة.','Appointment confirmed without invoice.'):tr('تم إصدار الفاتورة وربطها: ','Invoice issued and linked: ')+String(p.invoiceNumber||'')));
-    if(p.state==='hold'){if(renewalWaiting)box.append(p0931El('p','field-hint',tr('طلب الإصدار محفوظ؛ يتجدد الاعتماد تلقائيًا. يمكنك متابعة نفس الطلب دون إعادة إنشائه.','The saved issue is intact; authorization refreshes automatically. Continue the same request without recreating it.')));else{box.append(p0931El('p','field-hint',tr('لم تكتمل العملية. لا تكرر الإصدار؛ راجع الحالة المحفوظة.','The operation is incomplete. Do not reissue; review saved state.')));if(p.reason)box.append(p0931El('small','field-hint',String(p.reason)));}if(p.issueId)box.append(p0931Btn(renewalWaiting?tr('متابعة إصدار الفاتورة','Continue invoice issuance'):tr('فتح شاشة المتابعة والاسترداد','Open monitoring and recovery'),()=>{w.dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true})}));}
+    if(p.state==='hold'){if(renewalWaiting)box.append(p0931El('p','field-hint',tr('طلب الإصدار محفوظ؛ يتجدد الاعتماد تلقائيًا. يمكنك متابعة نفس الطلب دون إعادة إنشائه.','The saved issue is intact; authorization refreshes automatically. Continue the same request without recreating it.')));else{box.append(p0931El('p','field-hint',tr('لم تكتمل العملية. لا تكرر الإصدار؛ راجع الحالة المحفوظة.','The operation is incomplete. Do not reissue; review saved state.')));if(['P0931_RECEIPT_AGGREGATE_READBACK_HOLD','P0931_RECEIPT_BATCH_RESULT_UNCONFIRMED'].includes(p.reason))box.append(p0931El('p','field-hint',tr('قد تكون الدفعة محفوظة بالفعل. أغلق الموعد وافتحه وراجع الإيصالات المثبتة قبل إضافة أي مبلغ جديد.','The receipt may already be saved. Reopen and check verified receipts before adding funds.')));if(p.reason)box.append(p0931El('small','field-hint',String(p.reason)));}if(p.issueId)box.append(p0931Btn(renewalWaiting?tr('متابعة إصدار الفاتورة','Continue invoice issuance'):tr('فتح شاشة المتابعة والاسترداد','Open monitoring and recovery'),()=>{w.dialog.close();window.KYUMNavigation?.open?.('daftraIssueInvoice',{trustedNavigation:true})}));}
   }
   async function p0931Confirm(w){
     if(!p0931Same(w)||w.busy||w.receiptUncertain||w.execution||w.blockedExisting||!p09RouteAllowed(w.route)||w.route==='invoice'&&!w.ready)return;
@@ -898,11 +963,11 @@
     w.taxSummary=p0931El('div','p0931-grid');svcSection.append(w.taxSummary);w.nodes.push(w.taxSummary);
     w.collectionSummary=p0931El('div','p0931-grid');collectionSection.prepend(w.collectionSummary);w.nodes.push(w.collectionSummary);
     w.receiptsPanel=p0931El('section','p0931-receipts-panel');collectionSection.append(w.receiptsPanel);w.nodes.push(w.receiptsPanel);
-    const note=p0931El('p','field-hint',tr('سعر الوحدة شامل الضريبة؛ يدعم حتى أربع منازل عشرية لضمان التطابق مع السعر المخزن. لا يتم اعتماد فرق تقريب.','Unit price includes VAT, up to four decimals for exact agreement with stored prices. Rounding differences are not accepted.'));svcSection.append(note);w.nodes.push(note);
+    const note=p0931El('p','field-hint',tr('سعر الوحدة شامل الضريبة؛ يدعم حتى أربع منازل عشرية. بدون فاتورة فقط يمكن توزيع فرق هللة لكل سطر بشرط تطابق الإجمالي بالكامل. فواتير دفترة تتطلب تطابق كل سطر والإجمالي.','Unit price includes VAT, up to four decimals. Without an invoice only, one halala per line may be distributed if the overall total matches exactly. Daftra invoices require exact line and total agreement.'));svcSection.append(note);w.nodes.push(note);
     const ref=p0931El('div','p0931-grid');ref.append(p0931Field(tr('مرجع الدفع المسجل','Recorded payment reference'),quantityDetail?.collection?.reference||'—'));collectionSection.append(ref);w.nodes.push(ref);
     w.review=add(p0931El('section','installation-confirmation-workspace-section p0931-card'),'4');
     w.back=add(p0931Btn('',()=>{if(w.page===1)dialog.close();else{w.page--;p0931Paint(w);if(w.page===3)void p0931ReadReceipts(w)}}),'',actions);
-    w.next=add(p0931Btn('',()=>{if(w.next.disabled)return;if(w.execution){w.dialog.close();return}if(w.page===4){void p0931Confirm(w);return}if(w.page===3){try{p0931Draft()}catch(e){status($('installationQuantityConfirmationStatus'),e.message,'error');return}}w.page++;p0931Paint(w);if(w.page===3)void p0931ReadReceipts(w)},'primary-btn'),'',actions);
+    w.next=add(p0931Btn('',()=>{if(w.next.disabled)return;if(w.execution){w.dialog.close();return}if(w.page===4){void p0931Confirm(w);return}if(w.page===2&&!p0931CheckGrossDraft(collectWorkspaceServices())){status($('installationQuantityConfirmationStatus'),tr('راجع الأسعار: الإجمالي المدخل غير قابل للحفظ دون فرق تقريب.','Review prices: the entered total cannot be stored without a rounding difference.'),'error');return}if(w.page===3){try{p0931Draft()}catch(e){status($('installationQuantityConfirmationStatus'),e.message,'error');return}}status($('installationQuantityConfirmationStatus'),'');w.page++;p0931Paint(w);if(w.page===3)void p0931ReadReceipts(w)},'primary-btn'),'',actions);
     w.back.classList.add('p0931-nav');w.next.classList.add('p0931-nav');dialog.classList.add('p0931-live');p0931Paint(w);
   }
 
@@ -914,7 +979,7 @@
     quantityCurrent=r;
     quantityWorkspaceDirty=false;
     status($('installationQuantityConfirmationStatus'),t('appointments.completion.loadingWorkspace','Loading service and collection data...'));
-    const detail=await window.InstallationsServiceSafe.requestEditDetail(r.id);
+    const detail=await window.InstallationsServiceSafe.requestEditDetail(r.id,{financialReadback:true});
     quantityOptions=await window.InstallationsServiceSafe.requestEditOptions(detail.customerId||detail.customer?.id||null);
     $("installationQuantityRequestLabel").textContent=[`${r.executionNumber||r.requestNumber} — ${r.customerName}`,window.InstallationsService?.contractLabel?.(r)].filter(Boolean).join(" — ");
     renderWorkspace(detail);
@@ -1017,7 +1082,7 @@
         if(amount>0&&!payment)throw new Error(t('appointments.completion.validation.paymentRequired','Select a payment method before confirming the collection stage.'));
         if(!window.confirm(t('appointments.completion.recoveryConfirm','The missing collection stage will be recorded only for this completed visit using the current collection data. Continue?')))return;
         await window.InstallationsServiceSafe.recoverCompletionCollectionStage({id:quantityCurrent.id,visitId:quantityCurrent.visitId,amountCollected:amount,paymentMethod:deferred?'آجل':payment,notes:$("installationQuantityCollectionNotes")?.value.trim()||''});
-        quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id);
+        quantityDetail=await window.InstallationsServiceSafe.requestEditDetail(quantityCurrent.id,{financialReadback:true});
         renderWorkspace(quantityDetail);
         await refreshCollectionRecoveryState();
         invalidateP09Review();scheduleDaftraReview(0);
