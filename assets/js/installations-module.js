@@ -755,20 +755,7 @@
   }
 
   function currentFinancials(){
-    let quantity=0,subtotal=0;
-    document.querySelectorAll('#newInstallationServicesBody .installation-service-entry').forEach(row=>{
-      const qty=Math.max(0,Number(row.querySelector('.installation-service-quantity')?.value||0));
-      const price=Math.max(0,Number(row.querySelector('.installation-service-price')?.value||0));
-      quantity+=qty;subtotal+=qty*price;
-    });
-    const discountType=$('newInstallationDiscountType')?.value==='percentage'?'percentage':'amount';
-    const requestedDiscount=Math.max(0,Number($('newInstallationDiscount')?.value||0));
-    const tax=Math.round(subtotal*0.15*100)/100;
-    const gross=Math.round((subtotal+tax)*100)/100;
-    const discountValue=discountType==='percentage'?Math.min(requestedDiscount,100):requestedDiscount;
-    const discount=Math.min(discountType==='percentage'?Math.round(gross*discountValue/100*100)/100:discountValue,gross);
-    const final=Math.round((gross-discount)*100)/100;
-    return {quantity,subtotal,taxRate:15,tax,gross,discountType,discountValue,discount,final};
+    return window.PetatoeFinancialMath.totals(collectServices(),$('newInstallationDiscount')?.value||0,$('newInstallationDiscountType')?.value);
   }
 
   function recalculateServices() {
@@ -776,7 +763,7 @@
       const qty=Math.max(0,Number(row.querySelector('.installation-service-quantity')?.value||0));
       const price=Math.max(0,Number(row.querySelector('.installation-service-price')?.value||0));
       const output=row.querySelector('.installation-service-line-total');
-      if(output)output.textContent=money(qty*price);
+      if(output)output.textContent=money(window.PetatoeFinancialMath.lineTotal(price,qty));
     });
     const totals=currentFinancials();
     const discountInput=$('newInstallationDiscount');
@@ -1180,6 +1167,7 @@
       const services = collectServices();
       const animals = collectAnimals();
       const financials = currentFinancials();
+      if(!financials.valid)throw Error(appointmentT('appointments.completion.validation.services','راجع قيم الأسعار والكميات والخصم.'));
       const collection = collectCollection();
       const payload = {
         customerId: $("newInstallationCustomerId").value,

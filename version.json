@@ -1,17 +1,17 @@
 {
-  "version": "18.56.227",
-  "build": 185827,
+  "version": "18.56.228",
+  "build": 185828,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "تعميم مسار اعتماد وإصدار الفاتورة",
-  "titleEn": "Shared invoice handoff authorization",
+  "title": "توحيد الحسابات المالية الدقيقة",
+  "titleEn": "Exact financial totals",
   "notes": [
-    "إزالة قيد المدير الرئيسي من مسار الفوترة العام للمستخدم المؤهل.",
-    "استمرار تحقق صلاحيات الشاشات ونطاق الموعد من الخادم."
+    "توحيد حساب الإجماليات والضريبة والخصم بالهللة في المواعيد والفواتير الداخلية.",
+    "لا تغيير لدقة تخزين الأسعار أو ضوابط الفوترة والتحصيل."
   ],
   "notesEn": [
-    "General invoice handoff follows delegated screen permissions.",
-    "Server-side scope and financial controls retained."
+    "Exact cent-based totals across appointments and internal invoices.",
+    "Existing storage precision and financial guards retained."
   ],
-  "cacheToken": "petatoe-pwa-18-56-227-shared-handoff"
+  "cacheToken": "petatoe-pwa-18-56-228-financial-math"
 }
