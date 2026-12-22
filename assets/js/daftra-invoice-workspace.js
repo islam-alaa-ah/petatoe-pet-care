@@ -34,7 +34,7 @@
   auditOK:['نتيجة فحص المستندات موضحة أدناه. اعتماد الترحيل المالي النهائي غير متاح بعد.','Document review results are shown below. Final financial posting approval is not yet available.'],
   recoveryOK:['تمت قراءة نتيجة الاسترداد للمراجعة فقط. لا تعاود الإصدار.','Recovery review read only. Do not reissue.'],
   invoiceMatch:['مطابقة الفاتورة','Invoice match'],paymentMatch:['مطابقة التحصيل','Payment match'],electronicMatch:['حالة الفاتورة الإلكترونية','Electronic invoice status'],journalMatch:['مبالغ القيود المحاسبية','Journal arithmetic'],taxDetail:['تفاصيل الضريبة المستقلة','Independent tax detail'],accountMatch:['مطابقة الحسابات','Account mapping'],linkedMatch:['التغطية المستمرة للمستندات المرتبطة','Ongoing linked-document coverage'],linkedHistorical:['مطابقة المستندات مع سجل الإدارة الموثق','Historical admin baseline match'],branchRefunds:['مرتجعات الفرع المطابقة','Branch refund records'],branchCredits:['إشعارات الفرع الدائنة المطابقة','Branch credit-note records'],invoiceList:['قائمة الفواتير المستقلة','Independent invoice list'],paymentList:['قائمة التحصيل المستقلة','Independent payment list'],journalList:['القيود المرتبطة بالمستندات','Journal headers by source'],localLink:['ربط الفاتورة داخل بيتاتو','PETATOE local invoice link'],referenceMatch:['مطابقة المرجع عبر سجل العميل','Reference match in client history'],accountJournal:['مطابقة الحسابات مع القيود','Accounts matched to journal entries'],accountDetail:['مطابقة هوية الحسابات المستخدمة في القيود','Posted account identity match'],linkedVisible:['اكتمال الصفحات المرئية للمرتجعات','Visible refund/credit pages complete'],linkedCandidates:['مستندات مرتبطة محتملة','Possible linked documents'],
-  pass:['مطابق','Matched'],notVerified:['غير مثبت','Not verified'],ownOnly:['التحقق العام متاح لصاحب طلب الإصدار المصرح له فقط.','General review is available only to the authorized issue owner.'],
+  pass:['مطابق','Matched'],notVerified:['غير مثبت','Not verified'],ownOnly:['التحقق العام متاح للمستخدم المصرح له ضمن نطاق الطلب.','General review is available to an authorized user within the request scope.'],
   controlledNotice:['الإصدار يخضع لفحوصات الخادم. لا تعاود إرسال طلب غير مؤكد.','Dispatch is server-validated. Never resend an uncertain request.'],issueNow:['إصدار فاتورة دفترة','Issue Daftra invoice'],resumeNow:['استكمال الربط المحلي دون إعادة إرسال','Complete local link without resending'],writeConfirm:['تأكيد تنفيذ العملية المالية المحددة؟','Confirm the selected financial operation?'],readOnlyNotice:['هذه الأدوات للقراءة فقط. الإصدار الفعلي والإغلاق المالي مغلقان من الخادم.','These tools are read only. Financial dispatch and finalization are server-locked.']
  });
  Object.assign(words,{flowTitle:['متابعة إصدار الفاتورة','Invoice execution progress'],flowSaved:['حفظ الموعد والكميات المعتمدة','Appointment and approved quantities saved'],flowCheck:['فحص العميل والأصناف والأسعار والضريبة والتحصيل','Check customer, items, prices, tax and receipts'],flowReserve:['حجز العملية والتحقق من عدم التكرار','Reserve operation and prevent duplicates'],flowSend:['إصدار الفاتورة أو البحث عن نتيجة الإرسال','Issue invoice or locate delivery result'],flowRead:['مطابقة الفاتورة والتحصيل والفاتورة الإلكترونية','Verify invoice, payment and electronic invoice'],flowPost:['التحقق من القيود المحاسبية للفاتورة والتحصيل','Verify invoice and payment journals'],flowLink:['الربط المحلي وإغلاق الطلب','Link locally and close request'],flowDone:['تم بنجاح','Completed'],flowRunning:['جاري التنفيذ…','In progress…'],flowWait:['في الانتظار','Waiting'],flowHold:['توقف للمراجعة — لا تعاود الإرسال','Review required — do not resend'],flowIdle:['آخر حالة محفوظة؛ لا يوجد تنفيذ مؤكد الآن','Last saved state; no confirmed active execution'],flowRecover:['استرداد تلقائي دون إعادة إرسال','Automatic reconciliation without resend'],flowUnavailable:['تعذر قراءة تقدم الخادم؛ لم يتم افتراض نجاح أي مرحلة.','Server progress unavailable; no stage was assumed successful.'],flowConfirmTitle:['تأكيد إصدار الفاتورة','Confirm invoice issuance'],flowConfirm:['تأكيد','Confirm'],flowCancel:['إلغاء','Cancel']});
@@ -49,6 +49,7 @@
  const t=k=>words[k]?.[document.documentElement.lang?.startsWith('en')?1:0]||k;
  let active=false,owner=null,seq=0,model=null,busy=false,failed=false,tab='queue',query='',reviewDialog=null;
  let handoff=null,focusIssue=null,run=null,progress=null,progressUnavailable=false,pollTimer=null,pollBusy=false,confirmDialog=null;
+ Object.assign(words,{renewalNotice:['سيتم تجديد اعتماد الطلب تلقائيًا عند طلب الإصدار. لن تُرسل الفاتورة قبل اكتمال فحوصات الخادم.','Authorization will refresh automatically when you request issuance. No invoice is sent until server checks pass.'],renewalPendingStatus:['طلب الإصدار محفوظ؛ يجري تجديد الاعتماد تلقائيًا دون إعادة إنشاء الطلب.','The saved issue is intact; authorization refreshes automatically without creating a new request.']});
  const autoRecoverySeen=new Set();
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'—');if(cls)n.className=cls;return n;};
  const safeRow=(r,kind)=>r&&typeof r.requestNumber==='string'&&typeof r.customerName==='string'&&Number.isInteger(r.visitCount)&&r.visitCount>0&&typeof r.executionDate==='string'&&Array.isArray(r.lines)&&r.lines.length<=100&&r.lines.every(l=>typeof l.name==='string'&&(l.quantity===null||typeof l.quantity==='number')&&typeof l.unitPrice==='number')&&(kind==='preview'?r.status==='preview_only':r.status===(kind==='completed'?'complete':'awaiting_issue')&&Number.isFinite(r.gross)&&Number.isFinite(r.net)&&(kind!=='completed'||uuid(r.issueId)&&typeof r.verifiedNumber==='string')&&(r.issueId===undefined||uuid(r.issueId))&&(r.controlledLive===undefined||typeof r.controlledLive==='boolean')&&(r.canExecute===undefined||typeof r.canExecute==='boolean'));
@@ -76,7 +77,9 @@
   // Queue completion is authoritative; telemetry alone cannot mark an invoice complete.
   const stage=complete?7:Math.min(6,p?.stage??(recoverable(r)?3:r.executionState==='reserved'?2:0));
   const activeStage=!complete&&p?.state!=='hold'&&(ownRun||p?.state==='running'&&p.fresh)?Math.max(1,stage):null;
-  const hold=!complete&&(p?.state==='hold'||ownRun&&run.reason||!ownRun&&recoverable(r)&&activeStage===null);
+  const reason=ownRun&&run.reason?run.reason:p?.reason;
+  const renewalWait=!complete&&renewalPending(model,r)&&(reason==='AUTOMATIC_AUTHORIZATION_PENDING'||(!reason&&p?.state!=='hold'&&(!ownRun||run.action==='issue')));
+  const hold=!complete&&!renewalWait&&(p?.state==='hold'||ownRun&&run.reason||!ownRun&&recoverable(r)&&activeStage===null);
   const top=el('div',undefined,'diw-flow-heading');top.append(el('strong',t('flowTitle')),el('span',Math.round((complete?7:Math.max(1,stage))/7*100)+'%'));host.append(top);
   const bar=el('progress');bar.max=7;bar.value=complete?7:Math.max(1,stage);bar.setAttribute('aria-label',t('flowTitle'));host.append(bar);
   const list=el('ol',undefined,'diw-flow-list');
@@ -87,9 +90,10 @@
   host.append(list);
   if(complete&&r.verifiedNumber)host.append(el('p',t('complete')+' — '+r.verifiedNumber,'diw-flow-result'));
   else if(ownRun&&run.action==='resume')host.append(el('p',t('flowRecover'),'diw-flow-result'));
-  if(hold){const reason=p?.reason||run?.reason;host.append(el('p',t('flowHold')+(reason?' — '+reason:''),'diw-flow-error'));}
+  if(renewalWait)host.append(el('p',t('renewalPendingStatus'),'diw-flow-result'));
+  else if(hold)host.append(el('p',t('flowHold')+(reason?' — '+reason:''),'diw-flow-error'));
   else if(!complete&&!activeStage)host.append(el('p',t('flowIdle'),'diw-flow-result'));
-  if(p?.reason==='AUTOMATIC_AUTHORIZATION_PENDING'&&!complete)host.append(el('p',document.documentElement.lang?.startsWith('en')?'Automatic authorization is pending; the saved request is intact.':'جاري تجديد التصريح تلقائيًا؛ طلب الإصدار محفوظ.','diw-flow-result'));
+  
   if(!complete&&progressUnavailable)host.append(el('p',t('flowUnavailable'),'diw-flow-error'));
  }
  function paintProgress(){const r=rowById(focusIssue);if(!r)return;for(const node of root()?.querySelectorAll('.diw-flow')||[])if(node.dataset.issueId===r.issueId)updateTimeline(node,r);}
@@ -123,6 +127,7 @@
  const unsentIssue=r=>r?.status==='awaiting_issue'&&['none','reserved'].includes(r.executionState);
  const issueReady=(m,r)=>unsentIssue(r)&&(m.mode==='live'||m.mode==='manual'&&r.controlledLive===true);
  const renewalPending=(m,r)=>m.mode==='manual'&&unsentIssue(r)&&r.controlledLive===false;
+ const canRequestIssue=(m,r)=>issueReady(m,r)||renewalPending(m,r);
  const renewalRetry=(x,m,r)=>x?.status==='HOLD'&&x.reason==='LIVE_NOT_AUTHORIZED'&&x.writeAttempts===0&&m.mode==='manual'&&unsentIssue(r);
  async function awaitIssueAuthorization({model:m,id,revision,same,read,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),notify=()=>{}}){
   for(let n=0;n<=24;n++){
@@ -138,7 +143,7 @@
  // One explicitly authorized issue; one proven pre-send authorization retry, or recovery without resend.
  async function runFinancial(id,revision,action){
   if(run||inlineRun||!active||!canRow(rowById(id))||!online()||owner!==actor()||model?.revision!==revision||!uuid(id))return;
-  const r=rowById(id);if(!canRow(r)||r.status!=='awaiting_issue'||(action==='issue'?!(issueReady(model,r)||renewalPending(model,r)):!recoverable(r)))return;
+  const r=rowById(id);if(!canRow(r)||r.status!=='awaiting_issue'||(action==='issue'?!canRequestIssue(model,r):!recoverable(r)))return;
   const op={id,actor:owner,action,reason:null};if(action==='resume')autoRecoverySeen.add(owner+':'+id);run=op;focusIssue=id;tab='queue';query='';progress=null;progressUnavailable=false;render();schedulePoll(0);
   const same=()=>run===op&&actor()===op.actor&&owner===op.actor&&active&&canExecute()&&online();
   try{
@@ -155,6 +160,7 @@
     fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace,notify:m=>{model=m;render();}});if(!same())return;
     row=fresh.queue.find(r=>r.issueId===id);
     if(fresh.revision===revision&&issueReady(fresh,row)){x=await invokeFinancial(id,revision,'issue');if(!same())return;fresh=await readWorkspace();if(!same())return;row=fresh.queue.find(r=>r.issueId===id);}
+    else if(fresh.revision===revision&&renewalPending(fresh,row)){model=fresh;op.reason='AUTOMATIC_AUTHORIZATION_PENDING';return;}
    }
    // Only a definitive returned server result can start the one automatic recovery.
    // A transport timeout may leave the original invocation running; never overlap it.
@@ -210,6 +216,7 @@
     fresh=await awaitIssueAuthorization({model:fresh,id,revision,same,read:readWorkspace});if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');
     row=fresh.queue.find(r=>r.issueId===id);
     if(fresh.revision===revision&&issueReady(fresh,row)){response=await invokeFinancial(id,revision,'issue');if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');fresh=await readWorkspace();if(!same())throw Error('P0931_INLINE_SESSION_CHANGED');row=fresh.queue.find(r=>r.issueId===id);}
+   else if(fresh.revision===revision&&renewalPending(fresh,row)){finished=true;const held=outcome(fresh,'AUTOMATIC_AUTHORIZATION_PENDING');emit(held);return held;}
    }
    // Only a definitive server HOLD permits the same existing one-time resume.
    // No issue retry after transport failure or an unconfirmed response.
@@ -270,7 +277,8 @@
   const d=el('dialog',undefined,'diw-review-dialog');if(typeof d.showModal!=='function')return;
   d.setAttribute('aria-labelledby','diwReviewTitle');d.setAttribute('aria-describedby','diwReviewNotice');
   const title=el('h3',t('reviewTitle'));title.id='diwReviewTitle';
-  const notice=el('p',r.status==='awaiting_issue'&&(model.mode==='live'||r.controlledLive===true||['sent_unknown','hold','remote_verified'].includes(r.executionState))?t('controlledNotice'):t('readOnlyNotice'),'daftra-foundation-warning');notice.id='diwReviewNotice';
+  const requestIssue=canRequestIssue(model,r),recoverIssue=recoverable(r);
+  const notice=el('p',renewalPending(model,r)?t('renewalNotice'):requestIssue||recoverIssue?t('controlledNotice'):t('readOnlyNotice'),'daftra-foundation-warning');notice.id='diwReviewNotice';
   const details=el('dl',undefined,'diw-details');
   detail(details,'request',r.requestNumber);detail(details,'customer',r.customerName);detail(details,'date',r.executionDate);detail(details,'visits',r.visitCount);detail(details,'net',r.net.toFixed(2)+' '+t('currency'));detail(details,'vat',((Math.round(r.gross*100)-Math.round(r.net*100))/100).toFixed(2)+' '+t('currency'));detail(details,'gross',r.gross.toFixed(2)+' '+t('currency'));detail(details,'execution',state(r));
   if(r.verifiedNumber)detail(details,'complete',r.verifiedNumber);
@@ -423,13 +431,13 @@
   }
   if(uuid(r.issueId)){
    const choices=[['status','issueStatus'],['preview','planPreview']];
-   if(r.status==='awaiting_issue'&&(mode==='live'||r.controlledLive===true)&&['none','reserved'].includes(r.executionState))choices.push(['issue','issueNow']);
-   if(r.status==='awaiting_issue'&&['sent_unknown','hold','remote_verified'].includes(r.executionState))choices.push(['resume','resumeNow']);
+   if(requestIssue)choices.push(['issue','issueNow']);
+   if(recoverIssue)choices.push(['resume','resumeNow']);
    if(['complete','remote_verified'].includes(r.executionState))choices.push(['audit','audit']);
    if(['sent_unknown','hold','remote_verified'].includes(r.executionState))choices.push(['recover','recover']);
    for(const [action,label] of choices){const button=el('button',t(label),'secondary-btn');button.type='button';button.addEventListener('click',event=>invoke(action,event));controls.push(button);actions.append(button);}
   }else result.append(el('p',t('ownOnly')));
-  if(!uuid(r.issueId)||r.status!=='awaiting_issue'||mode!=='live'&&r.controlledLive!==true&&!['sent_unknown','hold','remote_verified'].includes(r.executionState))actions.append(locked);actions.append(close);d.prepend(title,notice,details);d.append(result,actions);
+  if(!uuid(r.issueId)||(!requestIssue&&!recoverIssue))actions.append(locked);actions.append(close);d.prepend(title,notice,details);d.append(result,actions);
   d.addEventListener('close',()=>{if(reviewDialog===d)reviewDialog=null;d.remove();if(trigger?.isConnected&&can()&&online())trigger.focus();});
   host.append(d);reviewDialog=d;try{d.showModal();close.focus();}catch{closeReview();}
  }
