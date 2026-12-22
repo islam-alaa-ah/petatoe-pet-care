@@ -39,6 +39,18 @@ export function planLinkedCustomerUpdate({client,local,linkedId}){
  return {status:"READY",changedFields:Object.keys(changes).sort(),body:{Client:full}};
 }
 export function sameLinkedClient(a,b){return canonical(a)===canonical(b)}
+// Daftra's full Client PUT can serialize previously null optional fields as
+// empty strings, zero dates or an empty JSON object. Only these measured,
+// one-way empty representations are equivalent in the POST-write readback.
+// Never use this for pre-write concurrency/identity checks or meaningful data.
+const emptyReadback=Object.freeze({
+ notes:"",last_login:"0000-00-00 00:00:00",last_ip:"",photo:"",
+ birth_date:"0000-00-00",map_location:"",national_id:"",link:"",extra_details:"{}"
+});
+function sameUnchangedField(k,before,after){
+ return canonical(before)===canonical(after)||
+  (Object.prototype.hasOwnProperty.call(emptyReadback,k)&&before===null&&after===emptyReadback[k]);
+}
 export function verifyLinkedCustomerUpdate(before,after,plan){
  if(plan?.status!=="READY"||!validClient(before,before?.id)||!validClient(after,before.id))return false;
  const expected=plan.body?.Client,changes=new Set(plan.changedFields);
@@ -47,7 +59,7 @@ export function verifyLinkedCustomerUpdate(before,after,plan){
  for(const k of fields){
   if(k==="modified")continue;
   if(changes.has(k)){if(k==="email"?norm(after[k]).toLowerCase()!==norm(expected[k]).toLowerCase():norm(after[k])!==norm(expected[k]))return false}
-  else if(canonical(before[k])!==canonical(after[k]))return false;
+  else if(!sameUnchangedField(k,before[k],after[k]))return false;
  }
  return true;
 }
@@ -91,7 +103,11 @@ export function createLinkedCustomerTransport({getToken,readJson,fetcher=fetch,t
  async function request(id,body){
   if(!/^[1-9]\d{0,14}$/.test(String(id)))throw Error("CUSTOMER_ID_HOLD");
   const t=await getToken();if(t?.ok!==true||typeof t.token!=="string"||!t.token||/\s/.test(t.token))throw Error("CUSTOMER_OAUTH_HOLD");
-  const r=await fetcher("https://petatoecare.daftra.com/api2/clients/"+id+".json?request_branch_id=1",{method:body===undefined?"GET":"PUT",headers:{Accept:"application/json",Authorization:"Bearer "+t.token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
+  // Offline individual records without an email use Daftra's documented
+  // skip_email query flag only when preserving the existing email/phones.
+  // Identity and phone matching are already independently checked upstream.
+  const offlineNoEmail=body!==undefined&&String(body.Client?.is_offline)==="1"&&!norm(body.Client?.email)&&[body.Client?.phone1,body.Client?.phone2].some(v=>Boolean(normalizeCustomerPhone(v)));
+  const r=await fetcher("https://petatoecare.daftra.com/api2/clients/"+id+".json?request_branch_id=1"+(offlineNoEmail?"&skip_email=1":""),{method:body===undefined?"GET":"PUT",headers:{Accept:"application/json",Authorization:"Bearer "+t.token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",cache:"no-store",signal:timeoutSignal(12000)});
   if(!r.ok||!r.headers.get("content-type")?.toLowerCase().includes("application/json")){await r.body?.cancel();throw Error("CUSTOMER_HTTP_HOLD")}
   return readJson(r,1048576);
  }
