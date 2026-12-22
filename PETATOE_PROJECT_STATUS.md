@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-22 الرياض | P09.32H تجديد الاعتماد المشترك منشور 18.56.223؛ القبول المالي الفعلي مؤجل لأول طلب مؤهل
+آخر تحديث: 2026-12-22 الرياض | P09.33A استقرار المبيعات والتحصيل منشور 18.56.224؛ المراجعة الشاملة مستمرة
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09.33 — OPERATIONAL_STABILITY / P09.33A — SALES_FRESHNESS / 18.56.224 (2026-12-22 الرياض)
+
+- خط أساس بداية المرحلة: main 2cb3420a9f003d2621863f5d461beea936208fef، Pages run 51010314487 completed/success، version 18.56.223 build 185823، Evidence VERIFIED، pending=0 complete=11. قراءة AGENTS.md وPETATOE_PROJECT_STATUS.md.
+- الفحص الأولي SQL قراءة فقط في الدفعة السابقة: 11/11 snapshot integrity، 11/11 finalization evidence وcreator/electronic status، 11/11 ledger/remote/snapshot link، 11/11 local invoice link، 11/11 collection arithmetic applicable، 11 distinct remote invoices؛ مرتجع مكتمل واحد وإلغاء محلي مطابق، 10 فواتير غير مرتجعة صادرة. customer links 585/585 unique CRM/Daftra، active mapped catalog candidates 96. contracts=0، contract sessions=0، contract receipts=0؛ لا ادعاء اختبار مالي فعلي للعقود.
+- P09.33A: assets/js/daftra-invoice-workspace.js يصدر إشعار تحديث داخل الجلسة الحالية بعد ثبوت إغلاق طلب الفاتورة من workspace، أو تحقق release المالي للمرتجع، أو نتيجة LATER_RECEIPT_LINKED للتحصيل/الاسترداد؛ لا يرسل طلبًا ماليًا جديدًا ولا يصدر إشعارًا عند مجرد عدم وضوح نتيجة الإرسال. الحفاظ على petatoe-refund-released مع هوية الجلسة. assets/js/sales-invoices-service.js يضيف epoch/barrier لعزل القراءات والكتابات القديمة عند invalidation وينتظر انتهاء القراءات المتداخلة قبل مسح cache، ويفشل مغلقًا في الجلسة الحالية إذا فشل مسح cache؛ acceptsUpdate يطابق namespace/context/epoch. assets/js/sales-invoices.js يرفض نتائج الحساب السابق ويعيد قراءة السجل عند فتحه online أو بعد حدث مالي مثبت، مع الإبقاء على فلاتر الفواتير وأزرار المرتجع/التعديل المعتمدة. assets/js/sales-reports.js يستخدم owner ثابتًا لمفتاح cache والتخزين وفحص كل صفحة، يعزل generation السابق، يبطل cache والتقرير التجميعي للتحصيل بعد الحدث المالي المثبت ويعيد القراءة عند العرض. إلغاء صلاحية cache v3 للتقرير لصالح v4؛ القراءة offline تحتاج cache حديثًا من الإصدار الجديد؛ التحديث في الجلسة الحالية ولا ادعاء مزامنة فورية بين أجهزة مختلفة.
+- اختبارات: tests/p0933_sales_freshness.cjs = 56 assertions PASS باستخدام الكود الفعلي مع mocks وV8: stale result، in-flight cache write، consecutive invalidations، cache delete failure، session switch، refresh from verified event، رفض event مستخدم آخر، owner-specific report storage، publisher guards؛ إعادة P09.32H fixtures = 50/50 PASS؛ syntax PWA وservice worker PASS. لا إجراء مالي تجريبي ولا تعديل SQL/Edge/permissions/financial gates. لا اختبار متصفح حقيقي أو تحقق بصري responsive/RTL/LTR؛ تعذر clone المستودع داخل بيئة التنفيذ المحلية بسبب DNS، ولا اعتبار syntax أو mocks اختبارًا بصريًا.
+- النشر: PR #27 merged، main 02dae55646b2a5bc1f9760569dfe29072317e493، Pages run 51026273733 completed/success، build/deploy/report-build-status success. version.json 18.56.224/build 185824، index script tags وPWA وservice-worker cache token متطابقة. الرجوع عند الحاجة عبر revert PR #27 مع إعادة cache token وإصدار متوافق؛ لا migration جديدة.
+- حالة P09.33A: IMPLEMENTED / TESTED (isolated) / DEPLOYED. المرحلة العامة P09.33 تبقى IN PROGRESS؛ المتبقي: regression متصفح معزول Desktop/Mobile وlight/dark وAR/EN، مراجعة نهائية لمسارات العقود والمخزون والصلاحيات والتقارير واستقرار الأداء وسجلات Edge، توثيق أي خلل مؤكد ومعالجته دون إعادة المراحل السابقة. قبول مالي حي لأول حالة حقيقية (فاتورة مستخدم آخر، تجديد، مرتجع، تحصيل لاحق، عقد) مؤجل وفق قرار المالك. لا إغلاق للمرحلة الكاملة قبل الاختبارات المنطبقة.
 
 ## P09.32H — AUTOMATIC_SCOPED_APPROVAL_RENEWAL / 18.56.223 (2026-12-22 الرياض)
 
