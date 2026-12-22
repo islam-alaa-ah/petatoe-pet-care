@@ -20,6 +20,9 @@ function init(core){
  const scopedViews=new Set(["contractsDashboard","contractsReports"]);
  const permit=(k,a)=>Boolean(window.PermissionEngine?.canView?.(k)&&window.PermissionEngine?.can?.(k,a));
  const canNew=()=>permit("contractsNew","add");
+ const canRemoteReceipt=()=>permit("contractsReceipts","add")&&permit("contractsReceipts","edit");
+ const canPooledAudit=()=>permit("contractsSettlements","view");
+ const canRefundAudit=()=>permit("contractsSettlements","edit");
  const canApprove=()=>canNew()&&permit("installationRequestNew","add")&&permit("installationSchedule","edit");
  const canDraft=d=>permit("contractsNew",Number(d?.revision||0)>0?"edit":"add");
  const canTemplate=p=>permit("contractsTemplates",p?.template_id||p?.revision?"edit":"add");
@@ -68,7 +71,7 @@ function init(core){
  // Receipt actions never auto-dispatch from a local capture or contract approval.
  async function accountRefundAudit(){
   const requestView=view,actor=owner,seq=serial,ds=detailSerial,id=detailId;
-  if(!isAdmin()||busy||pendingChange||requestView!=="contractsSettlements"||!allowed()||navigator.onLine===false||!detail||!id)return;
+  if(!canRefundAudit()||busy||pendingChange||requestView!=="contractsSettlements"||!allowed()||navigator.onLine===false||!detail||!id)return;
   const current=()=>requestView===view&&actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&id===detailId&&allowed();
   busy=true;render();
   try{
@@ -84,7 +87,7 @@ function init(core){
  }
  async function pooledCreditAudit(){
   const requestView=view,actor=owner,seq=serial,ds=detailSerial,id=detailId;
-  if(!isAdmin()||busy||pendingChange||requestView!=="contractsSettlements"||!allowed()||navigator.onLine===false||!detail||!id)return;
+  if(!canPooledAudit()||busy||pendingChange||requestView!=="contractsSettlements"||!allowed()||navigator.onLine===false||!detail||!id)return;
   const current=()=>requestView===view&&actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&id===detailId&&allowed();
   busy=true;render();
   try{
@@ -108,7 +111,7 @@ function init(core){
  }
  async function receiptAction(receiptId,action){
   const audit=action==="contract_receipt_audit",requestView=view;
-  if(!isAdmin()||busy||pendingChange||!(requestView==="contractsReceipts"||(audit&&requestView==="contractsSettlements"))||!allowed()||navigator.onLine===false||!detail||!finance||!data)return;
+  if(!canRemoteReceipt()||busy||pendingChange||!(requestView==="contractsReceipts"||(audit&&requestView==="contractsSettlements"))||!allowed()||navigator.onLine===false||!detail||!finance||!data)return;
   const actor=owner,contractId=detail.contract.id,seq=serial,ds=detailSerial;
   const current=()=>actor===owner&&actor===uid()&&seq===serial&&ds===detailSerial&&view===requestView&&allowed()&&detail?.contract?.id===contractId;
   const local=finance.dispatch.receipts.find(x=>x.id===receiptId);
@@ -181,7 +184,7 @@ function init(core){
  async function loadDetail(id){const requestView=view,actor=owner,seq=serial,ds=++detailSerial;detailId=id;detail=null;finance=null;operational=null;dueRows=null;render();const financial=isAdmin()||["contractsReceipts","contractsSettlements"].includes(requestView),settlement=isAdmin()||requestView==="contractsSettlements";const [result,f,o,dispatch,valueAmend,settlementEvidence,refundDraft]=await Promise.all([rpc("p10_contract_detail",{p_contract:id}),financial?rpc("p10_contract_financial_read",{p_contract:id}):Promise.resolve({contract_id:id,receipts:[],reviews:[]}),settlement?rpc("p10_contract_operational_read",{p_contract:id}):Promise.resolve({contract_id:id}),financial?rpc("p10_receipt_dispatch_read",{p_contract:id}):Promise.resolve({contract_id:id,receipts:[]}),settlement?rpc("p10_contract_value_amend_read",{p_contract:id}):Promise.resolve({contract_id:id}),requestView==="contractsSettlements"?rpc("p10_contract_settlement_evidence",{p_contract:id}):Promise.resolve(null),requestView==="contractsSettlements"?rpc("p10_account_refund_draft",{p_contract:id,p_action:"status"}).catch(()=>null):Promise.resolve(null)]);if(requestView!==view||actor!==owner||actor!==uid()||!allowed()||seq!==serial||ds!==detailSerial)return;if(result?.contract?.id!==id||!Array.isArray(result.sessions)||!Array.isArray(result.due_plan)||f?.contract_id!==id||!Array.isArray(f.receipts)||!Array.isArray(f.reviews))throw Error("P10_DETAIL_READBACK");if(o?.contract_id!==id)throw Error("P10_OPERATIONAL_READBACK");if(dispatch?.contract_id!==id||!Array.isArray(dispatch.receipts)||dispatch.receipts.length!==f.receipts.length||new Set(dispatch.receipts.map(x=>x.id)).size!==dispatch.receipts.length||new Set(f.receipts.map(x=>x.id)).size!==f.receipts.length||f.receipts.some(r=>!dispatch.receipts.some(x=>x.id===r.id&&["not_dispatched","sent_unknown","verified"].includes(x.state))))throw Error("P10_DISPATCH_READBACK");detailId=id;detail=result;if(requestView==="contractsSettlements"&&(settlementEvidence?.contract_id!==id||settlementEvidence.financial_state!=="review_required"||settlementEvidence.refund_allowed!==false))throw Error("P10_SETTLEMENT_EVIDENCE_READBACK");finance={...f,dispatch,settlementEvidence,refundDraft};if(valueAmend?.contract_id!==id)throw Error('P10_VALUE_AMEND_READBACK');operational={...o,valueAmend};dueRows=result.due_plan.map(x=>({date:x.date,amount:String(x.amount)}));render()}
  function refundDraftValid(r,id){return r?.contractId===id&&["not_registered","review_hold","stale_review","review_withdrawn"].includes(r.state)&&r.dispatchAllowed===false&&r.refundAllowed===false&&r.availableCredit===null&&(r.state==="not_registered"||typeof r.reviewId==="string"&&typeof r.operationId==="string"&&r.reviewId===r.operationId)&&(!["review_hold","stale_review"].includes(r.state)||typeof r.amount==="string"&&/^\d{1,12}\.\d{2}$/.test(r.amount)&&r.currency==="SAR"&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))}
  async function refundDraftAction(action,reviewId,form){
-  if(!isAdmin()||busy||pendingChange||view!=="contractsSettlements"||!allowed()||!detail||!finance||navigator.onLine===false)return;
+  if(!canRefundAudit()||busy||pendingChange||view!=="contractsSettlements"||!allowed()||!detail||!finance||navigator.onLine===false)return;
   const id=detailId,actor=owner,ds=detailSerial,seq=serial;
   const current=()=>view==="contractsSettlements"&&owner===actor&&uid()===actor&&ds===detailSerial&&seq===serial&&id===detailId&&allowed();
   const args={p_contract:id,p_action:action,p_review:reviewId};
@@ -247,7 +250,7 @@ function init(core){
      const state=entry?.state;
      const label=state==="verified"?(en()?"Previously matched: ":"سبق مطابقتها: ")+entry.remote_id:state==="sent_unknown"?(en()?"Reconciliation required — do not resend":"تحتاج مطابقة دون إعادة إرسال"):state==="not_dispatched"?(en()?"Not dispatched":"لم ترسل"):t("unknown");
      const item=card(r.reference,el("p",r.received_date+" · "+r.amount+" SAR · "+t(r.method)),el("p",label));
-     if(isAdmin()&&entry&&["not_dispatched","sent_unknown","verified"].includes(state)){
+     if(canRemoteReceipt()&&entry&&["not_dispatched","sent_unknown","verified"].includes(state)){
       const status=button(en()?"Check status":"فحص حالة القبض",()=>receiptAction(r.id,"contract_receipt_status"));
       item.append(status);
       if(["verified","sent_unknown"].includes(state))item.append(button(en()?"Check receipt and journal (read-only)":"فحص سند دفترة والقيد المحاسبي (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
@@ -278,19 +281,19 @@ function init(core){
   if(mode==="contractsSettlements"){
    const ev=f.settlementEvidence;if(!ev)throw Error("P10_SETTLEMENT_EVIDENCE_REQUIRED");
    const future=d.sessions.filter(s=>ev.sessions.some(x=>x.id===s.id&&x.category==="eligible_future")),protectedSessions=d.sessions.filter(s=>!future.some(x=>x.id===s.id));
-   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));if(isAdmin()){summary.append(button(en()?"Review pooled customer credit (read-only)":"مراجعة الرصيد العام للعميل (قراءة فقط)",pooledCreditAudit));summary.append(button(en()?"Match refund document and save evidence (no payout)":"مطابقة سند رد الرصيد وحفظ الدليل (دون صرف)",accountRefundAudit));}panel.append(summary);
+   const summary=card(t("settlementEvidence"),el("p",t("settlementBlocked")));for(const [key,value] of [["futureAgreed",ev.future_agreed_value],["protectedAgreed",ev.protected_agreed_value],["declared",ev.declared_received],["previouslyMatched",ev.previously_matched_received],["unknownDispatch",ev.unknown_dispatch_amount],["unsentReceipt",ev.unsent_amount]])summary.append(el("p",t(key)+": "+value+" SAR"));summary.append(el("p",t("invoiceHistory")+": "+ev.invoice_history_count),el("p",t("issueHistory")+": "+ev.issue_history_count));if(!ev.session_total_matches)summary.append(el("p",t("sessionMismatch"),"p10-warning"));if(canPooledAudit())summary.append(button(en()?"Review pooled customer credit (read-only)":"مراجعة الرصيد العام للعميل (قراءة فقط)",pooledCreditAudit));if(canRefundAudit())summary.append(button(en()?"Match refund document and save evidence (no payout)":"مطابقة سند رد الرصيد وحفظ الدليل (دون صرف)",accountRefundAudit));panel.append(summary);
    const receiptsReview=card(en()?"Daftra receipt review":"مراجعة سندات القبض في دفترة",el("p",en()?"Recheck previous receipts without posting, allocating or refunding. Credit belongs to the customer account, not an individual contract; these observations do not prove the available balance.":"أعد فحص السندات السابقة دون ترحيل أو تخصيص أو رد. الرصيد عام للعميل وليس محجوزًا للعقد؛ ولا تثبت هذه المؤشرات الرصيد المتاح."));
    for(const r of f.receipts){
     const entry=f.dispatch.receipts.find(x=>x.id===r.id);
     const item=card(r.reference,el("p",r.received_date+" · "+r.amount+" SAR · "+t(r.method)),el("p",entry?.state==="verified"?(en()?"Previously matched":"سبق مطابقته"):entry?.state==="sent_unknown"?(en()?"Dispatch uncertain":"نتيجة الإرسال غير مؤكدة"):(en()?"Not dispatched":"لم يرسل")));
-    if(isAdmin()&&["verified","sent_unknown"].includes(entry?.state))item.append(button(en()?"Check receipt and journal (read-only)":"فحص سند دفترة والقيد المحاسبي (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
+    if(canRemoteReceipt()&&["verified","sent_unknown"].includes(entry?.state))item.append(button(en()?"Check receipt and journal (read-only)":"فحص سند دفترة والقيد المحاسبي (قراءة فقط)",()=>receiptAction(r.id,"contract_receipt_audit")));
     receiptsReview.append(item);
    }
    panel.append(receiptsReview);
    panel.append(el("p",t("settlement")),card(t("future"),el("strong",future.length),...future.map(s=>el("p",t("sessions")+" "+s.ordinal+" · "+s.date+" · "+s.agreed_value+" SAR"))),card(t("protected"),el("strong",protectedSessions.length),...protectedSessions.map(s=>el("p",t("sessions")+" "+s.ordinal+" · "+s.status))),el("p",t("unknown")+" · "+t("receiptHold")));
    panel.append(card(t("reviewRequest"),el("p",t("noFinancialProof")),el("p",t("declared")+": "+f.declared_received+" SAR")));const open=f.reviews.find(x=>!x.withdrawn_at&&!x.resolved_at);
    if(o.hold!=="none"){panel.append(card(t("operationalHold"),el("p",t(o.hold)),el("p",t("heldSessions")+": "+o.held_session_count),...(o.settlement_pending?[el("p",t("settlementPending"))]:[])));if(o.hold==="paused"&&canChange("resume")){const resume=button(t("resume"),()=>change("resume",{},"confirmResume"),true);resume.disabled=!o.ready||o.settlement_pending;panel.append(resume)}}
-   if(isAdmin())panel.append(refundDraftPanel(f,open));
+   if(canRefundAudit())panel.append(refundDraftPanel(f,open));
    if(open?.kind==="amend"&&o.hold==="none"&&canChange("value_amended"))panel.append(valueAmendPanel(d,open));
    if(open?.kind==="amend"&&o.hold==="none"&&canChange("schedule_amended")){const choices=new Map();const editor=card(t("scheduleAmend"),el("p",en()?"Select future unstarted sessions; only schedule changes are supported.":"حدد الجلسات غير المبدوءة؛ الملحق يغير المواعيد فقط دون الأسعار أو الدفعات."));for(const s of d.sessions.filter(x=>x.unstarted)){const slot={session_id:s.id,date:s.date,time:String(s.time??"12:00").slice(0,5),team_id:s.team_id??"",car_id:cat.teams.find(x=>x.id===s.team_id)?.car_id??""};const ck=el("input");ck.type="checkbox";ck.addEventListener("change",()=>{if(ck.checked)choices.set(s.id,slot);else choices.delete(s.id)});const label=el("label");label.append(ck,el("span",t("sessions")+" "+s.ordinal));editor.append(row(label,field(t("date"),slot.date,v=>slot.date=v,"date"),sel(t("time"),slot.time,core.slots.map(v=>({value:v,label:v})),v=>slot.time=v,false),sel(t("team"),slot.team_id,teamOpts(),v=>{slot.team_id=v;slot.car_id=cat.teams.find(x=>x.id===v)?.car_id??""},false)))}const submit=button(t("scheduleAmend"),()=>{if(!choices.size)throw Error(t("none"));return change("schedule_amended",{review_id:open.id,rows:[...choices.values()]},"confirmAmend")},true);submit.disabled=!o.ready||busy||Boolean(pendingChange);editor.append(submit);panel.append(editor)}
    if(open){const approve=button(t("executeReview"),()=>change("execute_review",{review_id:open.id},"confirmOperate"),true);approve.disabled=!canChange("execute_review")||!o.ready||o.hold!=="none"||!["pause","cancel"].includes(open.kind)||(open.kind==="pause"&&o.eligible_future_count===0)||(open.kind==="cancel"&&(!o.all_unstarted||o.has_declared_receipts));panel.append(card(t("reviewOpen"),el("p",t(open.kind)+" · "+open.reason),el("p",t("operationalGated")),approve,...(canChange("withdraw_review")?[button(t("reviewWithdraw"),()=>change("withdraw_review",{review_id:open.id},"confirmWithdraw"))]:[])));if(open.kind==="cancel"&&o.hold==="none"&&canChange("hold_for_settlement")){const hold=button(t("holdSettlement"),()=>change("hold_for_settlement",{review_id:open.id},"confirmHoldSettlement"),true);hold.disabled=!o.ready||o.eligible_future_count===0;panel.append(card(t("holdSettlement"),el("p",t("futureOnly")),el("p",String(o.eligible_future_count)),hold))}}
