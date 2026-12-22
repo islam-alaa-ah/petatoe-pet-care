@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-22 الرياض | P09.32F/G تعميم المسارات الرئيسية؛ قبول مالي فعلي وتجديد اعتماد المنشئ غير النشط متبقيان
+آخر تحديث: 2026-12-22 الرياض | P09.32H تجديد الاعتماد المشترك منشور 18.56.223؛ القبول المالي الفعلي مؤجل لأول طلب مؤهل
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -9,6 +9,15 @@
 - لا تتجاوز الموافقات اللازمة أو سلامة الإنتاج، ولا تدّعِ تحققًا أو نشرًا لم يُثبت. حدّث هذا السجل بعد كل دفعة، مع بيان الاختبارات والنشر والموانع والمرحلة التالية. عند تعذر جزء مستقل، استكمل ما لا يتأثر به.
 - هذا التحديث توثيقي فقط ولا يغيّر أي قرار مالي أو صلاحية أو بوابة تكامل أو إصدار إنتاج. خط الأساس والمرحلة المفتوحة أدناه محفوظان كما هما. إضافة المرجع لا تعني تغيير النموذج المستخدم أو قدراته.
 
+
+## P09.32H — AUTOMATIC_SCOPED_APPROVAL_RENEWAL / 18.56.223 (2026-12-22 الرياض)
+
+- تحقق خط الأساس: main 8d66ddff4f337cf7530eef0855453097d4f5a50f، Pages 50989948300 completed/success لـ18.56.222، Supabase ACTIVE_HEALTHY، Edge daftra-execution v81 ACTIVE verify_jwt=true. لا إعادة P09.32A-G.
+- migration 20261222081200_p0932h_automatic_approval_renewal applied success على الإنتاج: تعديل renew_unsent_invoice_scope وrenew_unsent_invoice_day؛ helper خاص renewal_eligibility_actor_p0932h يختار شاهد أهلية نشطًا يملك صلاحيات الفوترة ونطاق كل الزيارات، يفضل المنشئ المؤهل وإلا يختار مستخدمًا مؤهلًا دون انتحال هويته. هوية المنشئ الأصلية وربط scope/fingerprint/ledger محفوظة؛ إعادة فحص حارس التنفيذ للمستخدم الحقيقي والتذكرة الواحدة والتحقق من البيانات وعدم وجود claim/finalization كما هي. سجل private issue_scope_renewal_audit_p0932h يسجل التجديد بواسطة النظام مع creator/eligibility witness وليس باعتباره منفذًا ماليًا. RLS enabled، لا صلاحية مباشرة للمتصفح أو service_role، ولا execute على الدوال الخاصة للأدوار الخارجية.
+- اختبارات SQL قراءة فقط بعد التركيب: 11/11 presence، 11/11 fallback عند منشئ مفقود، 11/11 null creator، 11/11 منع تكرار الزيارات، 11/11 أولوية المنشئ المؤهل، invalid_empty_scope denied. مصفوفة فعلية 110 نطاق/مستخدم: 33/33 أولوية للمؤهل و77/77 بديل مؤهل عند عدم صلاحية المنشئ المفترض؛ لا حساب غير نشط فعليًا ضمن العينة (10 مستخدمين نشطين). 2/2 حارسا التجديد مثبتان، 3/3 private ACL؛ RLS advisor INFO no policy مقصود لعدم السماح بالوصول المباشر. pending=0 complete=11 audit rows=0 active_scope=0 eligible=3؛ لم يتغير أي دور أو فاتورة أو دفعة. Cron petatoe-daftra-evidence-v1 نشط كل دقيقتين، evidence_state=VERIFIED؛ شروط fresh evidence وsingleton وحدود الشهر المحاسبي V4 لم تتغير. لا إلغاء لضوابط الإرسال.
+- UI 18.56.223 / build 185823: assets/js/daftra-invoice-workspace.js يوحد شرط إتاحة زر الإصدار مع مسار الانتظار التلقائي الموجود؛ يتيح طلب إصدار الطلب المحفوظ وهو awaiting authorization بعد تأكيد المستخدم، ولا إرسال قبل اجتياز فحوصات الخادم. حالات sent_unknown/hold/remote_verified للاسترداد فقط. تم تمييز انتظار التجديد الآمن عن خطأ نتيجة إرسال غير مؤكدة. assets/js/installation-completion.js يعرض حالة انتظار عند AUTOMATIC_AUTHORIZATION_PENDING ويتيح متابعة نفس الطلب دون إنشائه مرة أخرى. تحديث index/PWA/service-worker/version. tests/p0932h_approval_renewal_ui.cjs: 50 fixture/syntax assertions PASS عبر V8 على ملفات main بعد الدمج، وsyntax مستقل لـPWA/service-worker PASS. لم ينفذ اختبار متصفح حقيقي/قبول مالي حي؛ لا ادعاء E2E لأن pending=0. لا تعديل Edge v81 أو matrix أو إعدادات التفعيل أو أي مستند مالي.
+- تحقق النشر: PR #26 merged، main 0d9e86969818cec9957e05cb8106fec4d2e51dba، Pages run 51009900511 completed/success؛ build وdeploy وreport-build-status success؛ version.json على main مطابق 18.56.223/build 185823. ملفات patch وrollback محفوظة في supabase/patches؛ rollback يعيد تعريف الدالتين السابقين مع إبقاء سجل التدقيق، ورجوع UI مستقل إذا لزم.
+- حالة المرحلة P09.32H: IMPLEMENTED / TESTED (isolated/read-only) / DEPLOYED؛ تشغيل مسار التجديد التلقائي المثبت على الإنتاج مع صلاحيات جميع المؤهلين. القبول المالي الحي لأول طلب يحتاج تجديدًا مؤجل لوجود pending=0؛ لا إعلان CLOSED للقبول المالي الكامل P09.32، ولا ضمان لحالات عدم الأهلية الحقيقية أو تعذر الإثبات/الاتصال أو خارج الشهر المحاسبي المدعوم. مدة الحجز/التذكرة الداخلية والانتظار المحدود في الواجهة لم تلغ؛ لا طلب اعتماد يدوي جديد، ويمكن متابعة نفس الطلب إذا بقي قيد الانتظار.
 
 ## P09.32F/G — SHARED_FINANCIAL_ACTION_SCOPES / 18.56.222 (2026-12-22 الرياض)
 
