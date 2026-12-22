@@ -1,17 +1,17 @@
 {
-  "version": "18.56.222",
-  "build": 185822,
+  "version": "18.56.223",
+  "build": 185823,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "تفويض الفوترة والمرتجعات بين المستخدمين",
-  "titleEn": "Scoped shared invoice and correction execution",
+  "title": "تجديد اعتماد الفواتير تلقائيًا لجميع المستخدمين المؤهلين",
+  "titleEn": "Automatic scoped invoice approval renewal",
   "notes": [
-    "تعميم إجراءات الإصدار والتحصيل والمرتجعات وإعادة التأكيد للمستخدمين المصرح لهم داخل نطاق البيانات، مع حفظ هوية المنشئ وتدقيق المنفذ والتذكرة الواحدة.",
-    "المسارات المالية الفعلية متعددة المستخدمين تحتاج اختبار قبول؛ تجديد اعتماد طلب محفوظ عند تعطيل منشئه يبقى مقيدًا بالحارس الحالي."
+    "تجديد اعتماد الطلب غير المرسل دون اشتراط بقاء منشئه نشطًا، مع الحفاظ على الصلاحيات وسجل التنفيذ ومنع التكرار.",
+    "إتاحة متابعة الإصدار أثناء تجديد الاعتماد التلقائي من شاشة الطلبات المحفوظة، دون إنشاء طلب جديد. القبول المالي الفعلي مؤجل لأول طلب مؤهل."
   ],
   "notesEn": [
-    "Scoped shared invoice, collection, correction and reconfirmation actions preserving creator and executor identities and one-use tickets.",
-    "Live cross-actor financial acceptance remains unverified; automatic approval renewal for a disabled original creator remains restricted."
+    "Renew unsent approval without requiring the original creator to remain active, preserving permission scope, audit and duplicate protection.",
+    "Continue saved requests during automatic authorization refresh without creating another issue. Live financial acceptance awaits an eligible request."
   ],
-  "cacheToken": "petatoe-pwa-18-56-222-shared-financial-actions"
+  "cacheToken": "petatoe-pwa-18-56-223-automatic-approval-renewal"
 }
