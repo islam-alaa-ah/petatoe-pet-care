@@ -42,6 +42,14 @@ try{
     prepareDaftraIssuePilot:async(payload)=>{if(payload.review?.revision!==6||!payload.authorizationRetry?.isCurrent())throw Error('unexpected preparation scope');await payload.authorizationRetry.checkMode();window.__calls.push('prepare');return{id:visit}}
    };
    window.customerSupabase={rpc:async(name,args)=>{
+    if(name==='daftra_p0933d_exact_price_draft'){
+     const prior=window.__exactPriceDraft||{status:'ready',dispatchAllowed:false,inputToken:'a'.repeat(64),revision:0,prices:null};
+     if(!args.p_prices)return {data:structuredClone(prior)};
+     if(args.p_expected_revision!==prior.revision||args.p_input_token!==prior.inputToken)throw Error('draft revision mismatch');
+     window.__calls.push('exact-price-draft');
+     window.__exactPriceDraft={...prior,revision:prior.revision+1,prices:structuredClone(args.p_prices)};
+     return {data:structuredClone(window.__exactPriceDraft)};
+    }
     if(name==='p10_contract_confirmation_policy')return {data:{request_id:args.p_request,kind:'ordinary'}};
     if(name==='daftra_p0931_confirmation_mode')return{data:{code:'P0931_CONFIRMATION_MODE',requested_mode:window.__mode==='simulation'?'simulation':'manual',selected_mode:window.__mode,controlled_enabled:window.__mode==='controlled',revision:6,controlled_generation:3,dispatchAllowed:false}};
     if(name==='daftra_p0931_confirmation_receipts')return{data:{code:'P0931_CONFIRMATION_RECEIPTS',state:window.__receiptRows.length?'verified':'uncollected',rows:structuredClone(window.__receiptRows),total:window.__receiptRows.reduce((s,r)=>s+Number(r.amount),0).toFixed(2),dispatchAllowed:false}};
@@ -131,6 +139,32 @@ try{
    assert.equal(calls.some(x=>['save','append','issue','local'].includes(x)),false);
    await close();checks++;
   }
+  await open('controlled');
+  let draftNext=page.locator('.p0931-nav').nth(1);
+  await page.locator('.p0931-choice').nth(0).click();
+  await page.waitForFunction(()=>!document.querySelectorAll('.p0931-nav')[1].disabled);
+  await draftNext.click();
+  await page.locator('.p0931-gross-input').fill('٣٥٫٠٠');
+  await page.locator('.p0933-save-exact-draft').click();
+  await page.waitForFunction(()=>window.__fixture.get()?.exactPriceDraft?.revision===1);
+  const stored=await page.evaluate(()=>window.__exactPriceDraft);
+  assert.equal(stored.prices[0].grossUnit,'35.0000');
+  assert.equal(stored.prices.length,1);
+  assert.equal(await page.locator('#installationQuantityFinalAmount').textContent(),'—');
+  await close();
+  await open('controlled');
+  draftNext=page.locator('.p0931-nav').nth(1);
+  await page.locator('.p0931-choice').nth(0).click();
+  await page.waitForFunction(()=>!document.querySelectorAll('.p0931-nav')[1].disabled);
+  await draftNext.click();
+  await page.locator('.p0933-restore-exact-draft').click();
+  assert.equal(await page.locator('.p0931-gross-input').inputValue(),'35.0000');
+  await draftNext.click();
+  assert.equal(await page.locator('.p0931-live').getAttribute('data-p0931-page'),'2');
+  const draftCalls=await page.evaluate(()=>window.__calls.splice(0));
+  assert.equal(draftCalls.filter(x=>x==='exact-price-draft').length,1);
+  assert.equal(draftCalls.some(x=>['save','append','issue','local'].includes(x)),false);
+  await close();checks++;
   // Reproduce 202 + 249 cash on a 451 edited appointment with no Daftra invoice.
   await page.evaluate(()=>{window.__cashScenario=true;window.__detail.services[0].unitPrice=200;window.__detail.finalAmount=230;window.__detail.collection={amountCollected:202,paymentMethod:'نقدي',collectionStatus:'محصل جزئيًا',notes:''};window.__receiptRows=[{eventId:'127',amount:'202.00',method:'نقدي',reference:null,collectedAt:'2026-12-21T18:12:46Z'}]});
   await open('controlled');

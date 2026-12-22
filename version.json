@@ -1,17 +1,15 @@
 {
-  "version": "18.56.229",
-  "build": 185829,
+  "version": "18.56.230",
+  "build": 185830,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "تعديل المبالغ في تأكيد الموعد",
-  "titleEn": "Appointment price editing",
+  "title": "حفظ مسودة السعر الشامل",
+  "titleEn": "VAT-inclusive price drafts",
   "notes": [
-    "عرض بدائل الأسعار القابلة للحفظ عند وجود فرق تقريب.",
-    "تطابق الإجمالي المعروض مع الأسعار المعتمدة قبل حفظ التحصيل."
+    "حفظ السعر الشامل المدخل واستعادته من مسودة الموعد عند تعذر استخدامه في مسار الفوترة الحالي."
   ],
   "notesEn": [
-    "Show supported price choices when an entered amount cannot be saved exactly.",
-    "Show the confirmed total only after the price entry is valid."
+    "Store and restore the entered VAT-inclusive price as an appointment draft when the current invoicing path cannot use it."
   ],
-  "cacheToken": "petatoe-pwa-18-56-229-price-edit"
+  "cacheToken": "petatoe-pwa-18-56-230-exact-price-draft"
 }
