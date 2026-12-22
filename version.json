@@ -1,17 +1,17 @@
 {
-  "version": "18.56.219",
-  "build": 185819,
+  "version": "18.56.220",
+  "build": 185820,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "تفويض إجراءات دفترة والمخزون حسب الصلاحيات",
-  "titleEn": "Scoped Daftra and warehouse actions",
+  "title": "صلاحيات العقود والإجراءات المحلية",
+  "titleEn": "Scoped local contract workflows",
   "notes": [
-    "تفويض إصدار دفترة والتصحيح والتحصيل اللاحق حسب الصلاحية ومالك العملية؛ فصل أذونات المخزون وعرض العقود ضمن النطاق.",
-    "لا يشمل تفويض عمليات مستخدم آخر أو كامل إجراءات العقود؛ الاختبار المالي الفعلي لم يُنفذ."
+    "عرض العقود والقوالب وإدارة المسودات والاعتماد والجدولة والتجديد والتحصيل والتسويات المحلية وفق الصلاحيات والنطاق.",
+    "إرسال سندات العقود إلى دفترة وتنفيذ العمليات المالية الخاصة بمستخدم آخر ما زالا مقيدين؛ لم يجر اختبار مالي فعلي."
   ],
   "notesEn": [
-    "Scoped Daftra issuance, corrections and later collections for the operation owner; separate warehouse actions and scoped contract overview.",
-    "Cross-actor operations and full contract workflows remain gated; live financial acceptance testing is pending."
+    "Scoped contract views, templates, drafts, approval, scheduling, renewals, local receipts and settlement actions.",
+    "Remote contract receipt dispatch and cross-actor financial actions remain restricted; live financial acceptance is pending."
   ],
-  "cacheToken": "petatoe-pwa-18-56-219-delegated-actions"
+  "cacheToken": "petatoe-pwa-18-56-220-local-contract-actions"
 }

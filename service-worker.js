@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-219-delegated-actions";
+const CACHE_VERSION = "petatoe-pwa-18-56-220-local-contract-actions";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
