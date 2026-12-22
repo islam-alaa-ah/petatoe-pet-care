@@ -229,17 +229,26 @@ async function readAppointmentPreflightScope(requestNumber,actor){
  if(!uuid(request)||!uuid(customer))throw Error("P0931_CUSTOMER_SCOPE_HOLD");
  const [rr,cc]=await Promise.all([
   call("/rest/v1/installation_requests?select=id,customer_id,installation_address,neighborhood_id&id=eq."+request+"&limit=2",auth),
-  call("/rest/v1/customers?select=id,customer_number,customer_type,email,address,city,district,region&id=eq."+customer+"&limit=2",auth)
+  call("/rest/v1/customers?select=id,customer_number,customer_type,email,address,city,district,region,neighborhood_id&id=eq."+customer+"&limit=2",auth)
  ]);
  if(!Array.isArray(rr)||rr.length!==1||rr[0].id!==request||rr[0].customer_id!==customer||!Array.isArray(cc)||cc.length!==1||cc[0].id!==customer)throw Error("P0931_CUSTOMER_SCOPE_HOLD");
- const q=rr[0],local=cc[0];let area=null;
- if(q.neighborhood_id!=null){
-  if(!uuid(q.neighborhood_id))throw Error("P0931_ADDRESS_SCOPE_HOLD");
-  const rows=await call("/rest/v1/installation_neighborhoods?select=id,name,city,region,city_id,region_id&id=eq."+q.neighborhood_id+"&limit=2",auth);
-  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==q.neighborhood_id)throw Error("P0931_ADDRESS_SCOPE_HOLD");area=rows[0];
+ const q=rr[0],local=cc[0];
+ const neighborhoodId=q.neighborhood_id??local.neighborhood_id;
+ let area=null,city=null;
+ if(neighborhoodId!=null){
+  if(!uuid(neighborhoodId))throw Error("P0931_ADDRESS_SCOPE_HOLD");
+  const rows=await call("/rest/v1/installation_neighborhoods?select=id,name,city,region,city_id,region_id&id=eq."+neighborhoodId+"&limit=2",auth);
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==neighborhoodId)throw Error("P0931_ADDRESS_SCOPE_HOLD");
+  area=rows[0];
+  if(area.city_id!=null){
+   if(!uuid(area.city_id))throw Error("P0931_ADDRESS_SCOPE_HOLD");
+   const cities=await call("/rest/v1/installation_cities?select=id,name&id=eq."+area.city_id+"&limit=2",auth);
+   if(!Array.isArray(cities)||cities.length!==1||cities[0].id!==area.city_id)throw Error("P0931_ADDRESS_SCOPE_HOLD");
+   city=cities[0];
+  }
  }
  const clean=(x,max=500)=>{if(x==null)return "";if(typeof x!=="string"||x.length>max)throw Error("P0931_ADDRESS_VALUE_HOLD");return x.trim()};
- return {...scope,customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
+ return {...scope,customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(city?.name)||clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
 }
 async function canManageInvoiceCustomer(actor){
  const {service}=config();return (await call("/rest/v1/rpc/daftra_p0932_customer_actor_check",{token:"Bearer "+service,key:service,body:{p_actor:actor}}))===true;
