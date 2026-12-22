@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-227-shared-handoff";
+const CACHE_VERSION = "petatoe-pwa-18-56-228-financial-math";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -86,6 +86,7 @@ const CORE_APP_SHELL = [
   "./assets/js/installations-service.js",
   "./assets/js/appointment-contact-data-service.js",
   "./assets/js/appointment-historical-import-service.js",
+  "./assets/js/financial-math.js",
   "./assets/js/sales-invoices.js",
   "./assets/js/vehicle-treasury.js",
   "./assets/js/payroll.js",
@@ -338,7 +339,7 @@ self.addEventListener("fetch", event => {
     return;
   }
   // Financial dispatch UI must not use an older cached script while online.
-  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installations-service-contract|installation-completion|daftra-invoice-workspace|daftra-foundation|sales-invoices|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
+  if (url.origin === self.location.origin && /\/assets\/(?:js\/(?:sync-engine|installations-service|installations-service-contract|installation-completion|financial-math|daftra-invoice-workspace|daftra-foundation|sales-invoices|sales-invoices-service|payroll-service|sea-vibe-service)\.js|css\/(?:daftra-invoice-workspace|installation-completion)\.css)$/.test(url.pathname)) {
     event.respondWith((async()=>{
       try { const response=await fetch(request,{cache:"reload"}); if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;} }
       catch(_){}
