@@ -1,19 +1,17 @@
 {
-  "version": "18.56.226",
-  "build": 185826,
+  "version": "18.56.227",
+  "build": 185827,
   "forceUpdate": false,
   "releaseDate": "2026-12-22",
-  "title": "استقرار التأكيد النقدي والتحقق من التحصيل",
-  "titleEn": "Cash confirmation stability",
+  "title": "تعميم مسار اعتماد وإصدار الفاتورة",
+  "titleEn": "Shared invoice handoff authorization",
   "notes": [
-    "التحقق المالي مباشرة من الخادم.",
-    "حفظ الإجمالي المعدل قبل تصحيح دفعة قديمة.",
-    "توزيع فرق التقريب في التأكيد بدون فاتورة فقط بشرط تطابق الإجمالي."
+    "إزالة قيد المدير الرئيسي من مسار الفوترة العام للمستخدم المؤهل.",
+    "استمرار تحقق صلاحيات الشاشات ونطاق الموعد من الخادم."
   ],
   "notesEn": [
-    "Uncached financial readback.",
-    "Save edited total before correcting an existing receipt.",
-    "Bounded rounding only without invoice and with exact overall total."
+    "General invoice handoff follows delegated screen permissions.",
+    "Server-side scope and financial controls retained."
   ],
-  "cacheToken": "petatoe-pwa-18-56-226-cash-confirmation"
+  "cacheToken": "petatoe-pwa-18-56-227-shared-handoff"
 }

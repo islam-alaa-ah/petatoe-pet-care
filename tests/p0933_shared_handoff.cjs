@@ -1,0 +1,23 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const s=fs.readFileSync('assets/js/installations-service.js','utf8'),start=s.indexOf('  function invoiceHandoffActorAllowed('),end=s.indexOf('  async function confirmActualQuantities(',start);assert.ok(start>=0&&end>start);
+let role='sales_manager',actor='actor-a',offline=false,online=true,denied=null,calls=[],boundaryHook=null,rpcHook=null;
+const id='00000000-0000-4000-8000-000000000001',visit='00000000-0000-4000-8000-000000000002',line='00000000-0000-4000-8000-000000000003',issue='00000000-0000-4000-8000-000000000004',hash='a'.repeat(64),payload={id,visitId:visit,groupVisitIds:[visit],lines:[{requestServiceId:line,scheduledQuantity:1,executedQuantity:1}]};
+let review={code:'P090607B_HANDOFF_REVIEW',mode:'manual',revision:6,requestId:id,visitId:visit,groupVisitIds:[visit],lineCount:1,positiveLineCount:1,scopeReady:true,scopeSha256:hash,blockers:[],generalEligible:true,pilotEligible:false,handoffAllowed:false,financialApproved:false,dispatchAllowed:false,writeAttempts:0};
+const nav={get onLine(){return online}},window={CustomerAuth:{getState:()=>({offline})}};
+const appointmentCan=(screen,action)=>denied!==screen+':'+action;
+const requireAction=(action,screen)=>{if(!appointmentCan(screen,action))throw Error('denied')};
+const api=new Function('window','navigator','requireAction','ensureAppointmentOnline','currentAppointmentUserId','currentAppointmentProfile','appointmentCan','ensureFinancialBoundaryReady','db',s.slice(start,end)+';return {reviewDaftraIssueHandoff,prepareDaftraIssuePilot,waitDaftraIssueReadiness,invoiceHandoffActorAllowed}')(window,nav,requireAction,()=>{if(!online)throw Error('offline')},()=>actor,()=>({role}),appointmentCan,async()=>{boundaryHook?.()},()=>({rpc:async(name,args)=>{calls.push({name,args});rpcHook?.();return {data:name==='daftra_p0915_review_handoff'?structuredClone(review):{id:issue,replay:false,dispatchAllowed:false},error:null}}}));
+let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++};const rejects=async(fn,regex)=>{await assert.rejects(fn,regex);checks++};
+(async()=>{
+const r=await api.reviewDaftraIssueHandoff(payload);eq(r.generalEligible,true);eq(calls.at(-1).name,'daftra_p0915_review_handoff');
+eq((await api.prepareDaftraIssuePilot({...payload,review:r})).id,issue);eq(calls.at(-1).name,'daftra_p0915_general_handoff');eq(calls.at(-1).args.p_operation_key,'p0913:'+hash);
+for(const perm of ['installationCompletion:view','installationCompletion:edit','daftraIssueInvoice:view','daftraIssueInvoice:add','salesInvoices:add']){denied=perm;const before=calls.length;await rejects(()=>api.reviewDaftraIssueHandoff(payload),/denied|DENIED/);await rejects(()=>api.prepareDaftraIssuePilot({...payload,review:r}),/denied|NOT_AUTHORIZED/);eq(calls.length,before)}denied=null;
+offline=true;await rejects(()=>api.reviewDaftraIssueHandoff(payload),/DENIED/);offline=false;
+boundaryHook=()=>{actor='actor-b'};await rejects(()=>api.reviewDaftraIssueHandoff(payload),/SESSION_CHANGED/);actor='actor-a';boundaryHook=null;
+rpcHook=()=>{denied='salesInvoices:add'};await rejects(()=>api.reviewDaftraIssueHandoff(payload),/SESSION_CHANGED/);rpcHook=null;denied=null;
+const pilot={...r,revision:4,generalEligible:false,pilotEligible:true};await rejects(()=>api.prepareDaftraIssuePilot({...payload,review:pilot}),/NOT_AUTHORIZED/);
+role='super_admin';eq((await api.prepareDaftraIssuePilot({...payload,review:pilot})).id,issue);eq(calls.at(-1).name,'daftra_p09_prepare_issue_request_v2');
+role='sales_manager';eq((await api.waitDaftraIssueReadiness(payload,{revision:6,isCurrent:()=>true,checkMode:async()=>{}})).generalEligible,true);
+boundaryHook=()=>{denied='salesInvoices:add'};await rejects(()=>api.prepareDaftraIssuePilot({...payload,review:r}),/SESSION_CHANGED/);denied=null;boundaryHook=null;
+console.log('P0933_SHARED_HANDOFF_PASS '+checks);
+})().catch(e=>{console.error(e);process.exitCode=1});
