@@ -43,7 +43,10 @@ export function verifyNativeGrossEvidence(lines,discountAmount,h,rows,taxes,jour
  const fail=reason=>({amountsMatch:false,reason,dispatchAllowed:false,financialApproved:false});
  try{
   const p=nativeGrossAmounts(lines,discountAmount);
-  if(!h||!id(String(h.id))||h.e_invoice_status!=="Valid"||String(h.branch_id)!=="1"||h.currency_code!=="SAR"||!(h.adjustment_value===null||h.adjustment_value===""||exact(h.adjustment_value,"0.00"))||!exact(h.summary_total,p.gross)||!matches(h.summary_discount,ratio(cents(p.discount),100n))||!matches(h.summary_subtotal,p.raw.netBeforeDiscount))return fail("GROSS_NATIVE_HEADER");
+  // Daftra subtracts the gross discount for summary_total and reports the net
+  // after discount plus that same gross discount in summary_subtotal.
+  const headerSubtotal=ratio(BigInt(p.raw.net.numerator)*100n+cents(p.discount)*115n,11500n);
+  if(!h||!id(String(h.id))||h.e_invoice_status!=="Valid"||String(h.branch_id)!=="1"||h.currency_code!=="SAR"||!(h.adjustment_value===null||h.adjustment_value===""||exact(h.adjustment_value,"0.00"))||!exact(h.summary_total,p.gross)||!exact(h.summary_discount,p.discount)||!matches(h.summary_subtotal,headerSubtotal))return fail("GROSS_NATIVE_HEADER");
   if(!Array.isArray(taxes)||taxes.length!==1||String(taxes[0].invoice_id)!==String(h.id)||String(taxes[0].tax_id)!=="1"||String(taxes[0].included)!=="1"||!exact(taxes[0].value,"15.00")||!matches(taxes[0].invoice_value,p.raw.vat))return fail("GROSS_NATIVE_TAX");
   if(!Array.isArray(rows)||rows.length!==p.lines.length)return fail("GROSS_NATIVE_ROWS");
   for(const l of p.lines){
