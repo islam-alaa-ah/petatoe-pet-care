@@ -1128,13 +1128,18 @@
     catch(error){throw retainedAttachmentError(error,uploaded)}
   }
   // P09.06-07B: selected appointment review only. No confirmation, upload, queue, or Daftra write.
+  // General invoice handoff follows the same five screen permissions as the
+  // server's invoice_actor_p0932c; the server also verifies exact visit scope.
+  function invoiceHandoffActorAllowed(actor){
+    return Boolean(actor&&actor===currentAppointmentUserId()&&navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline&&[['installationCompletion','view'],['installationCompletion','edit'],['daftraIssueInvoice','view'],['daftraIssueInvoice','add'],['salesInvoices','add']].every(([screen,action])=>appointmentCan(screen,action)));
+  }
   async function reviewDaftraIssueHandoff(payload){
     requireAction('edit','installationCompletion');
     requireAction('view','daftraIssueInvoice');
     requireAction('add','daftraIssueInvoice');
     ensureAppointmentOnline();
-    const actor=currentAppointmentUserId(),profile=currentAppointmentProfile();
-    if(!actor||profile?.role!=='super_admin'||window.CustomerAuth?.getState?.()?.offline)throw new Error('P090607B_DENIED');
+    const actor=currentAppointmentUserId();
+    if(!invoiceHandoffActorAllowed(actor))throw new Error('P090607B_DENIED');
     const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
     const quantity=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
     const id=payload?.id,visitId=payload?.visitId;
@@ -1145,9 +1150,9 @@
     const lines=payload.lines.map(x=>({requestServiceId:x.requestServiceId.toLowerCase(),scheduledQuantity:x.scheduledQuantity,executedQuantity:x.executedQuantity})).sort((a,b)=>a.requestServiceId.localeCompare(b.requestServiceId));
     if(new Set(lines.map(x=>x.requestServiceId)).size!==lines.length)throw new Error('P090607B_DUPLICATE_LINE');
     await ensureFinancialBoundaryReady({requestId:id,visitId,groupVisitIds:groupIds});
-    if(actor!==currentAppointmentUserId()||window.CustomerAuth?.getState?.()?.offline||navigator.onLine===false)throw new Error('P090607B_SESSION_CHANGED');
+    if(!invoiceHandoffActorAllowed(actor))throw new Error('P090607B_SESSION_CHANGED');
     const {data,error}=await db().rpc('daftra_p0915_review_handoff',{p_request:id.toLowerCase(),p_visit:visitId.toLowerCase(),p_expected_visit_ids:groupIds,p_lines:lines});
-    if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||window.CustomerAuth?.getState?.()?.offline||navigator.onLine===false)throw new Error('P090607B_SESSION_CHANGED');
+    if(!invoiceHandoffActorAllowed(actor))throw new Error('P090607B_SESSION_CHANGED');
     if(error)throw new Error(String(error.message||'P090607B_REVIEW_FAILED'));
     const valid=data?.code==='P090607B_HANDOFF_REVIEW'&&['manual','simulation','live'].includes(data.mode)&&typeof data.generalEligible==='boolean'&&(!data.generalEligible||['live','manual'].includes(data.mode)&&data.scopeReady===true)&&Number.isSafeInteger(data.revision)&&data.revision>=0&&data.requestId===id.toLowerCase()&&data.visitId===visitId.toLowerCase()&&data.handoffAllowed===false&&data.financialApproved===false&&data.dispatchAllowed===false&&data.writeAttempts===0&&typeof data.scopeReady==='boolean'&&typeof data.scopeSha256==='string'&&/^[0-9a-f]{64}$/.test(data.scopeSha256)&&Array.isArray(data.blockers)&&data.blockers.length<=30&&data.blockers.every(x=>typeof x==='string'&&/^[A-Z_]{1,80}$/.test(x))&&data.scopeReady===(data.blockers.length===0)&&Array.isArray(data.groupVisitIds)&&data.groupVisitIds.length<=100&&data.groupVisitIds.every(uuid)&&(!data.scopeReady||JSON.stringify([...data.groupVisitIds].map(x=>x.toLowerCase()).sort())===JSON.stringify(groupIds))&&data.lineCount===lines.length&&Number.isSafeInteger(data.positiveLineCount)&&data.positiveLineCount===lines.filter(x=>x.executedQuantity>0).length;
     if(!valid)throw new Error('P090607B_REVIEW_INVALID');
@@ -1158,7 +1163,7 @@
         if(!r.error&&e?.buildTag==='P0919C_EXPANDED_PREVIEW'&&e.dispatchAllowed===false&&e.financialApproved===false&&e.writeAttempts===0&&['HOLD','PREVIEW_ONLY'].includes(e.status)&&(!e.scopeSha256||e.scopeSha256===data.scopeSha256))data.expandedLivePreview=e;
         else data.expandedLivePreview={status:'HOLD',reason:'EXPANDED_READ_HOLD'};
       }catch{data.expandedLivePreview={status:'HOLD',reason:'EXPANDED_READ_HOLD'};}
-      if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||window.CustomerAuth?.getState?.()?.offline||navigator.onLine===false)throw new Error('P090607B_SESSION_CHANGED');
+      if(!invoiceHandoffActorAllowed(actor))throw new Error('P090607B_SESSION_CHANGED');
     }
     return data;
   }
@@ -1167,7 +1172,7 @@
     return r?.revision===revision&&r.mode==='manual'&&r.scopeReady===true&&r.controlledEnabled===true&&r.controlledCandidate===true&&r.generalEligible!==true&&(!expectedHash||r.scopeSha256===expectedHash);
   }
   async function waitDaftraIssueReadiness(payload,{revision,expectedHash,isCurrent,checkMode,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
-    const same=()=>typeof isCurrent==='function'&&isCurrent()&&navigator.onLine!==false;
+    const actor=currentAppointmentUserId(),same=()=>typeof isCurrent==='function'&&isCurrent()&&invoiceHandoffActorAllowed(actor);
     if(!same())throw Error('P09_AUTHORIZATION_SESSION_CHANGED');
     let r=await reviewDaftraIssueHandoff(payload),hash=expectedHash||r.scopeSha256;
     for(let n=0;n<24&&readinessMayWait(r,revision,hash);n++){
@@ -1181,7 +1186,7 @@
     requireAction('edit','installationCompletion'); requireAction('view','daftraIssueInvoice'); requireAction('add','daftraIssueInvoice');
     ensureAppointmentOnline();
     const actor=currentAppointmentUserId(), profile=currentAppointmentProfile(), review=payload?.review;
-    if(!actor||profile?.role!=='super_admin'||window.CustomerAuth?.getState?.()?.offline||!(review?.pilotEligible===true&&review?.mode==='manual'&&review?.revision===4||review?.generalEligible===true&&['live','manual'].includes(review?.mode))||review?.scopeReady!==true||review?.dispatchAllowed!==false||!/^[0-9a-f]{64}$/.test(review?.scopeSha256||''))throw new Error('P090607C_PILOT_NOT_AUTHORIZED');
+    if(!invoiceHandoffActorAllowed(actor)||!(review?.generalEligible===true&&['live','manual'].includes(review?.mode)||profile?.role==='super_admin'&&review?.pilotEligible===true&&review?.mode==='manual'&&review?.revision===4)||review?.scopeReady!==true||review?.dispatchAllowed!==false||!/^[0-9a-f]{64}$/.test(review?.scopeSha256||''))throw new Error('P090607C_PILOT_NOT_AUTHORIZED');
     const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
     const qty=x=>Number.isSafeInteger(x)&&x>=0;
     if(!uuid(payload.id)||!uuid(payload.visitId)||review.requestId!==payload.id.toLowerCase()||review.visitId!==payload.visitId.toLowerCase()||!Array.isArray(payload.groupVisitIds)||!Array.isArray(payload.lines)||payload.lines.length<1||payload.lines.length>100||payload.lines.some(x=>!uuid(x.requestServiceId)||!qty(x.scheduledQuantity)||!qty(x.executedQuantity)))throw new Error('P090607C_INVALID_INPUT');
@@ -1189,7 +1194,7 @@
     const lines=payload.lines.map(x=>({requestServiceId:x.requestServiceId.toLowerCase(),scheduledQuantity:x.scheduledQuantity,executedQuantity:x.executedQuantity})).sort((a,b)=>a.requestServiceId.localeCompare(b.requestServiceId));
     if(ids.includes(null)||new Set(ids).size!==ids.length||JSON.stringify(ids)!==JSON.stringify([...review.groupVisitIds].sort())||new Set(lines.map(x=>x.requestServiceId)).size!==lines.length)throw new Error('P090607C_SCOPE_CHANGED');
     await ensureFinancialBoundaryReady({requestId:payload.id,visitId:payload.visitId,groupVisitIds:ids});
-    if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw new Error('P090607C_SESSION_CHANGED');
+    if(!invoiceHandoffActorAllowed(actor)||(review.generalEligible!==true&&currentAppointmentProfile()?.role!=='super_admin'))throw new Error('P090607C_SESSION_CHANGED');
     const target=review.generalEligible===true?'daftra_p0915_general_handoff':'daftra_p09_prepare_issue_request_v2';
     const params={p_request:payload.id.toLowerCase(),p_visit:payload.visitId.toLowerCase(),p_expected_visit_ids:ids,p_expected_revision:review.revision,p_expected_scope_sha256:review.scopeSha256,p_lines:lines,p_remaining_action:'completed',p_schedule:null,p_notes:String(payload.notes||'').trim()||null,p_operation_key:(review.generalEligible===true?'p0913:':'p090607c:')+review.scopeSha256};
     // P09.31: preserve confirmation attachments before protected local handoff.
@@ -1197,31 +1202,32 @@
     if(payload.attachments?.length){
       const attachmentKey=await financialOperationKey('daftra_handoff_attachments',{requestId:payload.id,visitId:payload.visitId,groupVisitIds:ids,scopeSha256:review.scopeSha256});
       await uploadCompletionConfirmationAttachments(payload.id,payload.visitId,payload.attachments,attachmentKey);
-      if(actor!==currentAppointmentUserId()||currentAppointmentProfile()?.role!=='super_admin'||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw new Error('P090607C_SESSION_CHANGED');
+      if(!invoiceHandoffActorAllowed(actor)||(review.generalEligible!==true&&currentAppointmentProfile()?.role!=='super_admin'))throw new Error('P090607C_SESSION_CHANGED');
     }
     let response;
     try{response=await db().rpc(target,params);}catch(error){
-      if(review.generalEligible!==true||actor!==currentAppointmentUserId()||navigator.onLine===false||window.CustomerAuth?.getState?.()?.offline)throw error;
+      if(review.generalEligible!==true||!invoiceHandoffActorAllowed(actor))throw error;
     }
     // Only retry an unconfirmed local handoff. The server matches the complete original intent.
     if(review.generalEligible===true&&(!response||response.error&&!response.error.code&&(!response.status||response.status>=500))
-     &&actor===currentAppointmentUserId()&&navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline){
+     &&invoiceHandoffActorAllowed(actor)){
       response=await db().rpc(target,params);
     }
     // A definite SQL rejection rolls the handoff transaction back. Re-read only the
     // same intent and retry the exact idempotency key once after automatic renewal.
     const retry=payload.authorizationRetry;
-    if(review.generalEligible===true&&retry&&response?.error?.code==='P0001'&&['P0916_CONTROLLED_HANDOFF_HOLD','CONTROLLED_FRESH_COVERAGE_HOLD','CONTROLLED_EXISTING_SCOPE_HOLD'].includes(response.error.message)&&retry.isCurrent?.()&&actor===currentAppointmentUserId()){
+    if(review.generalEligible===true&&retry&&response?.error?.code==='P0001'&&['P0916_CONTROLLED_HANDOFF_HOLD','CONTROLLED_FRESH_COVERAGE_HOLD','CONTROLLED_EXISTING_SCOPE_HOLD'].includes(response.error.message)&&retry.isCurrent?.()&&invoiceHandoffActorAllowed(actor)){
       const latest=await waitDaftraIssueReadiness(payload,{revision:review.revision,expectedHash:review.scopeSha256,isCurrent:retry.isCurrent,checkMode:retry.checkMode});
       if(latest.generalEligible===true&&latest.scopeReady===true&&retry.isCurrent()&&actor===currentAppointmentUserId()){
         await retry.checkMode();
+        if(!invoiceHandoffActorAllowed(actor)||!retry.isCurrent())throw Error('P090607C_SESSION_CHANGED');
         response=await db().rpc(target,params);
       }
     }
     const {data,error}=response??{};
     if(error)throw new Error(String(error.message||'P090607C_HANDOFF_UNKNOWN'));
     if(!uuid(data?.id)||typeof data.replay!=='boolean'||data.dispatchAllowed!==false)throw new Error('P090607C_RESPONSE_UNKNOWN');
-    if(actor!==currentAppointmentUserId())throw new Error('P090607C_SESSION_CHANGED_AFTER_WRITE');
+    if(!invoiceHandoffActorAllowed(actor))throw new Error('P090607C_SESSION_CHANGED_AFTER_WRITE');
     return data;
   }
   async function confirmActualQuantities(payload){

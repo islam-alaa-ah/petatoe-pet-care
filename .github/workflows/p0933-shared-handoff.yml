@@ -1,0 +1,17 @@
+name: P09.33 shared handoff authorization verification
+on:
+  push:
+    branches: [p0933-shared-handoff]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/p0933_shared_handoff.cjs && node tests/p0933c_cash_confirmation.cjs && node tests/p0932h_approval_renewal_ui.cjs && node tests/p0933_customer_update_readback.mjs
