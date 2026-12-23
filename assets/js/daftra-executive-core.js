@@ -185,5 +185,42 @@
   const wanted=new Set(ids);
   return rows.every(r=>r&&wanted.delete(String(r.id))&&(kind==='biHistory'?Array.isArray(r.history):['visits','sales','lines','collections'].every(k=>Array.isArray(r[k]))))&&wanted.size===0;
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
+
+ // The display snapshot is deliberately smaller than the source caches.
+ // It contains only the fields used by the read-only dashboard, not customer contact data.
+ const SNAPSHOT_VERSION=1,SNAPSHOT_MAX_AGE=7*86400000;
+ const pick=(r,keys)=>Object.fromEntries(keys.map(k=>[k,r[k]??null]));
+ const scopeSignature=s=>JSON.stringify([s?.mode,[...(s?.representativeIds||[])].sort()]);
+ const snapshotKey=(role,scope)=>'bi-executive-display:v'+SNAPSHOT_VERSION+':'+role+':'+scopeSignature(scope);
+ function encodeSnapshot(model,user,scope,now=Date.now()){
+  if(!model?.complete||!model.operationsAvailable||!Array.isArray(model.registry)||!Array.isArray(model.collections)||!user?.id||model.role!==user.role||model.scopeKey!==scopeSignature(scope)||!Number.isFinite(model.syncedAt)||model.syncedAt>now)return null;
+  const admin=user.role==='super_admin'&&scope.mode==='all';
+  return {version:SNAPSHOT_VERSION,owner:user.id,role:user.role,scopeKey:model.scopeKey,syncedAt:model.syncedAt,
+   visits:model.visits.map(v=>({...pick(v,['id','installation_request_id','scheduled_date','scheduled_time','status','completed_at','installation_team_id']),request:pick(v.request||{},['customer_id','representative_id'])})),
+   sales:model.sales.map(r=>pick(r,['id','installation_request_id','installation_execution_visit_id','invoice_number','invoice_amount','final_amount','tax_rate','is_without_invoice','status','source_type','representative_id'])),
+   lines:model.lines.map(r=>pick(r,['id','sales_invoice_id','service_type_id','quantity'])),
+   collections:model.collections.map(r=>pick(r,['installation_request_id','amount_collected'])),
+   registry:model.registry.map(r=>pick(r,['id','invoiceDate','invoiceNumber','storedInvoiceNumber','invoiceAmount','invoiceAmountInclTax','isWithoutInvoice','status','isHistorical','representativeId','customerId'])),
+   financial:admin?model.financial:[],history:admin?model.history:null,profitEvidence:admin?model.profitEvidence:[],
+   names:[...model.serviceNames].map(([id,name])=>[id,name]),teams:[...model.teams].map(([id,r])=>[id,pick(r,['name','car_name'])]),years:[...model.years]};
+ }
+ function decodeSnapshot(s,user,scope,F,now=Date.now()){
+  try{
+   if(!s||s.version!==SNAPSHOT_VERSION||!user?.id||s.owner!==user.id||s.role!==user.role||s.scopeKey!==scopeSignature(scope)||!Number.isFinite(s.syncedAt)||s.syncedAt>now||now-s.syncedAt>SNAPSHOT_MAX_AGE)return null;
+   const admin=user.role==='super_admin'&&scope.mode==='all',allowed=id=>scope.mode==='all'||scope.mode==='selected'&&scope.representativeIds.includes(id);
+   if(!['visits','sales','lines','collections','registry','financial','profitEvidence','names','teams','years'].every(k=>Array.isArray(s[k])))return null;
+   if(!admin&&(s.financial.length||s.profitEvidence.length||s.history!==null))return null;
+   if(admin&&(!Array.isArray(s.history)||!F||!s.financial.every(r=>F.validate(r))||!s.profitEvidence.every(validProfitEvidence)||new Set(s.financial.map(r=>r.period_year)).size!==s.financial.length||s.profitEvidence.length!==s.financial.length||s.financial.some(r=>!s.profitEvidence.some(e=>e.from===r.period_from&&e.through===r.period_through))))return null;
+   if(!s.visits.every(v=>v.id&&v.request&&allowed(v.request.representative_id)&&validDate(v.scheduled_date))||!s.sales.every(r=>r.id&&allowed(r.representative_id))||!s.registry.every(r=>r.id&&(r.isHistorical?scope.mode==='all':allowed(r.representativeId))))return null;
+   const vIds=new Set(s.visits.map(v=>v.id)),saleIds=new Set(s.sales.map(r=>r.id)),reqIds=new Set(s.visits.map(v=>v.installation_request_id));
+   if(!s.sales.every(r=>vIds.has(r.installation_execution_visit_id))||!s.lines.every(r=>saleIds.has(r.sales_invoice_id))||!s.collections.every(r=>reqIds.has(r.installation_request_id)))return null;
+   const expected=[...new Set([...years(s.visits),...s.registry.filter(r=>r.status==='صادرة'&&validDate(r.invoiceDate)).map(r=>Number(r.invoiceDate.slice(0,4))),...(s.history||[]).filter(r=>validDate(r.date)).map(r=>Number(r.date.slice(0,4))),...(admin?F.years(s.financial):[])])].sort((a,b)=>b-a);
+   if(JSON.stringify(expected)!==JSON.stringify(s.years))return null;
+   for(const y of expected){aggregate(s.visits,s.sales,y);collectionCohort(s.visits,s.sales,s.collections,y);registry(s.registry,y);if(admin)historicalSummary(s.history,y);}
+   const names=new Map(s.names),teams=new Map(s.teams);
+   if(names.size!==s.names.length||teams.size!==s.teams.length)return null;
+   return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
+  }catch{return null;}
+ }
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);

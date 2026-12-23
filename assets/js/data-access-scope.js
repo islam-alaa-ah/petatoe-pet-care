@@ -72,7 +72,7 @@
       if (currentProfile.representative_id) ids.unshift(currentProfile.representative_id);
       return remember(currentProfile.id, { mode: "selected", representativeIds: ids });
     } catch (error) {
-      if(error?.code==="READ_SESSION_CHANGED")throw error;
+      if(error?.code==="READ_SESSION_CHANGED"||options.requireFresh===true)throw error;
       console.warn("Canonical data scope refresh failed; safe cached scope retained.", error);
       return remember(currentProfile.id, safeFallback);
     }

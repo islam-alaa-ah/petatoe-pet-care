@@ -15,6 +15,7 @@
  const cash=n=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' '+tr('ر.س','SAR');
  const percent=(a,b)=>b?((100*a/b).toFixed(1)+'%'):'—';
  const monthNames=()=>Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(ar()?'ar-SA':'en',{month:'short',calendar:'gregory',timeZone:'UTC'}).format(new Date(Date.UTC(2020,i,1))));
+ const syncTime=ms=>new Date(ms).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
  const thisYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Riyadh'}).format(new Date()));
  const current=(s,u)=>active&&seq===s&&owner===u&&profile()?.id===u&&can()&&online();
  function clear(){hideTip();seq++;owner=profile()?.id??null;model=null;busy=false;error='';year=null;month=0;metric='sales';compare=false;distMode='count';chosen=-1;}
@@ -127,7 +128,7 @@
   hideTip();const h=host();if(!h)return;h.replaceChildren();h.hidden=!active||!window.PermissionEngine?.can?.(SCREEN,'view');if(h.hidden)return;
   const top=el('div',undefined,'bi-hero'),heading=el('div',undefined,'bi-hero-title'),filters=el('div',undefined,'bi-toolbar');heading.append(icon('chart'),el('div',undefined,'bi-hero-copy'));heading.lastChild.append(el('h3',tr('لوحة القيادة التنفيذية','Executive dashboard')),el('p',tr('متابعة النشاط والفوترة والتحصيل والمطابقة','Activity, billing, collections and reconciliation')));
   filters.append(select(tr('السنة','Year'),(model?.years??[]).map(y=>[y,String(y)]),year,y=>{year=y;month=0;chosen=-1;render();}),select(tr('الشهر','Month'),[[0,tr('جميع الشهور','All months')],...monthNames().map((n,i)=>[i+1,n])],month,m=>{month=m;chosen=-1;render();}));const refresh=button(tr('تحديث البيانات','Refresh data'),load,busy||!can()||!online(),'bi-primary');refresh.prepend(icon('refresh'));filters.append(refresh);top.append(heading,filters);h.append(top);
-  const status=el('p',!can()?tr('يلزم تصريح عرض لوحة القيادة وتأكيد المواعيد وفواتير المبيعات.','Executive, confirmation and sales view permissions are required.'):!online()?tr('البيانات غير متاحة دون اتصال.','Data unavailable offline.'):busy?(model?tr('جارٍ مزامنة البيانات — يتم عرض آخر بيانات متاحة.','Syncing — displaying last available data.'):tr('جارٍ تحميل البيانات…','Loading data…')):error?(model?tr('تعذر إكمال المزامنة؛ يتم عرض آخر بيانات ناجحة. ','Sync incomplete; displaying last successful data. ')+model.at:tr('تعذرت قراءة البيانات. أعد التحديث.','Could not load data. Refresh to retry.')):model?tr('مصدر النشاط: بيتاتو • آخر مزامنة للوحة: ','Activity source: PETATOE • Last dashboard sync: ')+model.at+' • '+model.syncLabel:'','bi-status');status.setAttribute('role','status');h.append(status);
+  const status=el('p',!can()?tr('يلزم تصريح عرض لوحة القيادة وتأكيد المواعيد وفواتير المبيعات.','Executive, confirmation and sales view permissions are required.'):!online()?tr('البيانات غير متاحة دون اتصال.','Data unavailable offline.'):busy?(model?tr('جارٍ مزامنة البيانات — عرض نسخة آخر مزامنة: ','Syncing — showing last synchronized snapshot: ')+model.at:tr('جارٍ تحميل البيانات…','Loading data…')):error?(model?tr('تعذر إكمال المزامنة؛ يتم عرض آخر بيانات ناجحة. ','Sync incomplete; displaying last successful data. ')+model.at:tr('تعذرت قراءة البيانات. أعد التحديث.','Could not load data. Refresh to retry.')):model?tr('مصدر النشاط: بيتاتو • آخر مزامنة للوحة: ','Activity source: PETATOE • Last dashboard sync: ')+model.at+' • '+model.syncLabel:'','bi-status');status.setAttribute('role','status');h.append(status);
   if(busy&&!model){const skeleton=el('div',undefined,'bi-skeleton');for(let i=0;i<6;i++)skeleton.append(el('div'));h.append(skeleton);}
   if(!can()||!online()||!model)return;
   if(year===null){h.append(el('p',tr('لا توجد بيانات في نطاقك.','No data in your scope.')));return;}
@@ -208,10 +209,20 @@ h.append(expense);
   try{
    const db=window.customerSupabase,B=window.PetatoeReadBatch,S=window.KYUMDataAccessScope;
    if(!db||!B||!S)throw Error('BI_CONNECTION');
-   const scope=await bounded(()=>S.resolve({domain:'customers'}),12000,'BI scope'),scopeKey=signature(scope);
+   const scope=await bounded(()=>S.resolve({domain:'customers',requireFresh:true}),12000,'BI scope'),scopeKey=signature(scope);
    const assertScope=()=>{if(!runLive||!current(s,u)||profile()?.role!==role||(S.current&&signature(S.current(u))!==scopeKey))throw Object.assign(Error('BI_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
    assertScope();scopeConfirmed=true;
    if(model&&(model.scopeKey!==scopeKey||model.role!==role)){model=null;render();}
+   // Restore a complete, scope-validated snapshot before any remote report read.
+   const K=window.KYUMSmartCache,key=C.snapshotKey(role,scope),namespace='user:'+u;
+   if(!model&&K){
+    try{
+     const hit=await bounded(()=>K.get(key,{namespace,allowStale:true,staleMaxMs:C.SNAPSHOT_MAX_AGE}),2000,'BI display cache');
+     assertScope();
+     const cached=hit?.hit?C.decodeSnapshot(hit.data,profile(),scope,F):null;
+     if(cached){model={...cached,at:syncTime(cached.syncedAt),syncLabel:tr('نسخة آخر مزامنة ناجحة','Last successful synchronized snapshot')};year=model.years.includes(year)?year:C.chooseYear(model.years,thisYear());render();}
+    }catch(e){assertScope();/* A cache miss or local failure never blocks live reads. */}
+   }
    const previous=model;
    const allowed=id=>S.allowsRepresentative(id,scope);
    const read=async(factory,guard)=>{const x=await B.all(factory);guard();if(x.error||!Array.isArray(x.data))throw Error('BI_READ');return x.data;};
@@ -231,9 +242,9 @@ h.append(expense);
     const visits=o?.visits??[],sales=o?.sales??[],lines=o?.lines??[],collections=o?.collections??null,registry=reg?.rows??null,financial=fin?.rows??[],historyRows=history?.rows??null;
     const ys=[...new Set([...C.years(visits),...(registry??[]).filter(x=>x.status==='صادرة'&&/^\d{4}-\d{2}-\d{2}$/.test(x.invoiceDate)).map(x=>Number(x.invoiceDate.slice(0,4))),...(historyRows??[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>Number(x.date.slice(0,4))),...(admin&&F?F.years(financial):[])])].sort((a,b)=>b-a);
     year=ys.includes(year)?year:C.chooseYear(ys,thisYear());
-    const partial=failed.length>0||!o||!reg||(admin&&(!fin||!history||!parts.evidence));
+    const partial=failed.length>0||!o||!reg||!parts.catalog||(admin&&(!fin||!history||!parts.evidence));
     const labels={operations:tr('المواعيد','Appointments'),registry:tr('المبيعات','Sales'),catalog:tr('القوائم المرجعية','Reference lists'),history:tr('التاريخي','History'),financial:tr('المصروفات','Expenses'),evidence:tr('المطابقة','Reconciliation')};
-    model={visits,sales,lines,collections,registry,financial,operationsAvailable:!!o,history:historyRows,profitEvidence:parts.evidence??[],years:ys,serviceNames:parts.catalog?.names??new Map(),teams:parts.catalog?.teams??new Map(),scopeKey,role,at:new Date().toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}),syncLabel:(partial?tr('مزامنة جزئية','Partial sync'):tr('مزامنة مكتملة','Sync complete'))+(failed.length?' • '+tr('تعذر: ','Failed: ')+failed.map(k=>labels[k]||k).join('، '):'')+(o?' • '+num(o.changed)+' '+tr('طلب متغير','changed requests'):'')+(reg?.status?.metadata?.changedRows!=null?' • '+num(reg.status.metadata.changedRows)+' '+tr('سجل مبيعات متغير','changed sales records'):'')};
+    model={visits,sales,lines,collections,registry,financial,operationsAvailable:!!o,history:historyRows,profitEvidence:parts.evidence??[],years:ys,serviceNames:parts.catalog?.names??new Map(),teams:parts.catalog?.teams??new Map(),scopeKey,role,complete:final&&!partial,syncedAt:Date.now(),at:syncTime(Date.now()),syncLabel:(partial?tr('مزامنة جزئية','Partial sync'):tr('مزامنة مكتملة','Sync complete'))+(failed.length?' • '+tr('تعذر: ','Failed: ')+failed.map(k=>labels[k]||k).join('، '):'')+(o?' • '+num(o.changed)+' '+tr('طلب متغير','changed requests'):'')+(reg?.status?.metadata?.changedRows!=null?' • '+num(reg.status.metadata.changedRows)+' '+tr('سجل مبيعات متغير','changed sales records'):'')};
     if(final)error='';
     render();
    };
@@ -262,8 +273,10 @@ h.append(expense);
    });});
    await Promise.all([opTask,regTask,catalogTask,historyTask,evidenceTask]);assertScope();
    if(!parts.operations&&!parts.registry&&!parts.financial&&!parts.history){failure=Error('BI_ALL_SOURCES_FAILED');if(!previous)model=null;error='read';}
-   else if(previous&&failed.some(k=>k==='operations'||k==='registry'||k==='financial')){model=previous;error='partial';failure=Error('BI_PARTIAL_SYNC');}
-   else{publish(true);if(failed.length)failure=Error('BI_PARTIAL_SYNC');}
+   else if(previous?.complete&&failed.length){model=previous;error='partial';failure=Error('BI_PARTIAL_SYNC');}
+   else{publish(true);if(failed.length)failure=Error('BI_PARTIAL_SYNC');
+    if(model?.complete&&K){const snapshot=C.encodeSnapshot(model,profile(),scope);if(snapshot){try{assertScope();await bounded(()=>K.set(key,snapshot,{namespace,source:'bi-display',ttlMs:15*60000,staleMaxMs:C.SNAPSHOT_MAX_AGE,schemaVersion:1}),2000,'BI display cache save');assertScope();}catch(e){assertScope();/* Fresh reports remain usable if local persistence is unavailable. */}}}
+   }
   }catch(e){failure=e;if(current(s,u)){if(!scopeConfirmed||e?.code==='42501'||e?.status===401||e?.status===403||e?.code==='READ_SESSION_CHANGED')model=null;error='read';}}
   finally{runLive=false;if(current(s,u)){busy=false;render();}}
   if(failure){if(lifecycle)throw failure;if(current(s,u))window.KYUMSyncEngine?.reportFailure?.('daftra_executive_read',failure);}else if(current(s,u))window.KYUMSyncEngine?.reportSuccess?.('daftra_executive_read');

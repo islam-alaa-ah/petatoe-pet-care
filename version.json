@@ -1,15 +1,15 @@
 {
-  "version": "18.56.238",
-  "build": 185838,
+  "version": "18.56.239",
+  "build": 185839,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "لوحة القيادة — فترات الجلسات في أوقات الذروة",
-  "titleEn": "Executive dashboard — session-hour heatmap",
+  "title": "لوحة القيادة — عرض آخر مزامنة فورًا",
+  "titleEn": "Executive dashboard — cache-first display",
   "notes": [
-    "عرض ساعات الجلسات الست المعتمدة فقط، مع الاحتفاظ بإجمالي المواعيد والتنبيه لأي أوقات استثنائية."
+    "عرض آخر نسخة ناجحة محفوظة محليًا ثم تحديثها بالمزامنة القائمة، مع حماية نطاق المستخدم."
   ],
   "notesEn": [
-    "Display six approved session hours, preserve known-time totals and flag exceptional hours."
+    "Restore last successful local snapshot before live delta refresh, scoped to authorized user."
   ],
-  "cacheToken": "petatoe-pwa-18-56-238-session-heatmap"
+  "cacheToken": "petatoe-pwa-18-56-239-executive-cache-first"
 }

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-238-session-heatmap";
+const CACHE_VERSION = "petatoe-pwa-18-56-239-executive-cache-first";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
