@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import '../assets/js/daftra-financial-bi.js';
+const C=globalThis.PetatoeFinancialBI;
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+const m=(key,income=10000,expenses=7000,profit=3000,payments=11000)=>({key,income,expenses,profit,payments});
+const row={period_year:2026,site_id:4481171,branch_id:1,currency:'SAR',source_version:'DAFTRA_ACCRUAL_PAYMENTS_V1',period_from:'2026-01-01',period_through:'2026-02-15',observed_at:'2026-02-15T10:00:00Z',payload:{total:{income:20000,expenses:14000,profit:6000,payments:22000},months:[m('2026-01'),m('2026-02')]}};
+eq(C.validate(row),row);
+eq(C.select(row,0).profit,6000);eq(C.select(row,2).through,'2026-02-15');eq(C.select(row,1).through,'2026-01-31');eq(C.select(row,3),null);eq(C.select(row,13),null);eq(C.years([row]),[2026]);
+for(const bad of [{currency:'USD'},{site_id:1},{branch_id:2},{source_version:'wrong'},{period_from:'2025-01-01'},{period_through:'2026-02-31'},{period_through:'2027-01-01'},{observed_at:'bad'},{payload:{...row.payload,months:[m('2026-01')]}},{payload:{...row.payload,months:[m('2026-01'),m('2026-01')]}},{payload:{...row.payload,total:{...row.payload.total,profit:8000}}},{payload:{...row.payload,total:{...row.payload.total,payments:22010}}},{payload:{...row.payload,months:[m('2026-01',10000,7000,3000,1.1),m('2026-02')]}},{payload:{...row.payload,months:[m('2026-01',10000,7000,3100),m('2026-02')]}}])eq(C.validate({...row,...bad}),null);
+eq(C.validate({...row,payload:{...row.payload,total:{...row.payload.total,income:20001,profit:6001}}})!==null,true);
+const loss={...row,payload:{total:{income:20000,expenses:24000,profit:-4000,payments:22000},months:[m('2026-01',10000,12000,-2000),m('2026-02',10000,12000,-2000)]}};eq(C.select(loss,0).profit,-4000);
+const zero={...row,payload:{total:{income:0,expenses:0,profit:0,payments:0},months:[m('2026-01',0,0,0,0),m('2026-02',0,0,0,0)]}};eq(C.years([zero]),[]);
+console.log('FINANCIAL_BI_PASS '+n);

@@ -1,0 +1,8 @@
+# BI-02 report snapshot contract
+
+- Source: Daftra reports `accounts_profit_accrual` (monthly, accrual, base SAR, excludes financial-year journals) and `payments` (monthly summary, SAR, excludes client-credit settlements), site 4481171, branch 1.
+- Ingestion: privileged database administrator only. Verify explicit matching Jan 1–through date filters, branch/currency, report identity, unique contiguous months, raw annual/monthly sums and income minus expenses equals profit before publishing. Convert each source monetary value independently to signed integer halalas; preserve the source total separately. Never store individual invoices, customer details or credentials in this table or repository. Upsert one year atomically; preserve source extraction time. Do not infer missing groups/periods or publish partial failed reports.
+- The app reads the latest stored snapshot, not a live external API. Automatic report retrieval requires a supported authenticated report API contract; the existing invoice execution endpoint is not that contract. No changes to invoice issuance or collections.
+- Authorization: existing super_admin role plus executive screen permission enforced by RLS; non-admins retain operational BI only. No client-side INSERT/UPDATE/DELETE grant.
+- Year filter: union of visible appointment years and nonzero valid financial report years for permitted users. Dates of journals/payments are separate from scheduled dates of appointments. Do not compute a discrepancy by subtracting unlike measures.
+- Rollback: revoke snapshot SELECT; deploy the prior frontend if needed; keep report evidence.

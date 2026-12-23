@@ -1,15 +1,15 @@
 {
-  "version": "18.56.231",
-  "build": 185831,
+  "version": "18.56.232",
+  "build": 185832,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "لوحة القيادة التنفيذية — المرحلة التشغيلية",
-  "titleEn": "Executive dashboard — operational foundation",
+  "title": "لوحة القيادة — تقارير دفترة المالية",
+  "titleEn": "Executive dashboard — Daftra financial reports",
   "notes": [
-    "عرض المؤشرات التشغيلية وتوزيع المواعيد حسب الفوترة مع قيم منفصلة وفلاتر السنة والشهر؛ قراءة فقط."
+    "عرض آخر نسخة موثقة من تقرير الأرباح والخسائر والمدفوعات للإدارة، مع نطاق الفترة ومصدر الأرقام."
   ],
   "notesEn": [
-    "Read-only appointment indicators, billing classification with separate values, and year/month filters."
+    "Display the last verified P&L and invoice payment report snapshot for administrators, with explicit coverage and source."
   ],
-  "cacheToken": "petatoe-pwa-18-56-231-executive-bi"
+  "cacheToken": "petatoe-pwa-18-56-232-financial-bi"
 }

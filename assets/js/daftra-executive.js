@@ -1,12 +1,13 @@
 /* Executive BI: scoped, session-bound read-only dashboard; no financial dispatch. */
 (function(){
  'use strict';
- const SCREEN='daftraExecutive',C=window.PetatoeExecutiveCore;
+ const SCREEN='daftraExecutive',C=window.PetatoeExecutiveCore,F=window.PetatoeFinancialBI;
  const host=()=>document.getElementById('daftraExecutiveDashboard');
  const ar=()=>!document.documentElement.lang?.startsWith('en');
  const tr=(a,b)=>ar()?a:b;
  const profile=()=>window.CustomerAuth?.getState?.().profile;
  const can=()=>Boolean(profile()?.id&&window.PermissionEngine?.can?.(SCREEN,'view')&&window.PermissionEngine?.can?.('salesInvoices','view')&&window.PermissionEngine?.can?.('installationCompletion','view'));
+ const financialAllowed=()=>can()&&profile()?.role==='super_admin';
  const online=()=>navigator.onLine!==false&&!window.CustomerAuth?.getState?.()?.offline;
  let active=false,seq=0,owner=null,model=null,busy=false,error='',year=null,month=0;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -25,16 +26,29 @@
  function barChart(a){const div=el('div',undefined,'bi-bars'),months=monthNames(),rows=a.monthly.filter(r=>!month||r.month===month),max=Math.max(1,...rows.map(r=>r.count));for(const r of rows){const row=el('div',undefined,'bi-bar-row'),tracks=el('div',undefined,'bi-track'),bar=el('span');bar.style.inlineSize=(r.count/max*100)+'%';tracks.append(bar);row.append(el('span',months[r.month-1]),tracks,el('strong',num(r.count)));div.append(row);}return div;}
  function render(){
   const h=host();if(!h)return;h.replaceChildren();h.hidden=!active||!window.PermissionEngine?.can?.(SCREEN,'view');if(h.hidden)return;
-  const top=el('div',undefined,'bi-toolbar');top.append(select(tr('السنة','Year'),(model?.years??[]).map(y=>[y,String(y)]),year,y=>{year=y;month=0;render();}),select(tr('الشهر','Month'),[[0,tr('جميع الشهور','All months')],...monthNames().map((n,i)=>[i+1,n])],month,m=>{month=m;render();}),button(tr('تحديث البيانات','Refresh data'),load,busy||!can()||!online()));h.append(top);
+  const top=el('div',undefined,'bi-toolbar');top.append(select(tr('السنة','Year'),(model?.years??[]).map(y=>[y,String(y)]),year,y=>{year=y;month=0;render();}),select(tr('الشهر','Month'),[[0,tr('جميع الشهور','All months')],...monthNames().map((n,i)=>[i+1,n])],month,m=>{month=m;render();}),button(tr('تحديث العرض','Refresh view'),load,busy||!can()||!online()));h.append(top);
   const status=el('p',!can()?tr('يلزم تصريح عرض لوحة القيادة وتأكيد المواعيد وفواتير المبيعات.','Executive, appointment confirmation and sales view permissions are required.'):!online()?tr('البيانات غير متاحة دون اتصال.','Data unavailable offline.'):busy?tr('جارٍ تحميل البيانات…','Loading data…'):error?tr('تعذرت قراءة البيانات كاملة. أعد التحديث.','Could not load the complete data. Refresh to retry.'):model?tr('قراءة فقط • نطاق صلاحياتك • تاريخ الموعد المجدول • آخر قراءة: ','Read only • Your permitted scope • Scheduled appointment date • Read: ')+model.at:'','bi-note');status.setAttribute('role','status');h.append(status);
   if(!can()||!online()||busy||error||!model)return;
-  if(year===null){h.append(el('p',tr('لا توجد مواعيد في نطاقك.','No appointments in your scope.')));return;}
+  if(year===null){h.append(el('p',tr('لا توجد بيانات في نطاقك.','No data in your scope.')));return;}
   const a=C.aggregate(model.visits,model.sales,year,month),r=a.rows;
-  h.append(cards([[tr('إجمالي المواعيد','All appointments'),num(a.total)],[tr('المواعيد المنفذة','Completed appointments'),num(a.executed)],[tr('مواعيد بسجل فاتورة','Appointments with invoice record'),num(r.billed.count)],[tr('بدون فاتورة','Without invoice'),num(r.without.count)],[tr('قيمة النشاط المسجل','Recorded activity value'),cash(a.activityCents)],[tr('صافي الربح المحاسبي','Accounting net profit'),'—']]));
+  const financialRow=financialAllowed()?model.financial.find(x=>x.period_year===year):null,fin=financialRow&&F?F.select(financialRow,month):null;
+  h.append(cards([[tr('إجمالي المواعيد','All appointments'),num(a.total)],[tr('المواعيد المنفذة','Completed appointments'),num(a.executed)],[tr('مواعيد بسجل فاتورة','Appointments with invoice record'),num(r.billed.count)],[tr('بدون فاتورة','Without invoice'),num(r.without.count)],[tr('قيمة النشاط المسجل','Recorded activity value'),cash(a.activityCents)],[tr('صافي الربح المحاسبي (تقرير دفترة)','Accounting net profit (Daftra report)'),fin?cash(fin.profit):'—']]));
+  const accounting=section(tr('المؤشرات المحاسبية من دفترة','Daftra accounting indicators'),tr('تقرير الأرباح والخسائر التقديري على أساس الاستحقاق؛ المدفوعات حسب تاريخ الدفع ولا تشمل تسويات رصيد العميل. لا تُجمع القيم مع نشاط بيتاتو.','Estimated accrual P&L; invoice payments by payment date, excluding client-credit settlements. Do not add to PETATOE activity.'));
+  if(!financialAllowed())accounting.append(el('p',tr('البيانات المحاسبية الإجمالية متاحة للإدارة العليا فقط.','Company-wide accounting data is restricted to super administrators.'),'bi-note'));
+  else if(!fin)accounting.append(el('p',model.financialError?tr('تعذر قراءة آخر نسخة مالية.','Could not read the financial snapshot.'):tr('لا توجد نسخة تقرير لهذه الفترة.','No report snapshot for this period.'),'bi-note'));
+  else{
+   const observed=new Date(financialRow.observed_at),stale=Date.now()-observed.getTime()>86400000;
+   accounting.append(el('p',tr('آخر استخراج من دفترة: ','Daftra report extracted: ')+observed.toLocaleString('en-GB',{timeZone:'Asia/Riyadh'})+' • '+tr('التغطية: ','Coverage: ')+fin.from+' — '+fin.through+' • '+(stale?tr('نسخة محفوظة تحتاج تحديثًا','Stored snapshot needs refresh'):tr('نسخة محفوظة؛ ليست اتصالًا مباشرًا','Stored snapshot; not live')),'bi-note'));
+   accounting.append(cards([[tr('الإيرادات المحاسبية','Accounting income'),cash(fin.income)],[tr('المصروفات وتكلفة المبيعات','Expenses and cost of sales'),cash(fin.expenses)],[tr('صافي الربح التقديري','Estimated net profit'),cash(fin.profit)],[tr('هامش الربح','Net margin'),fin.income>0?percent(fin.profit,fin.income):'—'],[tr('مدفوعات الفواتير','Invoice payments'),cash(fin.payments)]]));
+   const periods=financialRow.payload.months.filter((x,i)=>!month||i+1===month);
+   accounting.append(table([tr('الشهر','Month'),tr('الإيرادات','Income'),tr('المصروفات','Expenses'),tr('الربح / الخسارة','Profit / loss'),tr('المدفوعات','Payments')],periods.map(x=>[monthNames()[Number(x.key.slice(5))-1],cash(x.income),cash(x.expenses),cash(x.profit),cash(x.payments)])));
+   accounting.append(el('p',tr('الإجماليات مأخوذة من التقرير السنوي نفسه؛ قد تختلف هللات عن مجموع الشهور المعروضة بسبب التقريب. زر تحديث العرض يعيد قراءة آخر نسخة محفوظة ولا يستخرج تقريرًا جديدًا من دفترة.','Totals come from the report itself; displayed monthly rounding may differ by halalas. Refresh view rereads the stored snapshot, not a new Daftra report.'),'bi-note'));
+  }
+  h.append(accounting);
   const trend=section(tr('تطور المواعيد وقيمة النشاط','Appointment and activity trend'),tr('القيم من سجلات مبيعات بيتاتو المرتبطة بالمواعيد، وليست إيرادات محاسبية من دفترة.','Values are linked PETATOE sales records, not Daftra accounting revenue.'));
   trend.append(barChart(a),table([tr('الشهر','Month'),tr('المواعيد','Appointments'),tr('المنفذة','Completed'),tr('قيمة بفواتير','Invoice-record value'),tr('قيمة بدون فاتورة','Without-invoice value')],a.monthly.filter(x=>!month||x.month===month).map(x=>[monthNames()[x.month-1],num(x.count),num(x.executed),cash(x.billed),cash(x.without)])));h.append(trend);
-  const recon=section(tr('التطابق المالي والتشغيلي','Financial and operational reconciliation'),tr('القيم التشغيلية لا تثبت وجود فاتورة إلكترونية أو تحصيل. بيانات دفترة والتحصيل والربحية غير متاحة في هذه الدفعة.','Operational values do not establish electronic invoice or payment evidence. Daftra accounting, collections and profit are not available in this increment.'));
-  recon.append(cards([[tr('نشاط بسجل فاتورة – بيتاتو','Invoiced-record activity – PETATOE'),cash(r.billed.cents)],[tr('نشاط بدون فاتورة – بيتاتو','Without-invoice activity – PETATOE'),cash(r.without.cents)],[tr('إيرادات دفترة المحاسبية','Daftra accounting revenue'),'—'],[tr('التحصيل الفعلي','Actual collections'),'—']]));h.append(recon);
+  const recon=section(tr('التطابق المالي والتشغيلي','Financial and operational reconciliation'),tr('المقارنة للتوضيح فقط: قيم بيتاتو تشمل الضريبة حسب تاريخ الموعد، وتقرير دفترة محاسبي حسب تاريخ القيد. لا نحسب الفرق باعتباره خطأ أو إيرادًا ضائعًا.','Context only: PETATOE values are gross by scheduled date; Daftra accounting uses journal dates. The difference is not an error or lost revenue.'));
+  recon.append(cards([[tr('نشاط بسجل فاتورة – بيتاتو','Invoiced-record activity – PETATOE'),cash(r.billed.cents)],[tr('نشاط بدون فاتورة – بيتاتو','Without-invoice activity – PETATOE'),cash(r.without.cents)],[tr('إيرادات دفترة المحاسبية','Daftra accounting revenue'),fin?cash(fin.income):'—'],[tr('مدفوعات الفواتير – دفترة','Invoice payments – Daftra'),fin?cash(fin.payments):'—']]));h.append(recon);
   const services=section(tr('أداء الخدمات','Service performance'),tr('الكمية من بنود سجلات المبيعات المرتبطة فقط، دون توزيع خصم أو افتراض ربحية.','Quantity from linked sales lines only; no discount allocation or profitability assumption.'));
   const ids=new Set(a.salesIds),totals=new Map();for(const l of model.lines){if(!ids.has(l.sales_invoice_id)||!l.service_type_id)continue;const q=Number(l.quantity);if(Number.isSafeInteger(q)&&q>0)totals.set(l.service_type_id,(totals.get(l.service_type_id)||0)+q);}
   services.append(table([tr('الخدمة','Service'),tr('الكمية المسجلة','Recorded quantity')],[...totals].sort((a,b)=>b[1]-a[1]).slice(0,15).map(([id,q])=>[model.serviceNames.get(id)??tr('خدمة غير متاحة','Unavailable service'),num(q)])));h.append(services);
@@ -68,9 +82,19 @@
    if(!current(s,u))return;if(lineResult.error||!Array.isArray(lineResult.data))throw Error('BI_LINES');
    const [names,teams]=await Promise.all([read(()=>db.from('installation_service_types').select('id,name').order('id')),read(()=>db.from('installation_teams').select('id,name,car_name').order('id'))]);
    if(!current(s,u))return;
-   const ys=C.years(visits);year=ys.includes(year)?year:C.chooseYear(ys,thisYear());
+   let financial=[],financialError=false;
+   if(financialAllowed()&&F){
+    try{
+     const rows=await read(()=>db.from('daftra_bi_financial_snapshots').select('period_year,site_id,branch_id,currency,source_version,period_from,period_through,observed_at,payload').order('period_year',{ascending:false}));
+     if(!current(s,u))return;
+     if(!rows.every(x=>F.validate(x))||new Set(rows.map(x=>x.period_year)).size!==rows.length)throw Error('BI_FINANCIAL_CONTRACT');
+     if(financialAllowed())financial=rows;
+    }catch{financialError=true;}
+   }
+   if(!current(s,u))return;
+   const ys=[...new Set([...C.years(visits),...(financialAllowed()&&F?F.years(financial):[])])].sort((a,b)=>b-a);year=ys.includes(year)?year:C.chooseYear(ys,thisYear());
    if(year!==null)C.aggregate(visits,sales,year,month);
-   model={visits,sales,lines:lineResult.data,years:ys,serviceNames:new Map(names.map(x=>[x.id,x.name])),teams:new Map(teams.map(x=>[x.id,x])),at:new Date().toLocaleString('en-GB',{timeZone:'Asia/Riyadh'})};
+   model={visits,sales,lines:lineResult.data,years:ys,financial,financialError,serviceNames:new Map(names.map(x=>[x.id,x.name])),teams:new Map(teams.map(x=>[x.id,x])),at:new Date().toLocaleString('en-GB',{timeZone:'Asia/Riyadh'})};
   }catch(e){if(current(s,u)){model=null;error='read';}}
   finally{if(current(s,u)){busy=false;render();}}
  }
