@@ -81,6 +81,16 @@
   let peak=null;for(let d=0;d<7;d++)for(let h=0;h<24;h++)if(cells[d][h]&&(!peak||cells[d][h]>peak.count))peak={day:d,hour:h,count:cells[d][h]};
   return {cells,missing,count,peak};
  }
+ // Fixed session hours follow installation-scheduling.js timeOptions and service validation.
+ const SESSION_HOURS=Object.freeze([12,14,16,18,20,22]);
+ function heatmapSessionView(hm){
+  let visibleCount=0,peak=null;
+  for(let day=0;day<7;day++)for(const hour of SESSION_HOURS){
+   const count=hm.cells[day][hour];visibleCount+=count;
+   if(count&&(!peak||count>peak.count))peak={day,hour,count};
+  }
+  return {hours:SESSION_HOURS,visibleCount,outsideCount:hm.count-visibleCount,peak};
+ }
  function customers(visits,y,m=0){
   const first=new Map(),selected=new Map();
   for(const v of visits){const id=v.request?.customer_id;if(!id||v.status==='ملغاة'||!(v.completed_at||v.status==='مؤكدة')||!validDate(v.scheduled_date))continue;
@@ -175,5 +185,5 @@
   const wanted=new Set(ids);
   return rows.every(r=>r&&wanted.delete(String(r.id))&&(kind==='biHistory'?Array.isArray(r.history):['visits','sales','lines','collections'].every(k=>Array.isArray(r[k]))))&&wanted.size===0;
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
 })(typeof window==='object'?window:globalThis);
