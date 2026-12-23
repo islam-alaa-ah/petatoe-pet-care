@@ -92,38 +92,43 @@
   for(const v of visits){if(v.status==='ملغاة')continue;const id=v.installation_request_id;if(!req.has(id))req.set(id,[]);req.get(id).push(v);}
   for(const s of sales){if(s.status!=='صادرة'||s.source_type!=='installation')continue;const id=s.installation_execution_visit_id;if(!byVisit.has(id))byVisit.set(id,[]);byVisit.get(id).push(s);}
   for(const c of collections){if(cs.has(c.installation_request_id))throw Error('BI_COLLECTION_DUPLICATE');cs.set(c.installation_request_id,c);}
-  let value=0,paid=0,due=0,covered=0,excluded=0;
+  let value=0,paid=0,due=0,covered=0,excluded=0,excess=0,overpaid=0;const reasons={multipleVisits:0,invalidSale:0,missingCollection:0,invalidAmount:0};
   for(const v of visits){if(v.status!=='مؤكدة'||!inPeriod(v.scheduled_date,y,m))continue;
    const id=v.installation_request_id,s=byVisit.get(v.id),c=cs.get(id);
-   if(req.get(id)?.length!==1||s?.length!==1||s[0].installation_request_id!==id||!c){excluded++;continue;}
+   if(req.get(id)?.length!==1){excluded++;reasons.multipleVisits++;continue;}
+   if(s?.length!==1||s[0].installation_request_id!==id||typeof s[0].is_without_invoice!=='boolean'||(!s[0].is_without_invoice&&!String(s[0].invoice_number||'').trim())){excluded++;reasons.invalidSale++;continue;}
+   if(!c){excluded++;reasons.missingCollection++;continue;}
    const amount=grossCents(s[0]),p=grossCents({invoice_amount:c.amount_collected,final_amount:c.amount_collected});
-   if(amount===null||p===null){excluded++;continue;}
-   value+=amount;paid+=p;due+=Math.max(0,amount-p);covered++;
+   if(amount===null||p===null){excluded++;reasons.invalidAmount++;continue;}
+   value+=amount;paid+=p;due+=Math.max(0,amount-p);excess+=Math.max(0,p-amount);if(p>amount)overpaid++;covered++;
   }
-  if(![value,paid,due].every(Number.isSafeInteger))throw Error('BI_COLLECTION_LIMIT');
-  return {value,paid,due,covered,excluded};
+  if(![value,paid,due,excess].every(Number.isSafeInteger)||value-paid!==due-excess)throw Error('BI_COLLECTION_LIMIT');
+  return {value,paid,due,covered,excluded,excess,overpaid,reasons};
  }
 
- // Profit is a mixed-source estimate on the explicit expense report coverage.
- // Historical invoiceAmount is the imported pre-tax total. Current installation
- // invoiceAmount is accepted only when consistent with the established gross basis.
- function profitEstimate(rows,expense,y,m=0){
-  if(!Array.isArray(rows)||!expense||!Number.isSafeInteger(expense.expenses)||!validDate(expense.from)||!validDate(expense.through)||expense.from>expense.through)return null;
-  let revenue=0,count=0;const keys=new Set(),ids=new Set();
-  for(const r of rows){
-   if(r.status!=='صادرة'||!inPeriod(r.invoiceDate,y,m)||r.invoiceDate<expense.from||r.invoiceDate>expense.through)continue;
-   if(typeof r.isWithoutInvoice!=='boolean')return null;if(r.isWithoutInvoice)continue;
-   const no=String(r.storedInvoiceNumber||r.invoiceNumber||'').trim(),key=r.invoiceDate+'|'+no;
-   if(!r.id||!no||keys.has(key)||ids.has(r.id))return null;keys.add(key);ids.add(r.id);
-   const net=grossCents({invoice_amount:r.invoiceAmount,final_amount:r.invoiceAmount}),gross=grossCents({invoice_amount:r.invoiceAmountInclTax,final_amount:r.invoiceAmountInclTax});
-   if(net===null||gross===null||gross<net)return null;
-   if(!r.isHistorical&&r.sourceType!=='historical'){
-    if(r.sourceType!=='installation'||Math.abs(gross-grossCents({invoice_amount:r.invoiceAmount,tax_rate:15}))>2)return null;
-   }
-   revenue+=net;count++;
-  }
-  const amount=revenue-expense.expenses;if(!count||!Number.isSafeInteger(revenue)||!Number.isSafeInteger(amount))return null;
-  return {amount,revenue,expenses:expense.expenses,count,from:expense.from,through:expense.through};
+ // Owner-approved operational estimate; only exact matched invoice evidence plus explicit unbilled gross.
+ const EVIDENCE_FIELDS=['matched','without_invoice','excluded','linked_net','without_gross','excluded_gross'];
+ function validProfitEvidence(e){
+  if(!e||e.version!==1||!validDate(e.from)||!validDate(e.through)||e.from>e.through||!Array.isArray(e.days)||!e.readSyncAt||!Number.isFinite(Date.parse(e.readSyncAt))||!validDate(e.cacheFrom)||!validDate(e.cacheThrough)||e.cacheFrom>e.cacheThrough)return false;
+  const seen=new Set();return e.days.every(d=>validDate(d.report_date)&&d.report_date>=e.from&&d.report_date<=e.through&&!seen.has(d.report_date)&&(seen.add(d.report_date),true)&&EVIDENCE_FIELDS.every(k=>Number.isSafeInteger(d[k])&&d[k]>=0));
+ }
+ function profitEstimate(e,expense,y,m=0){
+  if(!validProfitEvidence(e)||!expense||!Number.isSafeInteger(expense.expenses)||!validDate(expense.from)||!validDate(expense.through)||expense.from>expense.through||expense.from<e.from||expense.through>e.through||!inPeriod(expense.from,y,m)||!inPeriod(expense.through,y,m))return null;
+  const t=Object.fromEntries(EVIDENCE_FIELDS.map(k=>[k,0]));
+  for(const d of e.days){if(d.report_date<expense.from||d.report_date>expense.through)continue;for(const k of EVIDENCE_FIELDS)t[k]+=d[k];}
+  const amount=t.linked_net+t.without_gross-expense.expenses;
+  if(!Object.values(t).every(Number.isSafeInteger)||!Number.isSafeInteger(amount)||!(t.matched+t.without_invoice))return null;
+  return {amount,revenue:t.linked_net,withoutGross:t.without_gross,expenses:expense.expenses,count:t.matched,withoutCount:t.without_invoice,excluded:t.excluded,excludedGross:t.excluded_gross,partial:t.excluded>0||e.cacheFrom>expense.from||e.cacheThrough<expense.through,from:expense.from,through:expense.through,readSyncAt:e.readSyncAt,cacheFrom:e.cacheFrom,cacheThrough:e.cacheThrough};
+ }
+ // Pure geometry: keep a tooltip fully inside the intersection of viewport and screen.
+ function tooltipPlacement(anchor,bounds,width,height,gap=8){
+  const l=bounds.left+gap,r=bounds.right-gap,t=bounds.top+gap,b=bounds.bottom-gap;
+  const availableWidth=Math.max(0,r-l),availableHeight=Math.max(0,b-t);
+  const w=Math.min(Math.max(0,width),availableWidth),h=Math.min(Math.max(0,height),availableHeight);
+  const clamp=(v,min,max)=>Math.min(Math.max(v,min),Math.max(min,max));
+  const below=anchor.bottom+gap,above=anchor.top-gap-h;
+  const preferred=below+h<=b?below:above>=t?above:below;
+  return {left:clamp((anchor.left+anchor.right-w)/2,l,r-w),top:clamp(preferred,t,b-h),width:w,height:h};
  }
  function registryCustomers(rows,y,m=0){
   const first=new Map(),period=new Map();let unknown=0;
@@ -152,5 +157,5 @@
   const wanted=new Set(ids);
   return rows.every(r=>r&&wanted.delete(String(r.id))&&(kind==='biHistory'?Array.isArray(r.history):['visits','sales','lines','collections'].every(k=>Array.isArray(r[k]))))&&wanted.size===0;
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort,profitEstimate,registryCustomers,historicalSummary,validBundles});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
 })(typeof window==='object'?window:globalThis);
