@@ -59,17 +59,19 @@
 
  // Pure reporting helpers, independent of issuing, payment and return paths.
  const inPeriod=(date,y,m=0)=>validDate(date)&&Number(date.slice(0,4))===y&&(!m||Number(date.slice(5,7))===m);
+ function signedCents(v){if(typeof v!=='number'&&typeof v!=='string')return null;const s=String(v),negative=s.startsWith('-'),n=decimal(negative?s.slice(1):s);if(!n)return null;const c=(n[0]*200n+n[1])/(2n*n[1]);return c<=BigInt(Number.MAX_SAFE_INTEGER)?Number(c)*(negative?-1:1):null;}
  function registry(rows,y,m=0){
-  const out={billed:0,without:0,billedCents:0,withoutCents:0,unknown:0,monthly:Array.from({length:12},()=>0)},seen=new Set();
+  const out={billed:0,without:0,billedCents:0,withoutCents:0,adjustments:0,adjustmentCents:0,unknown:0,monthly:Array.from({length:12},()=>0)},seen=new Set();
   for(const r of rows){
    if(r.status!=='صادرة'||!inPeriod(r.invoiceDate,y,m))continue;
    if(!r.id||seen.has(r.id))throw Error('BI_REGISTRY_DUPLICATE');seen.add(r.id);
    if(typeof r.isWithoutInvoice!=='boolean'||(!r.isWithoutInvoice&&!String(r.storedInvoiceNumber||r.invoiceNumber||'').trim())){out.unknown++;continue;}
-   const c=grossCents({invoice_amount:r.invoiceAmountInclTax,final_amount:r.invoiceAmountInclTax});
+   const c=signedCents(r.invoiceAmountInclTax);
    if(c===null){out.unknown++;continue;}
+   if(c<0){if(!r.isHistorical||r.isWithoutInvoice){out.unknown++;continue;}out.adjustments++;out.adjustmentCents+=c;out.monthly[Number(r.invoiceDate.slice(5,7))-1]+=c;continue;}
    const k=r.isWithoutInvoice?'without':'billed';out[k]++;out[k+'Cents']+=c;out.monthly[Number(r.invoiceDate.slice(5,7))-1]+=c;
   }
-  out.total=out.billedCents+out.withoutCents;if(!Number.isSafeInteger(out.total))throw Error('BI_REGISTRY_LIMIT');return out;
+  out.total=out.billedCents+out.withoutCents+out.adjustmentCents;if(![out.total,out.billedCents,out.withoutCents,out.adjustmentCents,...out.monthly].every(Number.isSafeInteger))throw Error('BI_REGISTRY_LIMIT');return out;
  }
  function heatmap(visits,y,m=0){
   const cells=Array.from({length:7},()=>Array(24).fill(0));let missing=0,count=0;
@@ -130,6 +132,22 @@
   const preferred=below+h<=b?below:above>=t?above:below;
   return {left:clamp((anchor.left+anchor.right-w)/2,l,r-w),top:clamp(preferred,t,b-h),width:w,height:h};
  }
+ // Full registry scenario, distinct from the strictly matched reconciliation evidence.
+ function registryProfit(rows,expense,y,m=0,evidence=null){
+  if(!Array.isArray(rows)||!expense||!Number.isSafeInteger(expense.expenses)||!validDate(expense.from)||!validDate(expense.through)||expense.from>expense.through||!inPeriod(expense.from,y,m)||!inPeriod(expense.through,y,m))return null;
+  const scoped=rows.filter(r=>r.invoiceDate>=expense.from&&r.invoiceDate<=expense.through&&r.status==='صادرة');
+  const totals=registry(scoped,y,m);if(totals.unknown||!(totals.billed+totals.without+totals.adjustments))return null;
+  let net=0,adjustmentNet=0;const numbers=new Set();let duplicateNumbers=0;
+  for(const r of scoped){if(r.isWithoutInvoice)continue;const n=signedCents(r.invoiceAmount),g=signedCents(r.invoiceAmountInclTax);
+   if(n===null||g===null||(g<0?(n>0||n<g):(n<0||n>g)))return null;
+   if(g<0)adjustmentNet+=n;else{net+=n;const k=String(r.storedInvoiceNumber||r.invoiceNumber||'').trim();if(numbers.has(k))duplicateNumbers++;numbers.add(k);}
+  }
+  const amount=net+adjustmentNet+totals.withoutCents-expense.expenses;
+  if(![net,adjustmentNet,amount].every(Number.isSafeInteger))return null;
+  const match=profitEstimate(evidence,expense,y,m);
+  const verified=!!match&&!match.partial&&!duplicateNumbers&&!totals.adjustments&&match.count===totals.billed&&match.revenue===net&&match.withoutGross===totals.withoutCents;
+  return {amount,revenue:net+adjustmentNet,positiveNet:net,adjustmentNet,withoutGross:totals.withoutCents,expenses:expense.expenses,count:totals.billed,withoutCount:totals.without,adjustments:totals.adjustments,duplicateNumbers,verified,from:expense.from,through:expense.through,match};
+ }
  function registryCustomers(rows,y,m=0){
   const first=new Map(),period=new Map();let unknown=0;
   for(const r of rows||[]){if(r.status!=='صادرة'||!validDate(r.invoiceDate))continue;const id=r.customerId;if(!id){if(inPeriod(r.invoiceDate,y,m))unknown++;continue;}
@@ -157,5 +175,5 @@
   const wanted=new Set(ids);
   return rows.every(r=>r&&wanted.delete(String(r.id))&&(kind==='biHistory'?Array.isArray(r.history):['visits','sales','lines','collections'].every(k=>Array.isArray(r[k]))))&&wanted.size===0;
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles});
 })(typeof window==='object'?window:globalThis);
