@@ -10,7 +10,7 @@ eq(C.heatmap(vs,2026).count,2);eq(C.heatmap(vs,2026).missing,1);eq(C.heatmap(vs,
 eq(C.customers(vs,2026),{total:1,fresh:1,repeat:1});
 eq(C.customers([...vs,v('6','2026-12-23','15:00:00','مؤكدة','r6','c2')],2026),{total:2,fresh:1,repeat:2});
 const col=[{installation_request_id:'r1',amount_collected:50}];
-eq(C.collectionCohort(vs,ss,col,2026),{value:11500,paid:5000,due:6500,covered:1,excluded:1});
+eq(C.collectionCohort(vs,ss,col,2026),{value:11500,paid:5000,due:6500,covered:1,excluded:1,excess:0,overpaid:0,reasons:{multipleVisits:0,invalidSale:1,missingCollection:0,invalidAmount:0}});
 eq(C.collectionCohort([...vs,v('6','2027-01-01','15:00:00','مجدولة','r1')],ss,col,2026).covered,0);
 eq(C.collectionCohort(vs,[...ss,s('duplicate','1','r1')],col,2026).covered,0);
 eq(C.collectionCohort(vs,ss,[{installation_request_id:'r1',amount_collected:130}],2026).due,0);
