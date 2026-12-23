@@ -1,15 +1,15 @@
 {
-  "version": "18.56.230",
-  "build": 185830,
+  "version": "18.56.231",
+  "build": 185831,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "حفظ مسودة السعر الشامل",
-  "titleEn": "VAT-inclusive price drafts",
+  "title": "لوحة القيادة التنفيذية — المرحلة التشغيلية",
+  "titleEn": "Executive dashboard — operational foundation",
   "notes": [
-    "حفظ السعر الشامل المدخل واستعادته من مسودة الموعد عند تعذر استخدامه في مسار الفوترة الحالي."
+    "عرض المؤشرات التشغيلية وتوزيع المواعيد حسب الفوترة مع قيم منفصلة وفلاتر السنة والشهر؛ قراءة فقط."
   ],
   "notesEn": [
-    "Store and restore the entered VAT-inclusive price as an appointment draft when the current invoicing path cannot use it."
+    "Read-only appointment indicators, billing classification with separate values, and year/month filters."
   ],
-  "cacheToken": "petatoe-pwa-18-56-230-exact-price-draft"
+  "cacheToken": "petatoe-pwa-18-56-231-executive-bi"
 }

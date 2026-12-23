@@ -321,6 +321,7 @@
     warehouseActive=name===warehouseScreen;warehouseOwner=identity();warehouseClear();warehouseRender();if(warehouseActive&&warehouseCan())return warehouseLoad(0);
   }
   function onViewChanged(name) {
+    try { window.PetatoeExecutiveUI?.onViewChanged?.(name); } catch (_) { /* BI must not interrupt existing integration views. */ }
     warehouseOnView(name);
     window.DaftraEngineUI?.onViewChanged?.(name);
     window.DaftraReadSyncUI?.onViewChanged?.(name);
