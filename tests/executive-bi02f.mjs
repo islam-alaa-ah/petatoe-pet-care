@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import '../assets/js/daftra-executive-core.js';
+const C=globalThis.PetatoeExecutiveCore;
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+const row=(id,net,gross,extra={})=>({id,invoiceDate:'2026-02-27',invoiceNumber:'I'+id,invoiceAmount:net,invoiceAmountInclTax:gross,isWithoutInvoice:false,status:'صادرة',...extra});
+const rows=[row('1',239254.46,275143.17),row('2',367046.83,422106.10,{isHistorical:true}),row('3',-820,-943,{isHistorical:true}),row('4',-337.3,-387.9,{isHistorical:true}),row('5',51743.16,59504.74,{isWithoutInvoice:true}),row('6',1537.39,1768,{isWithoutInvoice:true}),row('7',100,115,{status:'ملغاة'})];
+const r=C.registry(rows,2026);eq([r.billed,r.without,r.adjustments,r.adjustmentCents,r.total],[2,2,2,-133090,75719111]);eq(r.monthly[1],75719111);eq(r.unknown,0);
+const e={expenses:51293395,from:'2026-01-01',through:'2026-12-23'},p=C.registryProfit(rows,e,2026);
+eq(p.amount,15348278);eq(p.positiveNet,60630129);eq(p.adjustmentNet,-115730);eq(p.verified,false);
+eq(C.registryProfit(rows,e,2026,2),null);eq(C.registryProfit([...rows,row('8',100,null)],e,2026),null);eq(C.registry(rows.concat(row('8',-1,-1.15)),2026).unknown,1);
+eq(C.signedCents('-1.005'),-101);eq(C.signedCents('1.005'),101);eq(C.grossCents({invoice_amount:'30.43',final_amount:'35.00'}),3500);
+console.log('BI02F_PASS '+n);

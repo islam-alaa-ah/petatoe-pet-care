@@ -1,15 +1,15 @@
 {
-  "version": "18.56.235",
-  "build": 185835,
+  "version": "18.56.236",
+  "build": 185836,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "لوحة القيادة — الربحية والتوضيحات والتحقق",
-  "titleEn": "Executive dashboard — profitability, tooltips and coverage",
+  "title": "لوحة القيادة — المزامنة المستقلة وتصحيح المبيعات",
+  "titleEn": "Executive dashboard — resilient sync and sales adjustments",
   "notes": [
-    "ربحية تقديرية وفق الفواتير المطابقة وبدون فاتورة والمصروفات؛ فقاعات داخل حدود الشاشة وتوضيح تغطية التحصيل."
+    "تحميل مستقل بمهل محددة، تصحيح التقريب والتسويات التاريخية، تقدير السجل المشروط بالربط."
   ],
   "notesEn": [
-    "Matched-invoice and without-invoice profitability estimate, bounded tooltips, collection coverage explanations."
+    "Independent bounded reads, exact reporting rounding and historical adjustments, conditional registry estimate."
   ],
-  "cacheToken": "petatoe-pwa-18-56-235-executive-evidence"
+  "cacheToken": "petatoe-pwa-18-56-236-executive-resilient"
 }
