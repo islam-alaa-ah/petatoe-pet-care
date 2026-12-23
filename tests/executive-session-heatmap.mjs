@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import '../assets/js/daftra-executive-core.js';
+const C=globalThis.PetatoeExecutiveCore;
+const source=readFileSync(new URL('../assets/js/installation-scheduling.js',import.meta.url),'utf8');
+const configured=source.match(/function timeOptions\(selected\)\{return (\[[^\]]+\])/)[1].match(/\d{2}:\d{2}/g).map(x=>Number(x.slice(0,2)));
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+const v=(t,date='2026-12-21',status='مجدولة')=>({scheduled_time:t,scheduled_date:date,status});
+const visits=[...configured.map(h=>v(String(h)+':00:00')),v('12:00:00'),v('05:00:00'),v('05:00:00'),v('05:00:00'),v(null),v('14:00:00','2026-12-21','ملغاة'),v('22:00:00','2025-12-21')];
+const h=C.heatmap(visits,2026),r=C.heatmapSessionView(h);
+eq(r.hours,configured);eq(r.hours.length,6);eq(r.visibleCount,7);eq(r.outsideCount,3);eq(h.count,10);eq(h.missing,1);eq(r.peak,{day:1,hour:12,count:2});eq(r.visibleCount+r.outsideCount,h.count);
+eq(C.heatmapSessionView(C.heatmap(visits,2026,1)).peak,null);
+eq(C.heatmapSessionView(C.heatmap([v('05:00:00')],2026)).outsideCount,1);
+eq(C.heatmapSessionView(C.heatmap([v('05:00:00')],2026)).peak,null);
+console.log('SESSION_HEATMAP_PASS '+n);

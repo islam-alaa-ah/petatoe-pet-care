@@ -63,7 +63,7 @@ html[data-theme="dark"] #daftraExecutiveDashboard .bi-card{color:color-mix(in sr
 #daftraExecutiveDashboard .bi-track{height:20px;border-radius:7px;background:var(--bi-bg);overflow:hidden}
 #daftraExecutiveDashboard .bi-track span{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#a18af1,#7950d8)}
 #daftraExecutiveDashboard .bi-rank-row strong{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
-#daftraExecutiveDashboard .bi-heatmap{display:grid;grid-template-columns:78px repeat(24,minmax(30px,1fr));min-width:850px;gap:4px;align-items:center;text-align:center}
+#daftraExecutiveDashboard .bi-heatmap{display:grid;grid-template-columns:minmax(74px,1.1fr) repeat(6,minmax(54px,1fr));min-width:430px;gap:8px;align-items:center;text-align:center}
 #daftraExecutiveDashboard .bi-heat-day,#daftraExecutiveDashboard .bi-heat-label{font-size:.73rem;color:var(--bi-muted)}
 #daftraExecutiveDashboard .bi-heat-cell{display:grid;place-items:center;min-height:28px;border-radius:4px;font-size:.72rem;background:color-mix(in srgb,#7950d8 calc(var(--intensity,0)*75% + 4%),var(--bi-panel));color:var(--bi-ink);font-variant-numeric:tabular-nums}
 #daftraExecutiveDashboard .bi-heat-legend{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:.74rem;color:var(--bi-muted)}
