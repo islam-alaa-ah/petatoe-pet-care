@@ -1,0 +1,40 @@
+-- Run as database administrator; no financial writes.
+BEGIN;
+DO $test$
+DECLARE a uuid; b uuid; first_page jsonb; next_page jsonb; wrong_digest jsonb; total_rows bigint; groups_count bigint;
+BEGIN
+ IF petatoe_bi_private.reconcile_state('صادرة',true,'manual',100,'',NULL,0,0,0)<>'without_invoice' THEN RAISE EXCEPTION 'without invoice';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'historical',-100,'1',NULL,0,1,1)<>'historical_adjustment' THEN RAISE EXCEPTION 'historical negative';END IF;
+ IF petatoe_bi_private.reconcile_state('ملغاة',false,'installation',100,'1',42,1,1,1)<>'cancelled' THEN RAISE EXCEPTION 'cancelled';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'installation',100,'1',42,1,1,1)<>'execution_link' THEN RAISE EXCEPTION 'direct';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'historical',100,'1',NULL,0,1,1)<>'number_candidate' THEN RAISE EXCEPTION 'candidate';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'historical',100,'1',NULL,0,2,1)<>'ambiguous_local_number' THEN RAISE EXCEPTION 'duplicate local';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'historical',100,'1',NULL,0,1,2)<>'ambiguous_remote_number' THEN RAISE EXCEPTION 'duplicate remote';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'historical',100,'1',NULL,0,1,0)<>'not_in_read_cache' THEN RAISE EXCEPTION 'missing cache';END IF;
+ IF petatoe_bi_private.reconcile_state('صادرة',false,'installation',100,'1',NULL,2,1,1)<>'ambiguous_execution' THEN RAISE EXCEPTION 'duplicate execution';END IF;
+ SELECT id INTO STRICT a FROM public.user_profiles WHERE role='super_admin' AND is_active LIMIT 1;
+ SELECT id INTO STRICT b FROM public.user_profiles WHERE role<>'super_admin' AND is_active LIMIT 1;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ first_page:=public.daftra_bi_reconciliation_v1('2025-01-01','2026-12-23',0,5);
+ total_rows:=(first_page->>'total')::bigint;
+ SELECT sum((x->>'n')::bigint) INTO groups_count FROM jsonb_array_elements(first_page->'groups') x;
+ IF total_rows<5 OR total_rows<>groups_count OR jsonb_array_length(first_page->'rows')<>5 THEN RAISE EXCEPTION 'totals';END IF;
+ next_page:=public.daftra_bi_reconciliation_v1('2025-01-01','2026-12-23',5,5,first_page->>'digest');
+ IF (next_page->>'changed')::boolean OR next_page->>'digest'<>first_page->>'digest' OR EXISTS(SELECT 1 FROM jsonb_array_elements(first_page->'rows') x JOIN jsonb_array_elements(next_page->'rows') y ON x->>'id'=y->>'id') THEN RAISE EXCEPTION 'paging';END IF;
+ wrong_digest:=public.daftra_bi_reconciliation_v1('2025-01-01','2026-12-23',5,5,repeat('0',64));
+ IF NOT (wrong_digest->>'changed')::boolean OR jsonb_array_length(wrong_digest->'rows')<>0 THEN RAISE EXCEPTION 'digest';END IF;
+ IF (first_page->'coverage'->>'fullCoverageProven')::boolean THEN RAISE EXCEPTION 'false coverage';END IF;
+ BEGIN PERFORM public.daftra_bi_reconciliation_v1('2025-01-01','2026-12-23',0,101);RAISE EXCEPTION 'limit';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ BEGIN PERFORM public.daftra_bi_reconciliation_v1('2025-01-01','2026-12-23');RAISE EXCEPTION 'unauthorized';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ EXECUTE 'RESET ROLE';
+ IF has_function_privilege('anon','public.daftra_bi_reconciliation_v1(date,date,integer,integer,text)','EXECUTE') OR has_table_privilege('authenticated','public.daftra_read_documents','SELECT') THEN RAISE EXCEPTION 'grants';END IF;
+ PERFORM set_config('bi03.test.summary',(first_page-'rows')::text,true);
+END $test$;
+SELECT current_setting('bi03.test.summary')::jsonb AS result;
+ROLLBACK;
