@@ -1,0 +1,51 @@
+
+#daftraReconciliationDashboard{--rc-panel:#fff;--rc-bg:#f5f3fc;--rc-ink:#262346;--rc-muted:#68667f;--rc-border:#e1deef;display:grid;gap:16px;min-width:0;color:var(--rc-ink)}
+html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-bg:#1a2035;--rc-ink:#eef0ff;--rc-muted:#bec5dc;--rc-border:#3a4562}
+#daftraReconciliationDashboard[hidden],#daftraCenterLegacyTools[hidden]{display:none!important}
+#daftraReconciliationDashboard *{box-sizing:border-box;min-width:0}
+#daftraReconciliationDashboard h3,#daftraReconciliationDashboard h4,#daftraReconciliationDashboard p{margin:0;line-height:1.6}
+#daftraReconciliationDashboard .rc-hero{background:linear-gradient(110deg,#47288e,#7950d8);color:white;border-radius:16px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#daftraReconciliationDashboard .rc-hero h3,#daftraReconciliationDashboard .rc-hero p,#daftraReconciliationDashboard .rc-hero span{color:white!important}
+#daftraReconciliationDashboard .rc-hero h3{font-size:clamp(1.2rem,2vw,1.7rem);font-weight:800}
+#daftraReconciliationDashboard .rc-hero p,#daftraReconciliationDashboard .rc-hero span{font-size:.82rem}
+#daftraReconciliationDashboard .rc-btn{font:inherit;font-size:.82rem;font-weight:600;color:var(--rc-ink);background:var(--rc-panel);border:1px solid var(--rc-border);border-radius:9px;padding:9px 13px;cursor:pointer;min-height:38px}
+#daftraReconciliationDashboard .rc-primary{background:#653bc8;color:white!important;border-color:#7950d8}
+#daftraReconciliationDashboard .rc-btn:disabled{opacity:.55;cursor:not-allowed}
+#daftraReconciliationDashboard :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+#daftraReconciliationDashboard .rc-note{font-size:.8rem;color:var(--rc-muted);overflow-wrap:anywhere}
+#daftraReconciliationDashboard .rc-tabs,#daftraReconciliationDashboard .rc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#daftraReconciliationDashboard .rc-tabs{padding:5px;background:var(--rc-bg);border-radius:12px}
+#daftraReconciliationDashboard .rc-tabs .rc-btn{flex:1 1 auto}
+#daftraReconciliationDashboard .rc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+#daftraReconciliationDashboard .rc-card{--tone:#7950d8;display:grid;gap:8px;align-content:start;border:1px solid color-mix(in srgb,var(--tone) 25%,var(--rc-border));border-radius:13px;background:color-mix(in srgb,var(--tone) 8%,var(--rc-panel));padding:14px}
+#daftraReconciliationDashboard .rc-card.blue{--tone:#2475c8}#daftraReconciliationDashboard .rc-card.green{--tone:#13815c}#daftraReconciliationDashboard .rc-card.amber{--tone:#d78b23}#daftraReconciliationDashboard .rc-card.rose{--tone:#c33e69}
+#daftraReconciliationDashboard .rc-card strong{font-size:clamp(1.25rem,2vw,1.8rem);font-weight:800;color:var(--rc-ink);font-variant-numeric:tabular-nums;direction:ltr;text-align:start}
+#daftraReconciliationDashboard .rc-label{font-size:.82rem;font-weight:700}
+#daftraReconciliationDashboard .rc-layout{display:grid;grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:14px;align-items:start}
+#daftraReconciliationDashboard .rc-main{display:grid;gap:14px}
+#daftraReconciliationDashboard .rc-panel{display:grid;gap:14px;padding:clamp(12px,1.5vw,20px);background:var(--rc-panel);border:1px solid var(--rc-border);border-radius:14px;min-width:0}
+#daftraReconciliationDashboard .rc-panel h4{font-size:1rem;font-weight:800;color:var(--rc-ink)}
+#daftraReconciliationDashboard .rc-field{display:grid;gap:5px;font-size:.8rem;font-weight:600}
+#daftraReconciliationDashboard .rc-field input,#daftraReconciliationDashboard .rc-field select{width:100%;height:40px;border:1px solid var(--rc-border);border-radius:9px;padding:7px 10px;font:inherit;color:var(--rc-ink);background:var(--rc-panel)}
+#daftraReconciliationDashboard .rc-distribution{display:grid;grid-template-columns:minmax(145px,210px) minmax(0,1fr);gap:20px;align-items:center}
+#daftraReconciliationDashboard .rc-circle{width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+#daftraReconciliationDashboard .rc-circle-inner{width:68%;aspect-ratio:1;border-radius:50%;background:var(--rc-panel);display:grid;place-content:center;text-align:center}
+#daftraReconciliationDashboard .rc-circle-inner strong{font-size:1.65rem}
+#daftraReconciliationDashboard .rc-rank{display:grid;grid-template-columns:minmax(110px,36%) minmax(0,1fr) 55px;align-items:center;gap:10px;font-size:.8rem;padding:5px 0}
+#daftraReconciliationDashboard .rc-track{height:17px;border-radius:6px;background:var(--rc-bg);overflow:hidden}
+#daftraReconciliationDashboard .rc-track div{height:100%;border-radius:6px}
+#daftraReconciliationDashboard .rc-rank strong{text-align:end}
+#daftraReconciliationDashboard .rc-months{display:flex;gap:10px;overflow-x:auto;padding:8px}
+#daftraReconciliationDashboard .rc-month{flex:1 0 48px;display:grid;gap:7px;text-align:center;font-size:.76rem}
+#daftraReconciliationDashboard .rc-month-track{height:130px;display:flex;align-items:end;justify-content:center;background:var(--rc-bg);border-radius:7px;overflow:hidden}
+#daftraReconciliationDashboard .rc-month-track div{width:68%;background:linear-gradient(#a18af1,#7950d8);border-radius:5px 5px 0 0}
+#daftraReconciliationDashboard .rc-table-wrap{overflow:auto;max-width:100%}
+#daftraReconciliationDashboard .rc-table{width:100%;min-width:900px;border-collapse:separate;border-spacing:0;font-size:.78rem;color:var(--rc-ink)}
+#daftraReconciliationDashboard .rc-table td,#daftraReconciliationDashboard .rc-table th{padding:10px 8px;border-bottom:1px solid var(--rc-border);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#daftraReconciliationDashboard .rc-table th{background:color-mix(in srgb,#7950d8 12%,var(--rc-panel))}
+#daftraReconciliationDashboard .rc-table tbody tr:nth-child(even){background:var(--rc-bg)}
+#daftraReconciliationDashboard .rc-ok{color:#13815c;font-weight:700}#daftraReconciliationDashboard .rc-warn{color:#b7791f;font-weight:700}
+#daftraReconciliationDashboard .rc-excel{color:#13815c}#daftraReconciliationDashboard .rc-pdf{color:#9e3155}
+.rc-tooltip{position:fixed;z-index:2147483000;box-sizing:border-box;width:max-content;white-space:pre-line;overflow-wrap:anywhere;overflow:auto;background:#24243d;color:#fff!important;border:1px solid #8683ae;border-radius:10px;padding:10px 12px;font-size:.8rem;line-height:1.65;box-shadow:0 6px 20px #0003}
+@media(max-width:800px){#daftraReconciliationDashboard .rc-layout{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-distribution{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-circle{max-width:180px;margin:auto}}
+@media print{body.rc-print *{visibility:hidden!important}body.rc-print #daftraReconciliationDashboard,body.rc-print #daftraReconciliationDashboard *{visibility:visible!important}body.rc-print #daftraReconciliationDashboard{position:absolute;inset:0;width:100%;color:#111;background:white}body.rc-print #daftraReconciliationDashboard .rc-tabs,body.rc-print #daftraReconciliationDashboard .rc-layout>section,body.rc-print #daftraReconciliationDashboard button{display:none!important}body.rc-print #daftraReconciliationDashboard .rc-layout{display:block}body.rc-print #daftraReconciliationDashboard .rc-table-wrap{overflow:visible}body.rc-print #daftraReconciliationDashboard .rc-table{min-width:0;font-size:8px}}

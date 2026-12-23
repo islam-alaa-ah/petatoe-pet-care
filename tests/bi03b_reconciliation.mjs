@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import '../assets/js/daftra-reconciliation-core.js';
+const C=globalThis.PetatoeReconciliationCore;
+const row=(id,identity,comparison,gross=100,date='2026-01-01')=>({id,identity,comparison,gross,report_date:date,source:'installation',no:id});
+const rows=[row('a','execution_link','exact'),row('b','number_candidate','exact'),row('c','number_candidate','amount_difference'),row('d','not_in_read_cache','not_compared'),row('e','without_invoice','not_compared'),row('f','historical_adjustment','not_compared',-100),row('g','cancelled','not_compared')];
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++};
+const s=C.summarize(rows);eq(s.total,7);eq(s.eligible,4);eq(s.exact,2);eq(s.candidateExact,1);eq(s.linked,1);eq(s.differences,1);eq(s.unresolved,1);eq(s.without,1);eq(s.adjustments,1);eq(s.cancelled,1);eq(s.eligible+s.without+s.adjustments+s.cancelled+s.invalid,s.total);
+const f={month:0,source:'',state:'',search:'',min:'',max:''};eq(C.filter(rows,{...f,state:'exact'}).length,2);eq(C.filter(rows,{...f,state:'unresolved'}).length,1);eq(C.filter(rows,{...f,min:'0'}).length,6);eq(C.filter(rows,{...f,search:'A'}).map(x=>x.id),['a']);eq(C.filter(rows,{...f,month:2}).length,0);eq(rows.filter(C.exception).length,2);
+const p={version:1,from:'2026-01-01',through:'2026-12-31',offset:0,limit:100,total:7,digest:'a'.repeat(64),changed:false,rows,groups:[{n:7}],coverage:{fullCoverageProven:false}};
+eq(C.validPage(p,p.from,p.through,0,null),true);eq(C.validPage({...p,changed:true},p.from,p.through,0,null),false);eq(C.validPage(p,p.from,p.through,0,'b'.repeat(64)),false);
+const snap={version:1,year:2026,at:10000,total:7,rows,digest:p.digest,coverage:p.coverage};eq(C.validSnapshot(snap,2026,10001),true);eq(C.validSnapshot(snap,2025,10001),false);eq(C.validSnapshot({...snap,rows:[...rows.slice(0,6),rows[0]]},2026,10001),false);eq(C.validSnapshot(snap,2026,10000+8*86400000),false);
+console.log('BI03B_PASS '+n);
