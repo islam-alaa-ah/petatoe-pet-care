@@ -134,12 +134,12 @@
   const a=C.aggregate(model.visits,model.sales,year,month),r=a.rows,full=C.aggregate(model.visits,model.sales,year),pr=C.aggregate(model.visits,model.sales,year-1,month);
   const financialRow=financialAllowed()?model.financial.find(x=>x.period_year===year):null,fin=financialRow&&F?F.select(financialRow,month):null;
   const reg=model.registry?C.registry(model.registry,year,month):null,col=model.collections?C.collectionCohort(model.visits,model.sales,model.collections,year,month):null;
-  const hasOps=a.total>0,history=model.history?C.historicalSummary(model.history,year,month):null,regPrior=model.registry?C.registry(model.registry,year-1,month):null,regFull=model.registry?C.registry(model.registry,year):null;
+  const hasOps=model.operationsAvailable&&a.total>0,history=model.history?C.historicalSummary(model.history,year,month):null,regPrior=model.registry?C.registry(model.registry,year-1,month):null,regFull=model.registry?C.registry(model.registry,year):null;
   const evidence=model.profitEvidence?.find(x=>x.from===financialRow?.period_from),match=financialAllowed()&&fin?C.profitEstimate(evidence,fin,year,month):null;
   const profit=financialAllowed()&&fin&&model.registry?C.registryProfit(model.registry,fin,year,month,evidence):null;
   const profitTip=profit?tr('تقدير من كامل سجل بيتاتو قبل الضريبة (مشروط بتأكيد ارتباط الفواتير بدفترة).','Full PETATOE registry estimate before tax, conditional on confirming invoice links to Daftra.')+'\n'+tr('صافي الفواتير الموجبة: ','Positive invoice net: ')+cash(profit.positiveNet)+'\n'+tr('تسويات تاريخية سالبة غير مصنفة: ','Unclassified negative historical adjustments: ')+cash(profit.adjustmentNet)+'\n'+tr('مبيعات بدون فاتورة شاملة الضريبة: ','Gross without-invoice sales: ')+cash(profit.withoutGross)+'\n'+tr('المصروفات من دفترة: ','Daftra expenses: ')+cash(profit.expenses)+'\n'+tr('المطابقة الدقيقة: ','Exact matches: ')+(match?num(match.count):'—')+' / '+num(profit.count)+'\n'+tr('الفترة: ','Coverage: ')+profit.from+' — '+profit.through+'\n'+tr('فروق المطابقة لا تخصم المبيعات تلقائيًا؛ لا يعد ربحًا محاسبيًا نهائيًا.','Matching differences do not automatically remove sales; not final accounting profit.'):tr('لا توجد بيانات سجل ومصروفات صالحة للفترة.','Valid registry and expenses unavailable for period.');
   const collectionTip=col?tr('بيتاتو: تحصيل مسجل للمواعيد المؤكدة ذات طلب وموعد وسجل مبيعات واحد، وحركة تحصيل مرتبطة.','PETATOE: recorded collections for confirmed visits with one request, visit, linked sale and collection.')+'\n'+tr('المغطاة: ','Covered: ')+num(col.covered)+' / '+num(a.confirmed)+' • '+tr('المستبعدة: ','Excluded: ')+num(col.excluded)+'\n'+tr('متعددة المواعيد: ','Multiple visits: ')+num(col.reasons.multipleVisits)+' • '+tr('سجل مبيعات غير صالح: ','Invalid sale: ')+num(col.reasons.invalidSale)+' • '+tr('تحصيل مفقود: ','Missing collection: ')+num(col.reasons.missingCollection)+' • '+tr('مبلغ غير صالح: ','Invalid amount: ')+num(col.reasons.invalidAmount)+'\n'+tr('الزيادة: ','Excess: ')+cash(col.excess)+' ('+num(col.overpaid)+')':tr('لا توجد تغطية تحصيل موثقة.','No documented collection coverage.');
-  const noOps=tr('لا توجد بيانات مواعيد تنفيذية لهذه الفترة','No execution appointment history for this period'),hasPrior=C.years(model.visits).includes(year-1),delta=(v,p)=>hasPrior&&p>0?((v-p)/p*100>=0?'+':'')+((v-p)/p*100).toFixed(1)+'% '+tr('عن نفس نطاق السنة السابقة','vs same selection last year'):tr('لا مقارنة متاحة','No comparable period');
+  const noOps=model.operationsAvailable?tr('لا توجد بيانات مواعيد تنفيذية لهذه الفترة','No execution appointment history for this period'):tr('مصدر المواعيد غير متاح حاليًا','Appointment source currently unavailable'),hasPrior=C.years(model.visits).includes(year-1),delta=(v,p)=>hasPrior&&p>0?((v-p)/p*100>=0?'+':'')+((v-p)/p*100).toFixed(1)+'% '+tr('عن نفس نطاق السنة السابقة','vs same selection last year'):tr('لا مقارنة متاحة','No comparable period');
   const kpi=[{label:tr('قيمة نشاط المواعيد','Appointment activity'),value:hasOps?cash(a.activityCents):'—',note:hasOps?delta(a.activityCents,pr.activityCents):noOps,icon:'activity',series:full.monthly.map(x=>x.billed+x.without)},
    {label:tr('المواعيد المنفذة','Completed appointments'),value:hasOps?num(a.executed):'—',note:hasOps?delta(a.executed,pr.executed):noOps,icon:'check',tone:'green',series:full.monthly.map(x=>x.executed)},
    {label:tr('فواتير العملاء الصادرة','Issued customer invoices'),value:reg?num(reg.billed):'—',note:reg?cash(reg.billedCents)+' • '+tr('قبل التسويات','Before adjustments'):tr('سجل الفواتير غير متاح','Registry unavailable'),icon:'receipt',tone:'blue'},
@@ -200,14 +200,15 @@ h.append(expense);
  }
  async function load({lifecycle=false}={}){
   if(!active||!can()||!online()||busy)return;
-  const s=++seq,u=profile().id,role=profile().role;owner=u;busy=true;error='';render();
-  let failure=null,scopeConfirmed=false;
+  const s=++seq,u=profile().id,role=profile().role;const signature=x=>JSON.stringify([x?.mode,[...(x?.representativeIds||[])].sort()]);
+  if(model&&(owner!==u||model.role!==role||model.scopeKey!==signature(window.KYUMDataAccessScope?.current?.(u))))model=null;
+  owner=u;busy=true;error='';render();
+  let failure=null,scopeConfirmed=false,runLive=true;
   try{
    const db=window.customerSupabase,B=window.PetatoeReadBatch,S=window.KYUMDataAccessScope;
    if(!db||!B||!S)throw Error('BI_CONNECTION');
-   const signature=x=>JSON.stringify([x?.mode,[...(x?.representativeIds||[])].sort()]);
    const scope=await bounded(()=>S.resolve({domain:'customers'}),12000,'BI scope'),scopeKey=signature(scope);
-   const assertScope=()=>{if(!current(s,u)||profile()?.role!==role||(S.current&&signature(S.current(u))!==scopeKey))throw Object.assign(Error('BI_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
+   const assertScope=()=>{if(!runLive||!current(s,u)||profile()?.role!==role||(S.current&&signature(S.current(u))!==scopeKey))throw Object.assign(Error('BI_SESSION_CHANGED'),{code:'READ_SESSION_CHANGED'});};
    assertScope();scopeConfirmed=true;
    if(model&&(model.scopeKey!==scopeKey||model.role!==role)){model=null;render();}
    const previous=model;
@@ -231,7 +232,7 @@ h.append(expense);
     year=ys.includes(year)?year:C.chooseYear(ys,thisYear());
     const partial=failed.length>0||!o||!reg||(admin&&(!fin||!history||!parts.evidence));
     const labels={operations:tr('المواعيد','Appointments'),registry:tr('المبيعات','Sales'),catalog:tr('القوائم المرجعية','Reference lists'),history:tr('التاريخي','History'),financial:tr('المصروفات','Expenses'),evidence:tr('المطابقة','Reconciliation')};
-    model={visits,sales,lines,collections,registry,financial,history:historyRows,profitEvidence:parts.evidence??[],years:ys,serviceNames:parts.catalog?.names??new Map(),teams:parts.catalog?.teams??new Map(),scopeKey,role,at:new Date().toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}),syncLabel:(partial?tr('مزامنة جزئية','Partial sync'):tr('مزامنة مكتملة','Sync complete'))+(failed.length?' • '+tr('تعذر: ','Failed: ')+failed.map(k=>labels[k]||k).join('، '):'')+(o?' • '+num(o.changed)+' '+tr('طلب متغير','changed requests'):'')+(reg?.status?.metadata?.changedRows!=null?' • '+num(reg.status.metadata.changedRows)+' '+tr('سجل مبيعات متغير','changed sales records'):'')};
+    model={visits,sales,lines,collections,registry,financial,operationsAvailable:!!o,history:historyRows,profitEvidence:parts.evidence??[],years:ys,serviceNames:parts.catalog?.names??new Map(),teams:parts.catalog?.teams??new Map(),scopeKey,role,at:new Date().toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}),syncLabel:(partial?tr('مزامنة جزئية','Partial sync'):tr('مزامنة مكتملة','Sync complete'))+(failed.length?' • '+tr('تعذر: ','Failed: ')+failed.map(k=>labels[k]||k).join('، '):'')+(o?' • '+num(o.changed)+' '+tr('طلب متغير','changed requests'):'')+(reg?.status?.metadata?.changedRows!=null?' • '+num(reg.status.metadata.changedRows)+' '+tr('سجل مبيعات متغير','changed sales records'):'')};
     if(final)error='';
     render();
    };
@@ -260,16 +261,17 @@ h.append(expense);
    });});
    await Promise.all([opTask,regTask,catalogTask,historyTask,evidenceTask]);assertScope();
    if(!parts.operations&&!parts.registry&&!parts.financial&&!parts.history){failure=Error('BI_ALL_SOURCES_FAILED');if(!previous)model=null;error='read';}
+   else if(previous&&failed.some(k=>k==='operations'||k==='registry'||k==='financial')){model=previous;error='partial';failure=Error('BI_PARTIAL_SYNC');}
    else{publish(true);if(failed.length)failure=Error('BI_PARTIAL_SYNC');}
   }catch(e){failure=e;if(current(s,u)){if(!scopeConfirmed||e?.code==='42501'||e?.status===401||e?.status===403||e?.code==='READ_SESSION_CHANGED')model=null;error='read';}}
-  finally{if(current(s,u)){busy=false;render();}}
+  finally{runLive=false;if(current(s,u)){busy=false;render();}}
   if(failure){if(lifecycle)throw failure;if(current(s,u))window.KYUMSyncEngine?.reportFailure?.('daftra_executive_read',failure);}else if(current(s,u))window.KYUMSyncEngine?.reportSuccess?.('daftra_executive_read');
  }
- function onViewChanged(name){active=name===SCREEN;clear();render();if(active)load();}
+ function onViewChanged(name){const next=name===SCREEN;if(next&&active){if(!busy&&!model)load();return;}active=next;clear();render();if(active)load();}
  function invalidate(){if(active){clear();render();if(can()&&online())load();}}
  window.addEventListener('customer-auth-ready',invalidate);
  window.addEventListener('kyum-auth-state-changed',invalidate);
- window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(!can()||owner!==profile()?.id||model&&model.role!==profile()?.role){invalidate();return;}if(!busy&&!model)load();});
+ window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(!can()||owner!==profile()?.id||model&&(model.role!==profile()?.role||model.scopeKey!==JSON.stringify([window.KYUMDataAccessScope?.current?.(owner)?.mode,[...(window.KYUMDataAccessScope?.current?.(owner)?.representativeIds||[])].sort()]))){invalidate();return;}if(!busy&&!model)load();});
  window.addEventListener('offline',()=>{if(active){clear();render();}});
  window.addEventListener('online',invalidate);
  window.KYUMSyncEngine?.register?.('daftra_executive_read',()=>load({lifecycle:true}),{isActive:()=>active&&can()&&online(),views:[SCREEN]});
