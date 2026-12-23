@@ -79,6 +79,6 @@ html[data-theme="dark"] #daftraExecutiveDashboard .bi-card{color:color-mix(in sr
 #daftraExecutiveDashboard .bi-hero h3,#daftraExecutiveDashboard .bi-hero p,#daftraExecutiveDashboard .bi-hero-title>svg,#daftraExecutiveDashboard .bi-hero .bi-filter>span,#daftraExecutiveDashboard .bi-hero .bi-primary{color:#fff!important}
 
 /* One screen-clamped tooltip portal; no native title bubbles or unbounded overlays. */
-.petatoe-bi-tooltip{position:fixed;z-index:2147483000;box-sizing:border-box;width:max-content;white-space:pre-line;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;background:#24243d;color:#fff!important;border:1px solid #8683ae;border-radius:10px;padding:10px 12px;font:500 .8rem/1.65 inherit;font-family:inherit;font-size:.8rem;line-height:1.65;box-shadow:0 6px 20px #0003}
+.petatoe-bi-tooltip{position:fixed;z-index:2147483000;box-sizing:border-box;width:max-content;white-space:pre-line;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;background:#24243d;color:#fff!important;border:1px solid #8683ae;border-radius:10px;padding:10px 12px;font-weight:500;font-family:inherit;font-size:.8rem;line-height:1.65;box-shadow:0 6px 20px #0003}
 #daftraExecutiveDashboard [data-bi-tip=true]{cursor:help}
 #daftraExecutiveDashboard .bi-chart rect[role=button]{cursor:pointer}

@@ -30,8 +30,8 @@
  function spark(values){const s=svg('svg',{viewBox:'0 0 120 30',preserveAspectRatio:'none','aria-hidden':'true',class:'bi-spark'});const max=Math.max(1,...values),min=Math.min(0,...values),range=Math.max(1,max-min);const p=values.map((v,i)=>[i/Math.max(1,values.length-1)*120,27-(v-min)/range*24]);if(p.length>1){s.append(svg('polygon',{points:'0,30 '+p.map(x=>x.join(',')).join(' ')+' 120,30',fill:'currentColor',opacity:.09}),svg('polyline',{points:p.map(x=>x.join(',')).join(' '),stroke:'currentColor','stroke-width':1.7,fill:'none','vector-effect':'non-scaling-stroke'}));}return s;}
 
  // A single viewport-clamped tooltip, shared by all dashboard values.
- let tipNode=null,tipAnchor=null,tipTimer=null,tipText='';
- function hideTip(){if(tipTimer!==null){clearTimeout(tipTimer);tipTimer=null;}tipAnchor?.removeAttribute?.('aria-describedby');tipAnchor=null;tipText='';if(tipNode){tipNode.remove();tipNode=null;}}
+ let tipNode=null,tipAnchor=null,tipTimer=null;
+ function hideTip(){if(tipTimer!==null){clearTimeout(tipTimer);tipTimer=null;}tipAnchor?.removeAttribute?.('aria-describedby');tipAnchor=null;if(tipNode){tipNode.remove();tipNode=null;}}
  function deferHide(){if(tipTimer!==null)clearTimeout(tipTimer);tipTimer=setTimeout(hideTip,160);}
  function showTip(anchor,text){
   if(!active||!can()||!anchor.isConnected||!text)return;hideTip();
@@ -43,7 +43,7 @@
   tipNode=el('div',text,'petatoe-bi-tooltip');tipNode.id='petatoe-bi-tooltip';tipNode.setAttribute('role','tooltip');tipNode.dir=ar()?'rtl':'ltr';
   tipNode.style.maxWidth=Math.min(w,340)+'px';tipNode.style.maxHeight=h+'px';tipNode.style.visibility='hidden';document.body.append(tipNode);
   const size=tipNode.getBoundingClientRect(),p=C.tooltipPlacement(anchor.getBoundingClientRect(),bounds,size.width,size.height);
-  tipNode.style.left=p.left+'px';tipNode.style.top=p.top+'px';tipNode.style.visibility='visible';tipAnchor=anchor;tipText=text;
+  tipNode.style.left=p.left+'px';tipNode.style.top=p.top+'px';tipNode.style.visibility='visible';tipAnchor=anchor;
   anchor.setAttribute('aria-describedby',tipNode.id);
   tipNode.addEventListener('pointerenter',()=>{if(tipTimer!==null){clearTimeout(tipTimer);tipTimer=null;}});
   tipNode.addEventListener('pointerleave',deferHide);
@@ -58,9 +58,9 @@
   if(!interactive)node.addEventListener('click',()=>showTip(node,text));
   node.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip();else if(!interactive&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showTip(node,text);}});
  }
- window.addEventListener('resize',hideTip);window.addEventListener('scroll',e=>{if(tipNode&&!tipNode.contains(e.target))hideTip();},true);
+ window.addEventListener('resize',hideTip);window.addEventListener('scroll',e=>{if(tipNode&&(!e.target?.nodeType||!tipNode.contains(e.target)))hideTip();},true);
  window.visualViewport?.addEventListener('resize',hideTip);window.visualViewport?.addEventListener('scroll',hideTip);
- document.addEventListener('pointerdown',e=>{if(tipNode&&!tipNode.contains(e.target)&&!tipAnchor?.contains(e.target))hideTip();},true);
+ document.addEventListener('pointerdown',e=>{if(tipNode&&(!e.target?.nodeType||(!tipNode.contains(e.target)&&!tipAnchor?.contains(e.target))))hideTip();},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip();});
  const periodText=()=>String(year)+' • '+(month?monthNames()[month-1]:tr('جميع الشهور','All months'));
  const tipBase=()=>tr('الفترة: ','Period: ')+periodText()+'\n'+tr('آخر مزامنة للوحة: ','Dashboard sync: ')+(model?.at??'—');
