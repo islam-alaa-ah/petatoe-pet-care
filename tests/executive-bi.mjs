@@ -21,4 +21,12 @@ eq(C.grossCents(sale('a','1',false,30.43)),3499);eq(C.grossCents(sale('a','1',fa
 assert.throws(()=>C.aggregate([...v,v[0]],s,2026));n++;
 assert.throws(()=>C.aggregate(v,[...s,s[0]],2026));n++;
 assert.throws(()=>C.aggregate(v,s,2026,13));n++;
+eq(C.grossCents(sale('a','1',false,'0.10')),12);
+eq(C.grossCents(sale('a','1',false,'1.30')),150);
+eq(C.grossCents(sale('a','1',false,'0.30')),35);
+eq(C.grossCents(sale('a','1',false,'1.005','1.005')),101);
+eq(C.grossCents(sale('a','1',false,'2.10')),242);
+eq(C.grossCents(sale('a','1',false,-1)),null);
+eq(C.grossCents(sale('a','1',false,10,'bad')),null);
+eq(C.grossCents({...sale('a','1'),tax_rate:-1}),null);
 console.log('EXECUTIVE_BI_PASS '+n);

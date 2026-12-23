@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-230-exact-price-draft";
+const CACHE_VERSION = "petatoe-pwa-18-56-231-executive-bi";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -14,6 +14,9 @@ const CORE_APP_SHELL = [
   "./version.json",
   "./assets/css/daftra-foundation.css",
   "./assets/js/daftra-foundation.js",
+  "./assets/js/daftra-executive-core.js",
+  "./assets/js/daftra-executive.js",
+  "./assets/css/daftra-executive.css",
   "./assets/js/daftra-invoice-workspace.js",
   "./assets/css/daftra-invoice-workspace.css",
   "./assets/js/daftra-engine.js",

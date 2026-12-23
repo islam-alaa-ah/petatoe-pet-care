@@ -5,12 +5,23 @@
  const validDate=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
  const years=visits=>[...new Set(visits.filter(v=>validDate(v.scheduled_date)).map(v=>Number(v.scheduled_date.slice(0,4))))].sort((a,b)=>b-a);
  const chooseYear=(list,current)=>list.includes(current)?current:(list[0]??null);
- // Same gross presentation basis as sales-invoices-service; integer halalas for summation.
+ // Existing sales gross basis, but exact decimal half-up rounding at the record boundary.
+ // This is reporting only; it does not modify saved values or the invoicing calculator.
+ function decimal(v){
+  if(typeof v!=='number'&&typeof v!=='string')return null;
+  if(typeof v==='number'&&!Number.isFinite(v))return null;
+  const m=String(v).match(/^(\d{1,16})(?:\.(\d{1,16}))?$/);
+  if(!m)return null;
+  return [BigInt(m[1]+(m[2]||'')),10n**BigInt((m[2]||'').length)];
+ }
  function grossCents(s){
-  const base=Number(s.invoice_amount),tax=Number(s.tax_rate??15);
-  const value=s.final_amount==null?base*(1+Math.max(0,tax)/100):Number(s.final_amount);
-  if(s.invoice_amount==null||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round((value+Number.EPSILON)*100)))return null;
-  return Math.round((value+Number.EPSILON)*100);
+  const base=decimal(s.invoice_amount);
+  if(!base)return null;
+  let n,d;
+  if(s.final_amount!=null){const f=decimal(s.final_amount);if(!f)return null;[n,d]=f;}
+  else{const tax=decimal(s.tax_rate??15);if(!tax)return null;const [t,u]=tax;n=base[0]*(100n*u+t);d=base[1]*100n*u;}
+  const c=(n*200n+d)/(2n*d);
+  return c<=BigInt(Number.MAX_SAFE_INTEGER)?Number(c):null;
  }
  function aggregate(visits,sales,year,month=0){
   if(!Number.isInteger(year)||!Number.isInteger(month)||month<0||month>12)throw Error('BI_FILTER');
