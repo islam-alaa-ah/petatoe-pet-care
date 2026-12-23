@@ -1,15 +1,15 @@
 {
-  "version": "18.56.240",
-  "build": 185840,
+  "version": "18.56.241",
+  "build": 185841,
   "forceUpdate": false,
-  "releaseDate": "2026-12-23",
-  "title": "الرقابة والمطابقة المالية",
-  "titleEn": "Financial reconciliation",
+  "releaseDate": "2026-12-24",
+  "title": "الرقابة المالية — وضوح الواجهة وتصنيف الفروق",
+  "titleEn": "Financial review — contrast and discrepancy classification",
   "notes": [
-    "واجهة رقابة مالية تفاعلية للقراءة فقط، مع فلاتر وتقارير ومطابقة ونسخة عرض محلية."
+    "تمركز النص داخل الفلاتر والأزرار، تحسين تباين الهيدر والجداول، فصل فروق الهللة دون اعتمادها كمطابقة."
   ],
   "notesEn": [
-    "Read-only interactive reconciliation with filters, reports and scoped display cache."
+    "Center filter and button text, improve header contrast, separately classify one-halalah differences without accepting them."
   ],
-  "cacheToken": "petatoe-pwa-18-56-240-financial-review"
+  "cacheToken": "petatoe-pwa-18-56-241-review-contrast"
 }
