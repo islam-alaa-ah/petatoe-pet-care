@@ -103,5 +103,54 @@
   if(![value,paid,due].every(Number.isSafeInteger))throw Error('BI_COLLECTION_LIMIT');
   return {value,paid,due,covered,excluded};
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort});
+
+ // Profit is a mixed-source estimate on the explicit expense report coverage.
+ // Historical invoiceAmount is the imported pre-tax total. Current installation
+ // invoiceAmount is accepted only when consistent with the established gross basis.
+ function profitEstimate(rows,expense,y,m=0){
+  if(!Array.isArray(rows)||!expense||!Number.isSafeInteger(expense.expenses)||!validDate(expense.from)||!validDate(expense.through)||expense.from>expense.through)return null;
+  let revenue=0,count=0;const keys=new Set(),ids=new Set();
+  for(const r of rows){
+   if(r.status!=='صادرة'||!inPeriod(r.invoiceDate,y,m)||r.invoiceDate<expense.from||r.invoiceDate>expense.through)continue;
+   if(typeof r.isWithoutInvoice!=='boolean')return null;if(r.isWithoutInvoice)continue;
+   const no=String(r.storedInvoiceNumber||r.invoiceNumber||'').trim(),key=r.invoiceDate+'|'+no;
+   if(!r.id||!no||keys.has(key)||ids.has(r.id))return null;keys.add(key);ids.add(r.id);
+   const net=grossCents({invoice_amount:r.invoiceAmount,final_amount:r.invoiceAmount}),gross=grossCents({invoice_amount:r.invoiceAmountInclTax,final_amount:r.invoiceAmountInclTax});
+   if(net===null||gross===null||gross<net)return null;
+   if(!r.isHistorical&&r.sourceType!=='historical'){
+    if(r.sourceType!=='installation'||Math.abs(gross-grossCents({invoice_amount:r.invoiceAmount,tax_rate:15}))>2)return null;
+   }
+   revenue+=net;count++;
+  }
+  const amount=revenue-expense.expenses;if(!count||!Number.isSafeInteger(revenue)||!Number.isSafeInteger(amount))return null;
+  return {amount,revenue,expenses:expense.expenses,count,from:expense.from,through:expense.through};
+ }
+ function registryCustomers(rows,y,m=0){
+  const first=new Map(),period=new Map();let unknown=0;
+  for(const r of rows||[]){if(r.status!=='صادرة'||!validDate(r.invoiceDate))continue;const id=r.customerId;if(!id){if(inPeriod(r.invoiceDate,y,m))unknown++;continue;}
+   if(!first.has(id)||first.get(id)>r.invoiceDate)first.set(id,r.invoiceDate);
+   if(inPeriod(r.invoiceDate,y,m))period.set(id,(period.get(id)||0)+1);
+  }
+  let fresh=0,repeat=0;for(const [id,n] of period){if(inPeriod(first.get(id),y,m))fresh++;if(n>1||!inPeriod(first.get(id),y,m))repeat++;}
+  return {total:period.size,fresh,repeat,unknown};
+ }
+ function historicalSummary(rows,y,m=0){
+  const services=new Map();let lines=0,unspecified=0,cashAggregate=0,cashRows=0;
+  for(const r of rows||[]){if(!inPeriod(r.date,y,m))continue;
+   const n=Number(r.count);if(!Number.isSafeInteger(n)||n<1)throw Error('BI_HISTORY_COUNT');
+   if(r.type==='cash_aggregate'){const c=grossCents({invoice_amount:r.gross,final_amount:r.gross});if(c===null)throw Error('BI_HISTORY_AMOUNT');cashAggregate+=c;cashRows+=n;continue;}
+   if(r.type!=='invoice_line')throw Error('BI_HISTORY_TYPE');lines+=n;
+   const q=Number(r.quantity);if(!r.service_id&&!r.service_name){unspecified+=n;continue;}
+   if(!Number.isFinite(q)||q<0)throw Error('BI_HISTORY_QUANTITY');
+   const key=r.service_id||'name:'+r.service_name,old=services.get(key)||{id:r.service_id,name:r.service_name,value:0};old.value+=q;services.set(key,old);
+  }
+  if(!Number.isSafeInteger(cashAggregate))throw Error('BI_HISTORY_LIMIT');
+  return {lines,unspecified,cashAggregate,cashRows,services:[...services.values()].sort((a,b)=>b.value-a.value)};
+ }
+ function validBundles(rows,ids,kind){
+  if(!Array.isArray(rows)||rows.length!==ids.length)return false;
+  const wanted=new Set(ids);
+  return rows.every(r=>r&&wanted.delete(String(r.id))&&(kind==='biHistory'?Array.isArray(r.history):['visits','sales','lines','collections'].every(k=>Array.isArray(r[k]))))&&wanted.size===0;
+ }
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort,profitEstimate,registryCustomers,historicalSummary,validBundles});
 })(typeof window==='object'?window:globalThis);
