@@ -56,5 +56,52 @@
   if(!Number.isSafeInteger(out.activityCents))throw Error('BI_AMOUNT_LIMIT');
   return out;
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate});
+
+ // Pure reporting helpers, independent of issuing, payment and return paths.
+ const inPeriod=(date,y,m=0)=>validDate(date)&&Number(date.slice(0,4))===y&&(!m||Number(date.slice(5,7))===m);
+ function registry(rows,y,m=0){
+  const out={billed:0,without:0,billedCents:0,withoutCents:0,unknown:0,monthly:Array.from({length:12},()=>0)},seen=new Set();
+  for(const r of rows){
+   if(r.status!=='صادرة'||!inPeriod(r.invoiceDate,y,m))continue;
+   if(!r.id||seen.has(r.id))throw Error('BI_REGISTRY_DUPLICATE');seen.add(r.id);
+   if(typeof r.isWithoutInvoice!=='boolean'||(!r.isWithoutInvoice&&!String(r.storedInvoiceNumber||r.invoiceNumber||'').trim())){out.unknown++;continue;}
+   const c=grossCents({invoice_amount:r.invoiceAmountInclTax,final_amount:r.invoiceAmountInclTax});
+   if(c===null){out.unknown++;continue;}
+   const k=r.isWithoutInvoice?'without':'billed';out[k]++;out[k+'Cents']+=c;out.monthly[Number(r.invoiceDate.slice(5,7))-1]+=c;
+  }
+  out.total=out.billedCents+out.withoutCents;if(!Number.isSafeInteger(out.total))throw Error('BI_REGISTRY_LIMIT');return out;
+ }
+ function heatmap(visits,y,m=0){
+  const cells=Array.from({length:7},()=>Array(24).fill(0));let missing=0,count=0;
+  for(const v of visits){if(v.status==='ملغاة'||!inPeriod(v.scheduled_date,y,m))continue;
+   const t=String(v.scheduled_time??'');if(!/^([01]\d|2[0-3]):[0-5]\d/.test(t)){missing++;continue;}
+   const day=new Date(v.scheduled_date+'T00:00:00Z').getUTCDay(),hour=Number(t.slice(0,2));cells[day][hour]++;count++;}
+  let peak=null;for(let d=0;d<7;d++)for(let h=0;h<24;h++)if(cells[d][h]&&(!peak||cells[d][h]>peak.count))peak={day:d,hour:h,count:cells[d][h]};
+  return {cells,missing,count,peak};
+ }
+ function customers(visits,y,m=0){
+  const first=new Map(),selected=new Map();
+  for(const v of visits){const id=v.request?.customer_id;if(!id||v.status==='ملغاة'||!(v.completed_at||v.status==='مؤكدة')||!validDate(v.scheduled_date))continue;
+   if(!first.has(id)||first.get(id)>v.scheduled_date)first.set(id,v.scheduled_date);
+   if(inPeriod(v.scheduled_date,y,m))selected.set(id,(selected.get(id)||0)+1);}
+  let fresh=0,repeat=0;for(const [id,n] of selected){if(inPeriod(first.get(id),y,m))fresh++;if(n>1||!inPeriod(first.get(id),y,m))repeat++;}
+  return {total:selected.size,fresh,repeat};
+ }
+ function collectionCohort(visits,sales,collections,y,m=0){
+  const req=new Map(),byVisit=new Map(),cs=new Map();
+  for(const v of visits){if(v.status==='ملغاة')continue;const id=v.installation_request_id;if(!req.has(id))req.set(id,[]);req.get(id).push(v);}
+  for(const s of sales){if(s.status!=='صادرة'||s.source_type!=='installation')continue;const id=s.installation_execution_visit_id;if(!byVisit.has(id))byVisit.set(id,[]);byVisit.get(id).push(s);}
+  for(const c of collections){if(cs.has(c.installation_request_id))throw Error('BI_COLLECTION_DUPLICATE');cs.set(c.installation_request_id,c);}
+  let value=0,paid=0,due=0,covered=0,excluded=0;
+  for(const v of visits){if(v.status!=='مؤكدة'||!inPeriod(v.scheduled_date,y,m))continue;
+   const id=v.installation_request_id,s=byVisit.get(v.id),c=cs.get(id);
+   if(req.get(id)?.length!==1||s?.length!==1||s[0].installation_request_id!==id||!c){excluded++;continue;}
+   const amount=grossCents(s[0]),p=grossCents({invoice_amount:c.amount_collected,final_amount:c.amount_collected});
+   if(amount===null||p===null){excluded++;continue;}
+   value+=amount;paid+=p;due+=Math.max(0,amount-p);covered++;
+  }
+  if(![value,paid,due].every(Number.isSafeInteger))throw Error('BI_COLLECTION_LIMIT');
+  return {value,paid,due,covered,excluded};
+ }
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,heatmap,customers,collectionCohort});
 })(typeof window==='object'?window:globalThis);

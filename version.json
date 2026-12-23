@@ -1,15 +1,15 @@
 {
-  "version": "18.56.232",
-  "build": 185832,
+  "version": "18.56.233",
+  "build": 185833,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "لوحة القيادة — تقارير دفترة المالية",
-  "titleEn": "Executive dashboard — Daftra financial reports",
+  "title": "لوحة القيادة التنفيذية — التصميم التفاعلي",
+  "titleEn": "Executive dashboard — interactive redesign",
   "notes": [
-    "عرض آخر نسخة موثقة من تقرير الأرباح والخسائر والمدفوعات للإدارة، مع نطاق الفترة ومصدر الأرقام."
+    "استبدال الواجهة القديمة بتقارير كاملة العرض ومصادر بيتاتو؛ مصروفات دفترة مؤقتًا."
   ],
   "notesEn": [
-    "Display the last verified P&L and invoice payment report snapshot for administrators, with explicit coverage and source."
+    "Replace old presentation with full-width interactive PETATOE reports; Daftra expenses temporarily."
   ],
-  "cacheToken": "petatoe-pwa-18-56-232-financial-bi"
+  "cacheToken": "petatoe-pwa-18-56-233-executive-premium"
 }
