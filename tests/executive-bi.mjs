@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import '../assets/js/daftra-executive-core.js';
+const C=globalThis.PetatoeExecutiveCore;
+let n=0;function eq(a,b){assert.deepEqual(a,b);n++;}
+const visit=(id,status='مؤكدة',date='2026-01-15')=>({id,installation_request_id:'r'+id,scheduled_date:date,status,completed_at:status==='مؤكدة'?'2026-01-15T10:00:00Z':null,installation_team_id:'T',request:{customer_id:'C'}});
+const sale=(id,v,without=false,amount=100,final=null)=>({id,installation_execution_visit_id:v,installation_request_id:'r'+v,invoice_number:without?'':'I'+id,invoice_amount:amount,final_amount:final,tax_rate:15,is_without_invoice:without,status:'صادرة',source_type:'installation'});
+const v=[visit('1'),visit('2'),visit('3'),visit('4','مجدولة'),visit('5','ملغاة'),visit('6','مؤكدة','2027-02-01')];
+const s=[sale('a','1'),sale('b','2',true,40,35),{...sale('c','3'),status:'ملغاة'},sale('d','6',false,200)];
+const a=C.aggregate(v,s,2026);
+eq(C.years(v),[2027,2026]);eq(C.chooseYear(C.years(v),2026),2026);eq(C.chooseYear([2025],2026),2025);eq(C.chooseYear([],2026),null);
+eq([a.total,a.confirmed,a.executed,a.customers,a.activityCents],[5,3,3,1,15000]);
+eq(C.KEYS.map(k=>a.rows[k].count),[1,1,1,1,1]);
+eq([a.rows.billed.cents,a.rows.without.cents,a.rows.review.valued],[11500,3500,0]);
+eq(a.monthly[0].billed,11500);eq(a.monthly[0].without,3500);
+eq(C.aggregate(v,s,2026,2).total,0);eq(C.aggregate(v,s,2027,2).activityCents,23000);
+eq(C.aggregate(v,[...s,sale('e','1')],2026).rows.review.count,2);
+eq(C.aggregate(v,[{...s[0],installation_request_id:'different'},...s.slice(1)],2026).rows.review.count,2);
+eq(C.aggregate(v,[{...s[0],invoice_number:''},...s.slice(1)],2026).rows.review.count,2);
+eq(C.aggregate(v,[{...s[0],invoice_amount:null},...s.slice(1)],2026).rows.review.count,2);
+eq(C.grossCents(sale('a','1',false,30.43)),3499);eq(C.grossCents(sale('a','1',false,30.43,35)),3500);
+assert.throws(()=>C.aggregate([...v,v[0]],s,2026));n++;
+assert.throws(()=>C.aggregate(v,[...s,s[0]],2026));n++;
+assert.throws(()=>C.aggregate(v,s,2026,13));n++;
+console.log('EXECUTIVE_BI_PASS '+n);

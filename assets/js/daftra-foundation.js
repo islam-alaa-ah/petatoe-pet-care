@@ -321,6 +321,7 @@
     warehouseActive=name===warehouseScreen;warehouseOwner=identity();warehouseClear();warehouseRender();if(warehouseActive&&warehouseCan())return warehouseLoad(0);
   }
   function onViewChanged(name) {
+    window.PetatoeExecutiveUI?.onViewChanged?.(name);
     warehouseOnView(name);
     window.DaftraEngineUI?.onViewChanged?.(name);
     window.DaftraReadSyncUI?.onViewChanged?.(name);
