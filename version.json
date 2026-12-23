@@ -1,15 +1,15 @@
 {
-  "version": "18.56.239",
-  "build": 185839,
+  "version": "18.56.240",
+  "build": 185840,
   "forceUpdate": false,
   "releaseDate": "2026-12-23",
-  "title": "لوحة القيادة — عرض آخر مزامنة فورًا",
-  "titleEn": "Executive dashboard — cache-first display",
+  "title": "الرقابة والمطابقة المالية",
+  "titleEn": "Financial reconciliation",
   "notes": [
-    "عرض آخر نسخة ناجحة محفوظة محليًا ثم تحديثها بالمزامنة القائمة، مع حماية نطاق المستخدم."
+    "واجهة رقابة مالية تفاعلية للقراءة فقط، مع فلاتر وتقارير ومطابقة ونسخة عرض محلية."
   ],
   "notesEn": [
-    "Restore last successful local snapshot before live delta refresh, scoped to authorized user."
+    "Read-only interactive reconciliation with filters, reports and scoped display cache."
   ],
-  "cacheToken": "petatoe-pwa-18-56-239-executive-cache-first"
+  "cacheToken": "petatoe-pwa-18-56-240-financial-review"
 }

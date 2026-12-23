@@ -322,6 +322,7 @@
   }
   function onViewChanged(name) {
     try { window.PetatoeExecutiveUI?.onViewChanged?.(name); } catch (_) { /* BI must not interrupt existing integration views. */ }
+    try { window.PetatoeReconciliationUI?.onViewChanged?.(name); } catch (_) { /* preserve integration controls */ }
     warehouseOnView(name);
     window.DaftraEngineUI?.onViewChanged?.(name);
     window.DaftraReadSyncUI?.onViewChanged?.(name);
