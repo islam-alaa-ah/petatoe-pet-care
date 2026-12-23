@@ -4,13 +4,13 @@ html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-b
 #daftraReconciliationDashboard[hidden],#daftraCenterLegacyTools[hidden]{display:none!important}
 #daftraReconciliationDashboard *{box-sizing:border-box;min-width:0}
 #daftraReconciliationDashboard h3,#daftraReconciliationDashboard h4,#daftraReconciliationDashboard p{margin:0;line-height:1.6}
-#daftraReconciliationDashboard .rc-hero{background:linear-gradient(110deg,#47288e,#7950d8);color:white;border-radius:16px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-#daftraReconciliationDashboard .rc-hero h3,#daftraReconciliationDashboard .rc-hero p,#daftraReconciliationDashboard .rc-hero span{color:white!important}
-#daftraReconciliationDashboard .rc-hero h3{font-size:clamp(1.2rem,2vw,1.7rem);font-weight:800}
-#daftraReconciliationDashboard .rc-hero p,#daftraReconciliationDashboard .rc-hero span{font-size:.82rem}
-#daftraReconciliationDashboard .rc-btn{font:inherit;font-size:.82rem;font-weight:600;color:var(--rc-ink);background:var(--rc-panel);border:1px solid var(--rc-border);border-radius:9px;padding:9px 13px;cursor:pointer;min-height:38px}
-#daftraReconciliationDashboard .rc-primary{background:#653bc8;color:white!important;border-color:#7950d8}
-#daftraReconciliationDashboard .rc-btn:disabled{opacity:.55;cursor:not-allowed}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero{background:linear-gradient(110deg,#47288e,#7950d8);color:white;border-radius:16px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero .rc-hero-title h3,#daftraCenterView #daftraReconciliationDashboard .rc-hero .rc-hero-title p,#daftraCenterView #daftraReconciliationDashboard .rc-hero .rc-actions span{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:none!important;opacity:1!important}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero h3{font-size:clamp(1.2rem,2vw,1.7rem);font-weight:800}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero p,#daftraCenterView #daftraReconciliationDashboard .rc-hero span{font-size:.82rem}
+#daftraCenterView #daftraReconciliationDashboard .rc-btn{font:inherit;font-size:.82rem!important;font-weight:600;color:var(--rc-ink)!important;-webkit-text-fill-color:var(--rc-ink)!important;background:var(--rc-panel);border:1px solid var(--rc-border);border-radius:9px;padding:8px 13px!important;cursor:pointer;min-height:42px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;line-height:1.4!important;white-space:normal;vertical-align:middle}
+#daftraCenterView #daftraReconciliationDashboard button.rc-btn.rc-primary{background:#653bc8!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#7950d8!important}#daftraCenterView #daftraReconciliationDashboard .rc-hero button.rc-btn.rc-primary{background:#fff!important;color:#47288e!important;-webkit-text-fill-color:#47288e!important;border-color:#fff!important}
+#daftraCenterView #daftraReconciliationDashboard .rc-btn:disabled{opacity:.55;cursor:not-allowed}
 #daftraReconciliationDashboard :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
 #daftraReconciliationDashboard .rc-note{font-size:.8rem;color:var(--rc-muted);overflow-wrap:anywhere}
 #daftraReconciliationDashboard .rc-tabs,#daftraReconciliationDashboard .rc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -26,7 +26,11 @@ html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-b
 #daftraReconciliationDashboard .rc-panel{display:grid;gap:14px;padding:clamp(12px,1.5vw,20px);background:var(--rc-panel);border:1px solid var(--rc-border);border-radius:14px;min-width:0}
 #daftraReconciliationDashboard .rc-panel h4{font-size:1rem;font-weight:800;color:var(--rc-ink)}
 #daftraReconciliationDashboard .rc-field{display:grid;gap:5px;font-size:.8rem;font-weight:600}
-#daftraReconciliationDashboard .rc-field input,#daftraReconciliationDashboard .rc-field select{width:100%;height:40px;border:1px solid var(--rc-border);border-radius:9px;padding:7px 10px;font:inherit;color:var(--rc-ink);background:var(--rc-panel)}
+#daftraCenterView #daftraReconciliationDashboard label.rc-field>input,#daftraCenterView #daftraReconciliationDashboard label.rc-field>select{box-sizing:border-box!important;width:100%!important;height:46px!important;min-height:46px!important;max-height:none!important;border:1px solid var(--rc-border)!important;border-radius:9px!important;padding:0 12px!important;font:inherit!important;line-height:normal!important;color:var(--rc-ink)!important;-webkit-text-fill-color:var(--rc-ink)!important;background:var(--rc-panel)!important;text-indent:0!important;margin:0!important;vertical-align:middle!important}
+#daftraCenterView #daftraReconciliationDashboard label.rc-field>select{appearance:none!important;-webkit-appearance:none!important;text-align:center!important;text-align-last:center!important;padding-inline:26px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%237950d8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:left 9px center!important;background-size:14px 14px!important}
+html[dir="ltr"] #daftraCenterView #daftraReconciliationDashboard label.rc-field>select{background-position:right 9px center!important}
+#daftraCenterView #daftraReconciliationDashboard label.rc-field>select option{color:var(--rc-ink);background:var(--rc-panel);text-align:center}
+#daftraCenterView #daftraReconciliationDashboard .rc-field>span{line-height:1.5!important;display:block}
 #daftraReconciliationDashboard .rc-distribution{display:grid;grid-template-columns:minmax(145px,210px) minmax(0,1fr);gap:20px;align-items:center}
 #daftraReconciliationDashboard .rc-circle{width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
 #daftraReconciliationDashboard .rc-circle-inner{width:68%;aspect-ratio:1;border-radius:50%;background:var(--rc-panel);display:grid;place-content:center;text-align:center}
@@ -42,7 +46,7 @@ html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-b
 #daftraReconciliationDashboard .rc-table-wrap{overflow:auto;max-width:100%}
 #daftraReconciliationDashboard .rc-table{width:100%;min-width:900px;border-collapse:separate;border-spacing:0;font-size:.78rem;color:var(--rc-ink)}
 #daftraReconciliationDashboard .rc-table td,#daftraReconciliationDashboard .rc-table th{padding:10px 8px;border-bottom:1px solid var(--rc-border);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-#daftraReconciliationDashboard .rc-table th{background:color-mix(in srgb,#7950d8 12%,var(--rc-panel))}
+#daftraCenterView #daftraReconciliationDashboard table.rc-table thead tr th{background:#54329f!important;color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:none!important;vertical-align:middle!important;text-align:center!important;line-height:1.5!important;white-space:normal;padding:12px 8px!important}
 #daftraReconciliationDashboard .rc-table tbody tr:nth-child(even){background:var(--rc-bg)}
 #daftraReconciliationDashboard .rc-ok{color:#13815c;font-weight:700}#daftraReconciliationDashboard .rc-warn{color:#b7791f;font-weight:700}
 #daftraReconciliationDashboard .rc-excel{color:#13815c}#daftraReconciliationDashboard .rc-pdf{color:#9e3155}
@@ -50,8 +54,8 @@ html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-b
 @media(max-width:800px){#daftraReconciliationDashboard .rc-layout{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-distribution{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-circle{max-width:180px;margin:auto}}
 @media print{body.rc-print *{visibility:hidden!important}body.rc-print #daftraReconciliationDashboard,body.rc-print #daftraReconciliationDashboard *{visibility:visible!important}body.rc-print #daftraReconciliationDashboard{position:absolute;inset:0;width:100%;color:#111;background:white}body.rc-print #daftraReconciliationDashboard .rc-tabs,body.rc-print #daftraReconciliationDashboard .rc-layout>section,body.rc-print #daftraReconciliationDashboard button{display:none!important}body.rc-print #daftraReconciliationDashboard .rc-layout{display:block}body.rc-print #daftraReconciliationDashboard .rc-table-wrap{overflow:visible}body.rc-print #daftraReconciliationDashboard .rc-table{min-width:0;font-size:8px}}
 
-#daftraReconciliationDashboard .rc-hero-title{display:flex;align-items:center;gap:12px}
-#daftraReconciliationDashboard .rc-hero-title>svg{width:34px;height:34px;flex:none;color:#fff}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero-title{display:flex;align-items:center;gap:12px}
+#daftraCenterView #daftraReconciliationDashboard .rc-hero-title>svg{width:34px;height:34px;flex:none;color:#fff}
 #daftraReconciliationDashboard .rc-label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #daftraReconciliationDashboard .rc-label svg{width:23px;height:23px;color:var(--tone);flex:none}
 #daftraReconciliationDashboard .rc-rank{grid-template-columns:minmax(110px,36%) minmax(0,1fr) minmax(68px,auto)}
