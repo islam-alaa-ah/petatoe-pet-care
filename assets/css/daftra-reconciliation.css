@@ -49,3 +49,14 @@ html[data-theme="dark"] #daftraReconciliationDashboard{--rc-panel:#212941;--rc-b
 .rc-tooltip{position:fixed;z-index:2147483000;box-sizing:border-box;width:max-content;white-space:pre-line;overflow-wrap:anywhere;overflow:auto;background:#24243d;color:#fff!important;border:1px solid #8683ae;border-radius:10px;padding:10px 12px;font-size:.8rem;line-height:1.65;box-shadow:0 6px 20px #0003}
 @media(max-width:800px){#daftraReconciliationDashboard .rc-layout{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-distribution{grid-template-columns:1fr}#daftraReconciliationDashboard .rc-circle{max-width:180px;margin:auto}}
 @media print{body.rc-print *{visibility:hidden!important}body.rc-print #daftraReconciliationDashboard,body.rc-print #daftraReconciliationDashboard *{visibility:visible!important}body.rc-print #daftraReconciliationDashboard{position:absolute;inset:0;width:100%;color:#111;background:white}body.rc-print #daftraReconciliationDashboard .rc-tabs,body.rc-print #daftraReconciliationDashboard .rc-layout>section,body.rc-print #daftraReconciliationDashboard button{display:none!important}body.rc-print #daftraReconciliationDashboard .rc-layout{display:block}body.rc-print #daftraReconciliationDashboard .rc-table-wrap{overflow:visible}body.rc-print #daftraReconciliationDashboard .rc-table{min-width:0;font-size:8px}}
+
+#daftraReconciliationDashboard .rc-hero-title{display:flex;align-items:center;gap:12px}
+#daftraReconciliationDashboard .rc-hero-title>svg{width:34px;height:34px;flex:none;color:#fff}
+#daftraReconciliationDashboard .rc-label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#daftraReconciliationDashboard .rc-label svg{width:23px;height:23px;color:var(--tone);flex:none}
+#daftraReconciliationDashboard .rc-rank{grid-template-columns:minmax(110px,36%) minmax(0,1fr) minmax(68px,auto)}
+#daftraReconciliationDashboard .rc-chart-wrap{overflow-x:auto;max-width:100%}
+#daftraReconciliationDashboard .rc-trend{display:block;width:100%;min-width:540px;height:auto;max-height:330px}
+#daftraReconciliationDashboard .rc-axis{fill:var(--rc-muted);font-size:12px;font-family:inherit}
+#daftraReconciliationDashboard .rc-axis-number{direction:ltr!important;unicode-bidi:isolate;text-anchor:end!important}
+#daftraReconciliationDashboard .rc-gridline{stroke:var(--rc-border);stroke-dasharray:4 4}
