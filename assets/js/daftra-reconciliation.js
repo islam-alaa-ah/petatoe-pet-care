@@ -75,12 +75,15 @@ async function load(lifecycle=false){
   const K=window.KYUMSmartCache;
   const scope=await bounded(()=>S.resolve({domain:'customers',requireFresh:true}),12000);guard();if(scope?.mode!=='all'){model=null;throw Error('BI_RECON_SCOPE');}scopeConfirmed=true;
   if(!model&&K){try{const hit=await bounded(()=>K.get(key,{namespace,allowStale:true,staleMaxMs:7*86400000}),2000);guard();if(hit?.hit&&C.validSnapshot(hit.data,y)){model=hit.data;render();}}catch(e){guard();}}
-  const from=y+'-01-01',through=y+'-12-31',rpc=async(offset,digest=null)=>{guard();const x=await bounded(()=>window.customerSupabase.rpc('daftra_bi_reconciliation_v1',{p_from:from,p_through:through,p_offset:offset,p_limit:100,p_digest:digest}),15000);guard();if(x.error)throw x.error;return x.data;};
-  const first=await rpc(0);if(!C.validPage(first,from,through,0,null))throw Error('BI_RECON_PAGE');
-  if(model?.digest===first.digest&&model.total===first.total){model={...model,at:Date.now(),coverage:first.coverage,correctionEvidence:first.correctionEvidence};}
+  const from=y+'-01-01',through=y+'-12-31',bulkLimit=2000;
+  const rpc=async(offset,limit,digest=null)=>{guard();const x=await bounded(()=>window.customerSupabase.rpc('daftra_bi_reconciliation_v1',{p_from:from,p_through:through,p_offset:offset,p_limit:limit,p_digest:digest}),15000);guard();if(x.error)throw x.error;const p=x.data;if(!C.validPage(p,from,through,offset,digest)||p.limit!==limit)throw Error('BI_RECON_PAGE');return p;};
+  // A warm cache needs only a small probe; a cold or changed cache needs a coherent bulk snapshot.
+  const probe=model?await rpc(0,100):null;
+  if(probe&&model?.digest===probe.digest&&model.total===probe.total){model={...model,at:Date.now(),coverage:probe.coverage,correctionEvidence:probe.correctionEvidence};}
   else{
-   const rows=[...first.rows],offsets=[];for(let i=100;i<first.total;i+=100)offsets.push(i);
-   for(let i=0;i<offsets.length;i+=3){const batch=await Promise.all(offsets.slice(i,i+3).map(async offset=>{const p=await rpc(offset,first.digest);if(!C.validPage(p,from,through,offset,first.digest)||p.total!==first.total)throw Error('BI_RECON_CHANGED');return p.rows;}));rows.push(...batch.flat());}
+   const first=await rpc(0,bulkLimit),rows=[...first.rows];
+   // Larger years remain bounded and serial; the digest prevents mixing changed snapshots.
+   for(let offset=bulkLimit;offset<first.total;offset+=bulkLimit){const page=await rpc(offset,bulkLimit,first.digest);if(page.total!==first.total)throw Error('BI_RECON_CHANGED');rows.push(...page.rows);}
    const next={version:1,year:y,at:Date.now(),digest:first.digest,total:first.total,rows,coverage:first.coverage,correctionEvidence:first.correctionEvidence};if(!C.validSnapshot(next,y))throw Error('BI_RECON_SNAPSHOT');guard();model=next;
   }
   if(K){try{await bounded(()=>K.set(key,model,{namespace,source:'bi-reconciliation',ttlMs:15*60000,staleMaxMs:7*86400000,schemaVersion:1}),2000);guard();}catch(e){guard();}}
