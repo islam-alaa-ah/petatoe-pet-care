@@ -51,5 +51,15 @@
   return {year,month,from:chosen.from,through:chosen.through,observedAt:row.observed_at,expenses:chosen.expenses,monthly:displayed,comparison,annualDelta:month===0?annualDelta:null,fullYear:row.period_through===year+'-12-31',source:'DAFTRA_ACCRUAL_PAYMENTS_V1',detailAvailable:false};
  }
 
- root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years,expenseReport});
+ // Only compare complete adjacent months; January may compare with December of the previous year.
+ function expenseMovement(rows,year,month){
+  if(!Array.isArray(rows)||!rows.every(validate)||new Set(rows.map(x=>x.period_year)).size!==rows.length||!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12)return null;
+  const py=month===1?year-1:year,pm=month===1?12:month-1;
+  const a=select(rows.find(r=>r.period_year===year),month),b=select(rows.find(r=>r.period_year===py),pm);
+  if(!a||!b||a.through!==new Date(Date.UTC(year,month,0)).toISOString().slice(0,10)||b.through!==new Date(Date.UTC(py,pm,0)).toISOString().slice(0,10))return null;
+  const delta=a.expenses-b.expenses;
+  return {priorKey:monthKey(py,pm),current:a.expenses,prior:b.expenses,delta,percent:b.expenses>0?100*delta/b.expenses:null};
+ }
+
+ root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years,expenseReport,expenseMovement});
 })(typeof window==='object'?window:globalThis);
