@@ -12,7 +12,15 @@ const [manifest, updater, html, worker] = await Promise.all(
 );
 assertReleaseConsistency(JSON.parse(manifest),updater,html,worker);
 await assertPublicBundle(root);
-await import('../tests/cf06-backup-crypto.mjs');
+// Regression gates run offline before publishing any public bundle.
+for (const suite of [
+  "pwa-release-consistency.mjs",
+  "cloudflare-public-bundle.mjs",
+  "bi03c2_reconciliation_load.mjs",
+  "cf04-session-boundary.mjs",
+  "cf06-backup-crypto.mjs",
+  "cf07-backup-core.mjs"
+]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
 for (const name of PUBLIC_ROOT_FILES) await cp(path.join(root,name),path.join(output,name));
