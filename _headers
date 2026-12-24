@@ -1,0 +1,19 @@
+# PETATOE CRM — Cloudflare Pages static response policy
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self';
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex, nofollow, noarchive
+/
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/version.json
+  Cache-Control: no-store
+/service-worker.js
+  Cache-Control: no-cache, must-revalidate
+/assets/js/pwa.js
+  Cache-Control: no-cache, must-revalidate
+/assets/js/daftra-reconciliation.js
+  Cache-Control: no-cache, must-revalidate

@@ -3,6 +3,8 @@ import {assertReleaseConsistency} from '../scripts/assert-release-consistency.mj
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const test=function test(updater,html,worker,manifest,assertReleaseConsistency,URLCtor){
  let checks=0;
+ const parts=manifest.version.split('.').map(Number),delta=d=>[parts[0],parts[1],parts[2]+d].join('.');
+ const newer=delta(1),later=delta(2),third=delta(3),older=delta(-1);
  const eq=(a,b,label)=>{if(a!==b)throw Error(label+" expected "+b+" got "+a);checks++};
  const throws=fn=>{let rejected=false;try{fn()}catch(e){rejected=/PETATOE_RELEASE_MISMATCH/.test(e.message)}eq(rejected,true,"build rejects mismatch")};
  assertReleaseConsistency(manifest,updater,html,worker);checks++;
@@ -16,15 +18,15 @@ const test=function test(updater,html,worker,manifest,assertReleaseConsistency,U
  const make=(name,ls)=>new Function("localStorage","location","CURRENT_VERSION","URL",src+"return "+name+";")(ls,location,manifest.version,URLCtor);
  const claim=make("claimAutomaticRecovery",localStorage);
  eq(claim(manifest.version),false,"current version never reloads");
- eq(claim("18.56.244"),true,"new target once");eq(claim("18.56.244"),false,"same target blocked");
- storage.clear();location.href="https://petatoe-pet-care.pages.dev/?updated=1&release=18.56.244#/dashboard";
- eq(claim("18.56.244"),false,"URL blocks repeat even after storage reset");
- eq(claim("18.56.245"),true,"future release allowed");eq(claim("18.56.245"),false,"future repeat blocked");
- eq(make("claimAutomaticRecovery",{getItem(){throw Error("blocked")}})("18.56.246"),false,"storage failure no reload");
+ eq(claim(newer),true,"new target once");eq(claim(newer),false,"same target blocked");
+ storage.clear();location.href="https://petatoe-pet-care.pages.dev/?updated=1&release="+newer+"#/dashboard";
+ eq(claim(newer),false,"URL blocks repeat even after storage reset");
+ eq(claim(later),true,"future release allowed");eq(claim(later),false,"future repeat blocked");
+ eq(make("claimAutomaticRecovery",{getItem(){throw Error("blocked")}})(third),false,"storage failure no reload");
  const compare=make("compareVersions",localStorage);
  eq(compare(manifest.version,manifest.version),0,"installed version equals remote");
- eq(compare("18.56.244",manifest.version),1,"newer version remains detectable");
- eq(compare("18.56.242",manifest.version),-1,"older version ignored");
+ eq(compare(newer,manifest.version),1,"newer version remains detectable");
+ eq(compare(older,manifest.version),-1,"older version ignored");
  return checks;
 };
 console.log('PWA_RELEASE_PASS '+test(read('assets/js/pwa.js'),read('index.html'),read('service-worker.js'),JSON.parse(read('version.json')),assertReleaseConsistency,URL));

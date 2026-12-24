@@ -1,15 +1,15 @@
 {
-  "version": "18.56.243",
-  "build": 185843,
+  "version": "18.56.244",
+  "build": 185844,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "استقرار تحديثات بيتاتو",
-  "titleEn": "PETATOE update stability",
+  "title": "تأمين نشر بيتاتو على Cloudflare",
+  "titleEn": "PETATOE Cloudflare deployment hardening",
   "notes": [
-    "توحيد إصدار محرك التحديث مع نسخة النشر، ومنع تكرار إعادة التحميل التلقائي، والتحقق من اتساق الإصدار قبل البناء."
+    "حماية رؤوس الاستضافة، منع نشر ملفات غير مصرح بها أو مفاتيح خادم، وحماية ملفات التحديث من الكاش القديم."
   ],
   "notesEn": [
-    "Align updater identity with deployment, prevent repeated automatic reloads, and validate release consistency before build."
+    "Add hosting security headers, reject unauthorized files and privileged keys in public assets, and revalidate update files."
   ],
-  "cacheToken": "petatoe-pwa-18-56-243-update-loop-guard"
+  "cacheToken": "petatoe-pwa-18-56-244-cloudflare-hardening"
 }

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-243-update-loop-guard";
+const CACHE_VERSION = "petatoe-pwa-18-56-244-cloudflare-hardening";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -295,7 +295,7 @@ self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter(key => !key.startsWith(CACHE_VERSION))
+      .filter(key => key.startsWith("petatoe-pwa-") && !key.startsWith(CACHE_VERSION))
       .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -337,7 +337,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["18.56.243-PWA","18.56.206-P10","18.56.207-P09","18.56.211-P09","18.56.210-P09","18.56.209-P09","18.56.208-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["18.56.244-CF","18.56.243-PWA","18.56.206-P10","18.56.207-P09","18.56.211-P09","18.56.210-P09","18.56.209-P09","18.56.208-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;
