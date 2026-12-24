@@ -1,0 +1,10 @@
+import * as C from '../supabase/functions/daftra-bi-evidence/review.mjs';
+const test=async function test(C){
+ let n=0;const eq=(a,b)=>{if(a!==b)throw Error("expected "+b+" got "+a);n++};
+ const p={eligible:true,id:'100',invoice:'101',amount:'317.00',evidence_date:'2026-12-24',method:'cash',treasury:'1',reference:'fixture',origin:'initial'};
+ const r={id:100,invoice_id:101,branch_id:1,amount:'317.0000',date:'2026-12-24 00:00:00',currency_code:'SAR',status:1,payment_method:'cash',treasury_id:1,transaction_id:'fixture'};
+ eq(C.compare(p,r,'payments').status,'field_match');eq(C.compare(p,{...r,amount:'317.01'},'payments').status,'difference');eq(C.compare(p,{...r,invoice_id:102},'payments').status,'identity_hold');eq(C.compare(p,{...r,status:2},'payments').status,'difference');eq(C.compare(p,{...r,transaction_id:'different'},'payments').status,'difference');eq(C.compare(p,{...r,branch_id:2},'payments').status,'identity_hold');eq(C.compare({...p,eligible:false},r,'payments').status,'local_hold');eq(C.compare(p,{...r,amount:'317.001'},'payments').status,'difference');
+ const x={...p,origin:'correction',amount:'351.99',reversed:'351.99'},rr={id:100,subscription_id:101,type:6,branch_id:1,summary_total:'351.99',date:'2026-12-24',currency_code:'SAR',draft:0,e_invoice_status:'Valid',payment:[{id:2,invoice_id:100,branch_id:1,currency_code:'SAR',status:1,amount:'-351.99'}]};
+ eq(C.compare(x,rr,'returns').status,'field_match');eq(C.compare(x,{...rr,payment:[]},'returns').status,'difference');eq(C.compare(x,{...rr,payment:[...rr.payment,...rr.payment]},'returns').status,'difference');eq(C.compare(x,{...rr,subscription_id:333},'returns').status,'identity_hold');eq(C.compare(x,{...rr,e_invoice_status:'Invalid'},'returns').status,'difference');let calls=0;const v=await C.reviewPage({rows:[p,{...p,eligible:false}],kind:'payments',year:2026,offset:0,total:2},async()=>{calls++;throw Error('HTTP')});eq(calls,1);eq(v.rows[0].status,'read_hold');eq(v.rows[1].status,'local_hold');eq(v.fullCoverageProven,false);eq(JSON.stringify(v).includes('fixture'),false);return n;
+};
+console.log('BI03C3_EVIDENCE_PASS '+await test(C));
