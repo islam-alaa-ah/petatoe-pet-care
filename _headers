@@ -17,3 +17,7 @@
   Cache-Control: no-cache, must-revalidate
 /assets/js/daftra-reconciliation.js
   Cache-Control: no-cache, must-revalidate
+/assets/js/auth-session.js
+  Cache-Control: no-cache, must-revalidate
+/assets/js/offline-session-store.js
+  Cache-Control: no-cache, must-revalidate

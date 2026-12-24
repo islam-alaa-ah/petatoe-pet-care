@@ -61,9 +61,16 @@
 
   function clearUser(userId) {
     if (!userId) return;
-    ["profile", "permissions", "scope:customers", "scope:followups", "scope:quotations"].forEach(suffix => {
-      localStorage.removeItem(userKey(userId, suffix));
-    });
+    const prefix = userKey(userId, "");
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    keys.forEach(key => localStorage.removeItem(key));
+    if (safeParse(localStorage.getItem(`${PREFIX}:last-user`))?.id === userId) {
+      localStorage.removeItem(`${PREFIX}:last-user`);
+    }
   }
 
   window.KYUMOfflineSessionStore = Object.freeze({
