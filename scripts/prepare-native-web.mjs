@@ -19,6 +19,7 @@ for (const suite of [
   "bi03c2_reconciliation_load.mjs",
   "bi03c3-evidence.mjs",
   "bi03c4-archive.mjs",
+  "bi04a-expense-report.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"

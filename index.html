@@ -69,7 +69,7 @@
   <link rel="stylesheet" href="assets/css/attachment-management.css?v=18.56.145-AM1R1" />
   <link rel="stylesheet" href="assets/css/petatoe-navigation-shell.css?v=18.56.141" />
   <link rel="stylesheet" href="assets/css/daftra-foundation.css?v=P0917C-CONTROL-SWITCH">
-  <link rel="stylesheet" href="assets/css/daftra-executive.css?v=BI08">
+  <link rel="stylesheet" href="assets/css/daftra-executive.css?v=18.56.249-BI04A">
   <link rel="stylesheet" href="assets/css/daftra-reconciliation.css?v=BI03C1">
   <link rel="stylesheet" href="assets/css/daftra-operational-review.css?v=P09-R21-LOCKED">
   <link rel="stylesheet" href="assets/css/daftra-invoice-workspace.css?v=P0922-R2">
@@ -257,6 +257,7 @@
           </button>
           <div class="nav-group-content">
             <button class="nav-item hidden" data-view="daftraExecutive" type="button" data-petatoe-i18n="daftra.daftraExecutive.title" hidden disabled aria-hidden="true">لوحة الإدارة التنفيذية</button>
+            <button class="nav-item hidden" data-view="daftraExpenses" type="button" data-petatoe-i18n="daftra.daftraExpenses.title" hidden disabled aria-hidden="true">المصروفات والتكاليف</button>
             <button class="nav-item hidden" data-view="daftraSales" type="button" data-petatoe-i18n="daftra.daftraSales.title" hidden disabled aria-hidden="true">المبيعات والفواتير</button>
             <button class="nav-item hidden" data-view="daftraIssueInvoice" type="button" data-petatoe-i18n="daftra.daftraIssueInvoice.title" hidden disabled aria-hidden="true">إنشاء فواتير دفترة</button>
             <button class="nav-item hidden" data-view="daftraInventory" type="button" data-petatoe-i18n="daftra.daftraInventory.title" hidden disabled aria-hidden="true">إدارة المخزون</button>
@@ -605,6 +606,7 @@
       </section>
 
       <section id="daftraExecutiveView" class="view-section hidden daftra-foundation-view" aria-hidden="true" inert><div class="panel daftra-foundation-panel"><div id="daftraExecutiveDashboard" hidden></div></div></section>
+      <section id="daftraExpensesView" class="view-section hidden daftra-foundation-view" aria-hidden="true" inert><div class="panel daftra-foundation-panel"><div id="daftraExpensesReport" hidden></div></div></section>
       <section id="daftraSalesView" class="view-section hidden daftra-foundation-view" aria-hidden="true" inert><div class="panel daftra-foundation-panel"><h3 class="section-title" data-petatoe-i18n="daftra.daftraSales.title">المبيعات والفواتير</h3><p data-petatoe-i18n="daftra.foundation.notice" class="section-note">هذه الشاشة مخصصة لتأسيس الهيكل والصلاحيات فقط. لا توجد بيانات حية أو عمليات مالية في هذه المرحلة.</p><div class="daftra-foundation-grid"><article class="daftra-foundation-card"><h4 data-petatoe-i18n="daftra.daftraSales.feature1">فواتير المبيعات</h4><p data-petatoe-i18n="daftra.foundation.planned">مخطط للمرحلة القادمة</p></article><article class="daftra-foundation-card"><h4 data-petatoe-i18n="daftra.daftraSales.feature2">المرتجعات وإشعارات الخصم</h4><p data-petatoe-i18n="daftra.foundation.planned">مخطط للمرحلة القادمة</p></article><article class="daftra-foundation-card"><h4 data-petatoe-i18n="daftra.daftraSales.feature3">المدفوعات ومطابقة المواعيد</h4><p data-petatoe-i18n="daftra.foundation.planned">مخطط للمرحلة القادمة</p></article></div></div></section>
       <section id="daftraIssueInvoiceView" class="view-section hidden daftra-foundation-view" aria-hidden="true" inert>
         <div class="panel daftra-foundation-panel"><div id="daftraInvoiceWorkspace" hidden></div></div>
@@ -5103,9 +5105,9 @@
   <script src="assets/js/supabase-client.js?v=18.56.141"></script>
   <script src="assets/js/geographic-address.js?v=18.56.141"></script>
   <script src="assets/js/permissions.js?v=18.56.141"></script>
-  <script src="assets/js/permission-engine.js?v=18.56.194-P10"></script>
+  <script src="assets/js/permission-engine.js?v=18.56.249-BI04A"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=18.56.246-CF06"></script>
+  <script src="assets/js/localization-center.js?v=18.56.249-BI04A"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/read-batches.js?v=18.56.157-SCHEDULE03"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.239-BI09"></script>
@@ -5160,13 +5162,14 @@
   <script src="assets/js/daftra-engine.js?v=18.56.164-P09.03E"></script>
   <script src="assets/js/daftra-operational-review.js?v=P0906-RC"></script>
   <script src="assets/js/daftra-read-sync.js?v=18.56.164-P0906-RC"></script>
-  <script src="assets/js/daftra-financial-bi.js?v=BI02"></script>
-  <script src="assets/js/daftra-executive.js?v=BI09"></script>
+  <script src="assets/js/daftra-financial-bi.js?v=BI04A"></script>
+  <script src="assets/js/daftra-expenses.js?v=18.56.249-BI04A"></script>
+  <script src="assets/js/daftra-executive.js?v=18.56.249-BI04A"></script>
   <script src="assets/js/daftra-reconciliation-core.js?v=18.56.248-BI03C4"></script>
   <script src="assets/js/daftra-reconciliation.js?v=18.56.248-BI03C4"></script>
   <script src="assets/js/daftra-foundation.js?v=BI03B"></script>
   <script src="assets/js/daftra-invoice-workspace.js?v=18.56.224-P0933A"></script>
-  <script src="assets/js/app.js?v=18.56.246-CF06"></script>
+  <script src="assets/js/app.js?v=18.56.249-BI04A"></script>
   <script type="module" src="assets/js/contracts-workspace.mjs?v=18.56.225-P0933B"></script>
   <link rel="stylesheet" href="assets/css/contracts-workspace.css?v=18.56.206-P10">
   <script src="assets/js/obligations-service.js?v=18.56.151-OBL05"></script>
@@ -5207,7 +5210,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.248-BI03C4"></script>
+  <script src="assets/js/pwa.js?v=18.56.249-BI04A"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>
