@@ -12,6 +12,7 @@ const [manifest, updater, html, worker] = await Promise.all(
 );
 assertReleaseConsistency(JSON.parse(manifest),updater,html,worker);
 await assertPublicBundle(root);
+await import('../tests/cf06-backup-crypto.mjs');
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
 for (const name of PUBLIC_ROOT_FILES) await cp(path.join(root,name),path.join(output,name));

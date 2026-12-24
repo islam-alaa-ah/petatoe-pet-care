@@ -2657,12 +2657,13 @@ async function inspectBackupFile(file) {
   showDataStatus("backupStatus", l1T("backups.status.reading"), "info");
 
   try {
+    if(file.size>24*1024*1024)throw new Error(l1T("backups.secure.sizeLimit"));
     const text = await file.text();
     const payload = JSON.parse(text);
     const result = await window.BackupService.validateBackup(payload);
 
-    selectedBackupPayload = payload;
-    document.getElementById("restoreBackupBtn").disabled = !canScreenAction("backups", "edit");
+    selectedBackupPayload = null;
+    document.getElementById("restoreBackupBtn").disabled = true;
     document.getElementById("backupInspectionPanel").classList.remove("hidden");
     document.getElementById("backupInspectionSummary").textContent =
       l1T("backups.inspect.valid", { version: result.version, count: result.total_records });
@@ -2681,57 +2682,8 @@ async function inspectBackupFile(file) {
 }
 
 async function restoreSelectedBackup() {
-  if (!selectedBackupPayload) {
-    alert(l1T("backups.restore.selectFirst"));
-    return;
-  }
-
-  const phrase = prompt(l1T("backups.restore.confirmPhrase"));
-  if (phrase !== "RESTORE PETATOE DATA") {
-    alert(l1T("backups.restore.phraseMismatch"));
-    return;
-  }
-
-  if (!confirm(l1T("backups.restore.confirmReplace"))) {
-    return;
-  }
-
-  const button = document.getElementById("restoreBackupBtn");
-  button.disabled = true;
-  button.textContent = l1T("backups.restore.running");
-  showDataStatus("backupStatus", l1T("backups.restore.progress"), "info");
-
-  try {
-    const result = await window.BackupService.restoreBackup(
-      selectedBackupPayload,
-      phrase
-    );
-
-    showDataStatus(
-      "backupStatus",
-      l1T("backups.restore.success", { count: result.total_records }),
-      "success"
-    );
-
-    customersLoaded = false;
-    followupsLoaded = false;
-    quotationsLoaded = false;
-    referenceDataLoaded = false;
-    usersLoaded = false;
-    backupHistoryLoaded = false;
-
-    await loadReferenceDataFromSupabase(true);
-    await loadCustomersFromSupabase(true);
-    await loadFollowupsFromSupabase(true);
-    await loadQuotationsFromSupabase(true);
-    await loadUsersFromSupabase(true);
-    await loadBackupHistory(true);
-  } catch (error) {
-    showDataStatus("backupStatus", error.message || l1T("backups.restore.failed"), "error");
-  } finally {
-    button.disabled = false;
-    button.textContent = l1T("backups.action.restore");
-  }
+  document.getElementById("restoreBackupBtn").disabled=true;
+  showDataStatus("backupStatus",l1T("backups.secure.restoreDisabled"),"error");
 }
 
 async function loadBackupHistory(force = false) {

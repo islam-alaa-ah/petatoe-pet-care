@@ -1,0 +1,17 @@
+import {sealSnapshot,openSnapshot,inspectSnapshot,checkPassphrase} from '../assets/js/backup-crypto.mjs';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+assert.equal(readFileSync(new URL('../assets/js/backup-crypto.mjs',import.meta.url),'utf8'),readFileSync(new URL('../supabase/functions/backup-admin/backup-crypto.mjs',import.meta.url),'utf8'));
+const pass='fixture only: secure phrase 123';
+const raw='{"product":"PETATOE","format_version":"3.0","scope":"selected-business-data","generated_at":"2026-12-25","restore_allowed":false,"manifest":[{"table_name":"public.test","row_count":1}],"tables":{"public.test":[{"exact":900719925474099312345,"text":"عربي"}]},"total_records":1}';
+const s=await sealSnapshot(raw,pass);assert.equal(s.metadata.total_records,1);assert.equal((await openSnapshot(s.backup,pass)).raw,raw);assert.equal((await openSnapshot(s.backup,pass)).metadata.table_count,1);
+await assert.rejects(openSnapshot(s.backup,'incorrect passphrase 123'),/BACKUP_DECRYPT_FAILED/);
+let cipher=s.backup.ciphertext;await assert.rejects(openSnapshot({...s.backup,ciphertext:(cipher[0]==='A'?'B':'A')+cipher.slice(1)},pass),/BACKUP_DECRYPT_FAILED/);
+await assert.rejects(openSnapshot({...s.backup,iterations:1},pass),/BACKUP_ENVELOPE_INVALID/);
+assert.throws(()=>checkPassphrase('short'),/BACKUP_PASSPHRASE_LENGTH/);
+assert.throws(()=>inspectSnapshot(raw.replace('"total_records":1','"total_records":2')),/BACKUP_MANIFEST_INVALID/);
+assert.throws(()=>inspectSnapshot(raw.replace('"restore_allowed":false','"restore_allowed":true')),/BACKUP_SNAPSHOT_INVALID/);
+const second=await sealSnapshot(raw,pass);assert.notEqual(second.backup.salt,s.backup.salt);assert.notEqual(second.backup.iv,s.backup.iv);assert.notEqual(second.backup.ciphertext,s.backup.ciphertext);
+const big=raw.replace('عربي','X'.repeat(10800000));const large=await sealSnapshot(big,pass);assert.equal((await openSnapshot(large.backup,pass)).raw,big);
+await assert.rejects(sealSnapshot('X'.repeat(16*1024*1024+1),pass),/BACKUP_SIZE_LIMIT/);
+console.log('CF06_BACKUP_CRYPTO_PASS 15 assertions');
