@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-241-review-contrast";
+const CACHE_VERSION = "petatoe-pwa-18-56-242-reconciliation-performance";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
