@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-04B1 تحسين الربحية / 18.56.251 قيد النشر | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-04B1 تحسين الربحية / 18.56.251 نشر مؤكد | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -31,7 +31,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، brainstorming (نطاق معتمد)، writing-plans، executing-plans، test-driven-development، using-git-worktrees (عزل بواسطة فرع GitHub من SHA مثبت؛ لا worktree محلي)، requesting-code-review (مراجعة مباشرة؛ لا وكيل مستقل)، verification-before-completion، finishing-a-development-branch. خطة وتصميم داخل docs/superpowers. TDD RED بسبب غياب expenseMovement ثم GREEN 21/21 اختبار منطق في بيئة JS معزولة، اختبار مضاف لبوابة النشر. حالة البناء والنشر تحتاج تحقق فعلي؛ لا اختبار متصفح مصادق. المرحلة BI04B2: استيراد/قراءة تفصيل الاستحقاق الموثق، التحقق من مجاميع الأشهر والحسابات، ثم تحديث دوري إن توفر API موثق. BI06 وBI07 ينتظران اعتماد المستهدفات والمنهج. P09.33D مفتوحة.
+- استدعاء using-superpowers، brainstorming (نطاق معتمد)، writing-plans، executing-plans، test-driven-development، using-git-worktrees (عزل بواسطة فرع GitHub من SHA مثبت؛ لا worktree محلي)، requesting-code-review (مراجعة مباشرة؛ لا وكيل مستقل)، verification-before-completion، finishing-a-development-branch. خطة وتصميم داخل docs/superpowers. TDD RED بسبب غياب expenseMovement ثم GREEN 21/21 اختبار منطق في بيئة JS معزولة، اختبار مضاف لبوابة النشر. PR #69، commit 6907735532be37b03bc2b33531cc9977250697c6؛ Regression 80/80 على مصدر الفرع، إجمالي 101/101 اختبار منطق معزول؛ syntax وrelease consistency PASS، مراجعة الفرق 13 ملفًا بلا تغييرات SQL أو V83. تحقق build/report-build-status/deploy/Cloudflare Pages 4/4 success للإصدار 18.56.251. بيانات المصدر: أكتوبر 33415.23، نوفمبر 45258.86، زيادة 11843.63 (+35.44%)؛ ديسمبر حتى23 منه 6114.22 لا مقارنة شهر كامل. لا اختبار متصفح مصادق. المرحلة BI04B2: استيراد/قراءة تفصيل الاستحقاق الموثق، التحقق من مجاميع الأشهر والحسابات، ثم تحديث دوري إن توفر API موثق. BI06 وBI07 ينتظران اعتماد المستهدفات والمنهج. P09.33D مفتوحة.
 
 ## BI-05A — تفصيل التحصيل والأرصدة المغطاة (2026-12-25 الرياض)
 
