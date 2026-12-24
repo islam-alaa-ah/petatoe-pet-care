@@ -31,6 +31,7 @@
     ["daftra.settings.readOnly", "label", "عرض فقط", "Read only"],
     ["daftra.settings.confirm", "label", "هل تؤكد حفظ وضع التشغيل المحدد؟ لن يتم إرسال أي طلب إلى دفترة.", "Save the selected operating mode? No request will be sent to Daftra."],
     ["daftra.daftraExecutive.title", "title", "لوحة الإدارة التنفيذية", "Executive Dashboard"],
+    ["daftra.daftraExpenses.title", "title", "المصروفات والتكاليف", "Expenses and Costs"],
     ["daftra.daftraExecutive.feature1", "label", "مؤشرات الأداء والإيرادات والربحية", "Performance, revenue and profitability"],
     ["daftra.daftraExecutive.feature2", "label", "ملخص السيارات والعملاء والمخزون", "Vehicles, customers and inventory"],
     ["daftra.daftraSales.title", "title", "المبيعات والفواتير", "Sales & Invoicing"],

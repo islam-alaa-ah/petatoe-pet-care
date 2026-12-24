@@ -181,6 +181,7 @@ const views = {
   contractsNew:document.getElementById('contractsNewView'),
   contractsList:document.getElementById('contractsListView'),
   daftraExecutive: document.getElementById("daftraExecutiveView"),
+  daftraExpenses: document.getElementById("daftraExpensesView"),
   daftraSales: document.getElementById("daftraSalesView"),
   daftraIssueInvoice: document.getElementById("daftraIssueInvoiceView"),
   daftraInventory: document.getElementById("daftraInventoryView"),
@@ -344,6 +345,7 @@ const pageMeta = {
 
 const PAGE_META_I18N_KEYS = Object.freeze({
   daftraExecutive: ["daftra.daftraExecutive.title", "daftra.foundation.subtitle"],
+  daftraExpenses: ["daftra.daftraExpenses.title", "daftra.foundation.subtitle"],
   daftraSales: ["daftra.daftraSales.title", "daftra.foundation.subtitle"],
   daftraIssueInvoice: ["daftra.daftraIssueInvoice.title", "daftra.foundation.subtitle"],
   daftraInventory: ["daftra.daftraInventory.title", "daftra.foundation.subtitle"],

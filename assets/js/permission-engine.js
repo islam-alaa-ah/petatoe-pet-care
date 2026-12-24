@@ -109,6 +109,7 @@
       if (!key) return false;
       const source = legacyPermissions();
       if (!source) return false;
+      if (key === "daftraExpenses" && (this.currentRole() !== "super_admin" || normalizedAction !== "view")) return false;
       // P10: only scoped read-only session calendar is released to non-admin roles.
       if (["contractsDashboard","contractsNew","contractsList","contractsTemplates","contractsSessions","contractsReceipts","contractsRenewals","contractsSettlements","contractsReports","contractsSettings"].includes(key) && this.currentRole() !== "super_admin") {
         if (key !== "contractsSessions" || normalizedAction !== "view") return false;

@@ -1,0 +1,9 @@
+import {readFileSync} from 'node:fs';
+const w={};new Function('window',readFileSync(new URL('../assets/js/daftra-financial-bi.js',import.meta.url),'utf8'))(w);
+const test=function test(F){
+ let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('expense test '+JSON.stringify(a)+' != '+JSON.stringify(b));n++};
+ const row=(y,through,amounts,delta=0)=>{const months=amounts.map((expenses,i)=>({key:y+'-'+String(i+1).padStart(2,'0'),income:expenses+1000,expenses,profit:1000,payments:2000}));const total=months.reduce((a,m)=>{for(const k of ['income','expenses','profit','payments'])a[k]+=m[k];return a;},{income:0,expenses:0,profit:0,payments:0});total.expenses+=delta;total.income+=delta;return {period_year:y,site_id:4481171,branch_id:1,currency:'SAR',source_version:'DAFTRA_ACCRUAL_PAYMENTS_V1',period_from:y+'-01-01',period_through:through,observed_at:'2026-12-23T07:51:38Z',payload:{total,months}}};
+ const a=row(2025,'2025-12-31',Array(12).fill(10000)),b=row(2026,'2026-12-23',Array(12).fill(11000),1);
+ let r=F.expenseReport([a,b],2026);eq(r.expenses,132001);eq(r.annualDelta,1);eq(r.comparison.months,11);eq(r.comparison.current,121000);eq(r.comparison.prior,110000);eq(r.comparison.delta,11000);eq(r.comparison.percent,10);eq(r.monthly[11].prior,null);eq(r.fullYear,false);eq(r.detailAvailable,false);eq(F.expenseReport([a,b],2026,12).comparison,null);eq(F.expenseReport([a,b],2026,1).expenses,11000);eq(F.expenseReport([a,b],2026,1).comparison.months,1);eq(F.expenseReport([a,b],2027),null);eq(F.expenseReport([a,b,b],2026),null);eq(F.expenseReport([a,{...b,site_id:3}],2026),null);eq(F.expenseReport([a,b],2026,13),null);eq(F.expenseReport([a],2025).comparison,null);eq(F.expenseReport([a],2025).fullYear,true);return n;
+};
+console.log('BI04A_EXPENSE_PASS '+test(w.PetatoeFinancialBI));

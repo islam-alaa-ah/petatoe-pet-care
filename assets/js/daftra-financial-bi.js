@@ -33,5 +33,23 @@
  function years(rows){
   return [...new Set(rows.filter(r=>validate(r)&&r.payload.months.some(m=>KEYS.some(k=>m[k]!==0))).map(r=>r.period_year))].sort((a,b)=>b-a);
  }
- root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years});
+ function expenseReport(rows,year,month=0){
+  if(!Array.isArray(rows)||!rows.every(validate)||new Set(rows.map(x=>x.period_year)).size!==rows.length||!Number.isInteger(year)||!Number.isInteger(month)||month<0||month>12)return null;
+  const row=rows.find(x=>x.period_year===year),prev=rows.find(x=>x.period_year===year-1);
+  if(!row)return null;
+  const chosen=select(row,month);
+  if(!chosen)return null;
+  const monthly=row.payload.months.map((m,i)=>{const v=select(row,i+1),p=prev?select(prev,i+1):null,last=new Date(Date.UTC(year,i+1,0)).toISOString().slice(0,10),priorLast=new Date(Date.UTC(year-1,i+1,0)).toISOString().slice(0,10);
+   const full=v.through===last,comparable=full&&p?.through===priorLast;
+   return {month:i+1,from:v.from,through:v.through,full,expenses:v.expenses,prior:comparable?p.expenses:null,delta:comparable?v.expenses-p.expenses:null};
+  });
+  const matched=monthly.filter(x=>x.prior!==null&&(month===0||x.month===month));
+  const comparison=matched.length?{months:matched.length,current:matched.reduce((n,x)=>n+x.expenses,0),prior:matched.reduce((n,x)=>n+x.prior,0)}:null;
+  if(comparison){comparison.delta=comparison.current-comparison.prior;comparison.percent=comparison.prior>0?100*comparison.delta/comparison.prior:null;}
+  const displayed=monthly.filter(x=>!month||x.month===month);
+  const annualDelta=row.payload.total.expenses-monthly.reduce((n,x)=>n+x.expenses,0);
+  return {year,month,from:chosen.from,through:chosen.through,observedAt:row.observed_at,expenses:chosen.expenses,monthly:displayed,comparison,annualDelta:month===0?annualDelta:null,fullYear:row.period_through===year+'-12-31',source:'DAFTRA_ACCRUAL_PAYMENTS_V1',detailAvailable:false};
+ }
+
+ root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years,expenseReport});
 })(typeof window==='object'?window:globalThis);
