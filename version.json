@@ -1,15 +1,15 @@
 {
-  "version": "18.56.245",
-  "build": 185845,
+  "version": "18.56.246",
+  "build": 185846,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "تأمين الجلسات ونطاق بيانات المواعيد",
-  "titleEn": "Session and appointment data scope hardening",
+  "title": "النسخ الاحتياطي المشفر لبيانات الأعمال",
+  "titleEn": "Encrypted business-data snapshot",
   "notes": [
-    "منع استعادة جلسة قديمة بعد رفض الخادم، إعادة التحقق عند عودة الاتصال، وتصحيح نطاق خدمات المواعيد."
+    "تنزيل لقطة مشفرة لبيانات الأعمال والتحقق محليًا من سلامتها، مع تعطيل الاستعادة المباشرة على الإنتاج."
   ],
   "notesEn": [
-    "Prevent stale offline sessions after authoritative denial, revalidate on reconnect, and correct appointment service scope."
+    "Download an encrypted business-data snapshot and verify it locally; direct production restore disabled."
   ],
-  "cacheToken": "petatoe-pwa-18-56-245-session-scope"
+  "cacheToken": "petatoe-pwa-18-56-246-encrypted-backup"
 }

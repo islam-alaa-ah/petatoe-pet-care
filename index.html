@@ -3240,25 +3240,34 @@
         <div class="actions-row">
           <div>
             <h3 class="section-title" data-petatoe-i18n="backups.page.title">مركز النسخ الاحتياطي</h3>
-            <p class="section-note" data-petatoe-i18n="backups.page.note">تصدير نسخة كاملة من بيانات النظام والتحقق منها واستعادتها بأمان.</p>
+            <p class="section-note" data-petatoe-i18n="backups.page.note">تصدير لقطة بيانات أعمال مشفرة والتحقق منها؛ ليست نسخة تعافٍ كاملة.</p>
           </div>
           <button id="createBackupBtn" class="primary-btn backup-manage-action" data-petatoe-i18n="backups.action.create">إنشاء نسخة احتياطية</button>
         </div>
 
         <div id="backupStatus" class="data-status hidden"></div>
+        <article class="panel backup-inspection">
+          <div class="form-grid">
+            <label><span data-petatoe-i18n="backups.secure.passphrase">عبارة مرور النسخة (16 حرفًا على الأقل)</span>
+              <input id="backupPassphrase" type="password" autocomplete="new-password" maxlength="256"></label>
+            <label><span data-petatoe-i18n="backups.secure.confirm">تأكيد عبارة المرور عند التصدير</span>
+              <input id="backupPassphraseConfirm" type="password" autocomplete="new-password" maxlength="256"></label>
+          </div>
+          <p class="section-note" data-petatoe-i18n="backups.secure.passNote">احتفظ بعبارة المرور في مكان آمن منفصل. لا يمكن استعادتها. للتحقق من الملف أدخلها مرة واحدة ثم اختر الملف.</p>
+        </article>
 
         <div class="backup-overview-grid">
           <article class="panel backup-action-card">
             <div class="backup-card-icon backup-card-icon--download"><span class="legacy-icon-glyph" aria-hidden="true">↓</span><span class="desktop-icon-svg" aria-hidden="true"><svg class="petatoe-core-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M5 20h14"/></svg></span></div>
             <h3 data-petatoe-i18n="backups.export.title">تصدير نسخة جديدة</h3>
-            <p data-petatoe-i18n="backups.export.note">تنزيل ملف JSON يحتوي على بيانات العملاء والمتابعات والعروض والبيانات المرجعية والإعدادات.</p>
+            <p data-petatoe-i18n="backups.export.note">تنزيل ملف مشفر لبيانات أعمال محددة تشمل المواعيد والفواتير والعقود وروابط دفترة؛ لا يشمل ملفات المرفقات أو أسرار الخادم أو حسابات Auth الكاملة.</p>
             <button id="downloadBackupBtn" class="primary-btn backup-manage-action" data-petatoe-i18n="backups.action.download">تصدير وتنزيل</button>
           </article>
 
           <article class="panel backup-action-card">
             <div class="backup-card-icon backup-card-icon--verify"><span class="legacy-icon-glyph" aria-hidden="true">✓</span><span class="desktop-icon-svg" aria-hidden="true"><svg class="petatoe-core-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.2V12a8 8 0 1 1-4.7-7.3"/><path d="m9 11 2 2 7-7"/></svg></span></div>
             <h3 data-petatoe-i18n="backups.verify.title">التحقق من نسخة</h3>
-            <p data-petatoe-i18n="backups.verify.note">اختيار ملف نسخة احتياطية وفحص الإصدار والجداول وعدد السجلات قبل الاستعادة.</p>
+            <p data-petatoe-i18n="backups.verify.note">أدخل عبارة المرور ثم اختر الملف للتحقق محليًا من التشفير والجداول وعدد السجلات دون رفعه إلى الخادم.</p>
             <label class="file-picker-btn">
               <span data-petatoe-i18n="backups.action.chooseFile">اختيار ملف</span>
               <input id="backupFileInput" type="file" accept=".json,application/json">
@@ -3268,7 +3277,7 @@
           <article class="panel backup-action-card danger-zone">
             <div class="backup-card-icon backup-card-icon--restore"><span class="legacy-icon-glyph" aria-hidden="true">↺</span><span class="desktop-icon-svg" aria-hidden="true"><svg class="petatoe-core-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6"/><path d="M5.5 15a7 7 0 1 0 1.4-7.7L4 10"/></svg></span></div>
             <h3 data-petatoe-i18n="backups.restore.title">استعادة البيانات</h3>
-            <p data-petatoe-i18n="backups.restore.note">استعادة الملف الذي تم التحقق منه. العملية متاحة لمدير النظام فقط وتتطلب تأكيدًا إضافيًا.</p>
+            <p data-petatoe-i18n="backups.restore.note">الاستعادة المباشرة معطلة لحماية الإنتاج. يلزم اختبار نسخة كاملة في بيئة منفصلة.</p>
             <button id="restoreBackupBtn" class="delete-btn backup-manage-action" data-petatoe-i18n="backups.action.restore" disabled>استعادة النسخة</button>
           </article>
         </div>
@@ -5096,7 +5105,7 @@
   <script src="assets/js/permissions.js?v=18.56.141"></script>
   <script src="assets/js/permission-engine.js?v=18.56.194-P10"></script>
   <script src="assets/js/localization-center-service.js?v=18.56.141"></script>
-  <script src="assets/js/localization-center.js?v=P090607A"></script>
+  <script src="assets/js/localization-center.js?v=18.56.246-CF06"></script>
   <script src="assets/js/translation-center.js?v=18.56.149-OBL03"></script>
   <script src="assets/js/read-batches.js?v=18.56.157-SCHEDULE03"></script>
   <script src="assets/js/data-access-scope.js?v=18.56.239-BI09"></script>
@@ -5121,7 +5130,7 @@
   <script src="assets/js/sea-vibe-service.js?v=P0924C"></script>
   <script src="assets/js/users-service.js?v=18.56.154-READSYNC01"></script>
   <script src="assets/js/activity-service.js?v=18.56.141"></script>
-  <script src="assets/js/backup-service.js?v=18.56.141"></script>
+  <script src="assets/js/backup-service.js?v=18.56.246-CF06"></script>
   <script src="assets/js/system-settings-service.js?v=18.56.141"></script>
   <script src="assets/js/system-health-service.js?v=18.56.141"></script>
   <script src="assets/js/offline-read-cache.js?v=18.56.141"></script>
@@ -5157,7 +5166,7 @@
   <script src="assets/js/daftra-reconciliation.js?v=BI03C2"></script>
   <script src="assets/js/daftra-foundation.js?v=BI03B"></script>
   <script src="assets/js/daftra-invoice-workspace.js?v=18.56.224-P0933A"></script>
-  <script src="assets/js/app.js?v=18.56.194-P10"></script>
+  <script src="assets/js/app.js?v=18.56.246-CF06"></script>
   <script type="module" src="assets/js/contracts-workspace.mjs?v=18.56.225-P0933B"></script>
   <link rel="stylesheet" href="assets/css/contracts-workspace.css?v=18.56.206-P10">
   <script src="assets/js/obligations-service.js?v=18.56.151-OBL05"></script>
@@ -5198,7 +5207,7 @@
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
   <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.245-CF04"></script>
+  <script src="assets/js/pwa.js?v=18.56.246-CF06"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>
