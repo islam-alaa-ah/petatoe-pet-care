@@ -185,6 +185,20 @@
   const verified=!!match&&!match.partial&&!duplicateNumbers&&!totals.adjustments&&match.count===totals.billed&&match.revenue===net&&match.withoutGross===totals.withoutCents;
   return {amount,revenue:net+adjustmentNet,positiveNet:net,adjustmentNet,withoutGross:totals.withoutCents,expenses:expense.expenses,count:totals.billed,withoutCount:totals.without,adjustments:totals.adjustments,duplicateNumbers,verified,from:expense.from,through:expense.through,match};
  }
+ // Monthly operational profitability uses precisely the existing registryProfit formula.
+ function monthlyProfitAnalysis(rows,financial,F,y,m=0,evidence=null){
+  if(!Array.isArray(rows)||!F?.validate(financial)||financial.period_year!==y||!Number.isInteger(m)||m<0||m>12)return null;
+  const result=[];
+  for(let i=1;i<=financial.payload.months.length;i++){
+   if(m&&i!==m)continue;
+   const fin=F.select(financial,i);if(!fin)return null;
+   const p=registryProfit(rows,fin,y,i,evidence);
+   const revenue=p?p.revenue+p.withoutGross:null;
+   result.push({month:i,from:fin.from,through:fin.through,full:fin.through===new Date(Date.UTC(y,i,0)).toISOString().slice(0,10),expenses:fin.expenses,revenue,amount:p?.amount??null,margin:p&&revenue>0?100*p.amount/revenue:null,verified:p?.verified===true});
+  }
+  return result;
+ }
+
  function registryCustomers(rows,y,m=0){
   const first=new Map(),period=new Map();let unknown=0;
   for(const r of rows||[]){if(r.status!=='صادرة'||!validDate(r.invoiceDate))continue;const id=r.customerId;if(!id){if(inPeriod(r.invoiceDate,y,m))unknown++;continue;}
@@ -249,5 +263,5 @@
    return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
   }catch{return null;}
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);

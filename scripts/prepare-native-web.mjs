@@ -21,6 +21,7 @@ for (const suite of [
   "bi03c4-archive.mjs",
   "bi04a-expense-report.mjs",
   "bi05a-collection-breakdown.mjs",
+  "bi04b-monthly-profit.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"

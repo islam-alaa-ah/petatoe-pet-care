@@ -1,15 +1,15 @@
 {
-  "version": "18.56.250",
-  "build": 185850,
+  "version": "18.56.251",
+  "build": 185851,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "تفصيل التحصيل والأرصدة المغطاة",
-  "titleEn": "Covered collections and balances detail",
+  "title": "المقارنات الشهرية والربحية التشغيلية",
+  "titleEn": "Monthly comparisons and operational profitability",
   "notes": [
-    "تفصيل الأرصدة حسب نوع الفوترة وشهر الموعد من نفس مجموعة التحصيل المعتمدة."
+    "مقارنة المصروفات بالأشهر المتكافئة وتحليل الربحية التقديرية للفترات المغطاة فقط."
   ],
   "notesEn": [
-    "Balances by invoice type and scheduled month using the existing covered cohort."
+    "Comparable expense months and covered-period profitability estimates."
   ],
-  "cacheToken": "petatoe-pwa-18-56-250-bi05a"
+  "cacheToken": "petatoe-pwa-18-56-251-bi04b"
 }
