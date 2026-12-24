@@ -25,5 +25,8 @@ function validSnapshot(s,year,now=Date.now()){
 function filter(rows,f){
  return rows.filter(r=>(!f.month||Number(r.report_date.slice(5,7))===f.month)&&(!f.source||r.source===f.source)&&(!f.state||f.state==='exact'&&exact(r)||f.state==='difference'&&difference(r)||f.state==='one_halalah'&&oneHalalah(r)||f.state==='larger_amount'&&largerAmount(r)||f.state==='unresolved'&&eligible(r)&&!exact(r)&&!difference(r)||f.state===r.identity||f.state===r.comparison)&&(!f.search||[r.no,r.remote_no,r.id].some(v=>String(v??'').toLowerCase().includes(f.search.toLowerCase())))&&(f.min===''||r.gross!=null&&r.gross>=Number(f.min))&&(f.max===''||r.gross!=null&&r.gross<=Number(f.max)));
 }
-root.PetatoeReconciliationCore=Object.freeze({exact,eligible,difference,exception,oneHalalah,largerAmount,summarize,validPage,validSnapshot,filter});
+function validArchive(a,year){return a?.version===1&&a.year===year&&a.account==='petatoecare'&&a.branch===1&&a.fullCoverageProven===false&&typeof a.asOf==='string'&&Number.isFinite(Date.parse(a.asOf))&&Array.isArray(a.months)&&a.months.length===12&&a.months.every((m,i)=>m.month===i+1&&Number.isSafeInteger(m.cached)&&m.cached>=0);}
+function archiveMonths(rows,a){return Array.from({length:12},(_,i)=>{const month=i+1,r=rows.filter(x=>Number(x.report_date.slice(5,7))===month),s=summarize(r);return {month,total:s.total,eligible:s.eligible,excluded:s.total-s.eligible,exact:s.exact,notCached:r.filter(x=>eligible(x)&&(x.identity==='not_in_read_cache'||x.comparison==='linked_document_not_cached')).length,cached:a?.months?.[i]?.cached??null};});}
+
+root.PetatoeReconciliationCore=Object.freeze({validArchive,archiveMonths,exact,eligible,difference,exception,oneHalalah,largerAmount,summarize,validPage,validSnapshot,filter});
 })(typeof window==='undefined'?globalThis:window);

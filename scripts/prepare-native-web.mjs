@@ -17,6 +17,8 @@ for (const suite of [
   "pwa-release-consistency.mjs",
   "cloudflare-public-bundle.mjs",
   "bi03c2_reconciliation_load.mjs",
+  "bi03c3-evidence.mjs",
+  "bi03c4-archive.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"
