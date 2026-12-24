@@ -1,15 +1,15 @@
 {
-  "version": "18.56.247",
-  "build": 185847,
+  "version": "18.56.248",
+  "build": 185848,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "فحص مباشر لأدلة التحصيل والمرتجعات",
-  "titleEn": "Live linked receipt evidence review",
+  "title": "تغطية الأرشيف والمزامنة الأسبوعية",
+  "titleEn": "Archive coverage and weekly full read",
   "notes": [
-    "فحص مباشر بالمعرفات الموثقة دون تعديل الفواتير أو التحصيلات."
+    "تغطية شهرية صريحة ومراجعة الأرشيف الأسبوعية باستخدام عامل القراءة الحالي."
   ],
   "notesEn": [
-    "Read-only live checks of linked receipts and returns."
+    "Monthly archive coverage and weekly full read through the existing worker."
   ],
-  "cacheToken": "petatoe-pwa-18-56-247-bi03c3"
+  "cacheToken": "petatoe-pwa-18-56-248-bi03c4"
 }
