@@ -118,6 +118,33 @@
   return {value,paid,due,covered,excluded,excess,overpaid,reasons};
  }
 
+ // Derive detail from the same guarded cohort, not from a second financial ledger.
+ function collectionBreakdown(visits,sales,collections,y,m=0){
+  const total=collectionCohort(visits,sales,collections,y,m);
+  const empty=()=>({value:0,paid:0,due:0,excess:0,covered:0,excluded:0});
+  const groups={billed:empty(),without:empty()},status={settled:0,partial:0,unpaid:0,excess:0};
+  const monthly=Array.from({length:12},(_,i)=>({month:i+1,...empty()}));
+  const byRequest=new Map(),byVisit=new Map(),byCollection=new Map();
+  for(const v of visits){if(v.status==='ملغاة')continue;const k=v.installation_request_id;if(!byRequest.has(k))byRequest.set(k,[]);byRequest.get(k).push(v);}
+  for(const s of sales){if(s.status!=='صادرة'||s.source_type!=='installation')continue;const k=s.installation_execution_visit_id;if(!byVisit.has(k))byVisit.set(k,[]);byVisit.get(k).push(s);}
+  for(const c of collections)byCollection.set(c.installation_request_id,c);
+  // Reuse exact cohort eligibility for each request, including visits outside the filter.
+  for(const v of visits){if(v.status!=='مؤكدة'||!inPeriod(v.scheduled_date,y,m))continue;
+   const k=v.installation_request_id,rows=byRequest.get(k)||[],s=byVisit.get(v.id)||[],c=byCollection.get(k);
+   const one=collectionCohort(rows,s,c?[c]:[],y,m);
+   const bucket=monthly[Number(v.scheduled_date.slice(5,7))-1];
+   if(!bucket)throw Error('BI_COLLECTION_MONTH');
+   // Multiple confirmed visits are excluded per visit, not once per request.
+   if(rows.length!==1||one.covered!==1){bucket.excluded++;continue;}
+   const g=groups[s[0].is_without_invoice?'without':'billed'];
+   for(const target of [bucket,g]){for(const k of ['value','paid','due','excess','covered'])target[k]+=one[k];}
+   status[one.excess>0?'excess':one.due===0?'settled':one.paid===0?'unpaid':'partial']++;
+  }
+  for(const k of ['value','paid','due','excess','covered','excluded'])if(monthly.reduce((n,x)=>n+x[k],0)!==total[k])throw Error('BI_COLLECTION_BREAKDOWN_MISMATCH');
+  for(const k of ['value','paid','due','excess','covered'])if(groups.billed[k]+groups.without[k]!==total[k])throw Error('BI_COLLECTION_GROUP_MISMATCH');
+  return {total,groups,status,monthly};
+ }
+
  // Owner-approved operational estimate; only exact matched invoice evidence plus explicit unbilled gross.
  const EVIDENCE_FIELDS=['matched','without_invoice','excluded','linked_net','without_gross','excluded_gross'];
  function validProfitEvidence(e){
@@ -222,5 +249,5 @@
    return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
   }catch{return null;}
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);
