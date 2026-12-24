@@ -1,15 +1,15 @@
 {
-  "version": "18.56.249",
-  "build": 185849,
+  "version": "18.56.250",
+  "build": 185850,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "تقرير المصروفات والتكاليف",
-  "titleEn": "Expenses and costs report",
+  "title": "تفصيل التحصيل والأرصدة المغطاة",
+  "titleEn": "Covered collections and balances detail",
   "notes": [
-    "تقرير مستقل للمصروفات من نسخة الاستحقاق المحفوظة، ومقارنة الأشهر المكتملة دون تكرار التكاليف."
+    "تفصيل الأرصدة حسب نوع الفوترة وشهر الموعد من نفس مجموعة التحصيل المعتمدة."
   ],
   "notesEn": [
-    "Dedicated stored accrual expense report with like-for-like comparisons."
+    "Balances by invoice type and scheduled month using the existing covered cohort."
   ],
-  "cacheToken": "petatoe-pwa-18-56-249-bi04a"
+  "cacheToken": "petatoe-pwa-18-56-250-bi05a"
 }
