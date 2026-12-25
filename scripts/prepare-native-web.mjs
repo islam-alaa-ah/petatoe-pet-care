@@ -26,6 +26,7 @@ for (const suite of [
   "bi06-sales-targets.mjs",
   "bi07-forecast.mjs",
   "bi08-dashboard-integration.mjs",
+  "bi-final-dashboard-ui.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"

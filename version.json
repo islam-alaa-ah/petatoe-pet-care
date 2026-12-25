@@ -1,15 +1,15 @@
 {
-  "version": "18.56.255",
-  "build": 185855,
+  "version": "18.56.256",
+  "build": 185856,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "تنظيم لوحة القيادة التنفيذية",
-  "titleEn": "Executive dashboard integration",
+  "title": "مراجعة تكامل لوحة القيادة",
+  "titleEn": "Dashboard integration verification",
   "notes": [
-    "مؤشرات المبيعات أولًا وتنقل بين التقارير وإعادة استخدام الحسابات لنفس النسخة والفترة."
+    "فصل تحكم الرسوم وتوضيح مصادر المصروفات وحدود المقارنة والمطابقة."
   ],
   "notesEn": [
-    "Sales-first dashboard, report navigation and snapshot-scoped memoized calculations."
+    "Independent charts, clearer expense provenance and reconciliation coverage."
   ],
-  "cacheToken": "petatoe-pwa-18-56-255-bi08"
+  "cacheToken": "petatoe-pwa-18-56-256-bifinal"
 }
