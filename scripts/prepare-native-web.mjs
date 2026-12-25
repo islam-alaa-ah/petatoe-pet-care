@@ -23,6 +23,7 @@ for (const suite of [
   "bi05a-collection-breakdown.mjs",
   "bi04b-monthly-profit.mjs",
   "bi04b2-expense-details.mjs",
+  "bi06-sales-targets.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"

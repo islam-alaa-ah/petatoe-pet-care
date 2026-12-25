@@ -18,7 +18,7 @@
  const syncTime=ms=>new Date(ms).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
  const thisYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Riyadh'}).format(new Date()));
  const current=(s,u)=>active&&seq===s&&owner===u&&profile()?.id===u&&can()&&online();
- function clear(){hideTip();seq++;owner=profile()?.id??null;model=null;busy=false;error='';year=null;month=0;metric='sales';compare=false;distMode='count';chosen=-1;}
+ function clear(){clearTargets();hideTip();seq++;owner=profile()?.id??null;model=null;busy=false;error='';year=null;month=0;metric='sales';compare=false;distMode='count';chosen=-1;}
 
  const palette=['#7950d8','#e99736','#d65c71','#4288c9','#9aa4b8'];
  const icons={activity:'M3 17l5-5 4 3 8-10M16 5h4v4',calendar:'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',wallet:'M3 6h17v14H3zM15 11h6v5h-6z',users:'M16 21v-3a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v3M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 14a4 4 0 0 1 4 4v3',spark:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3z',refresh:'M20 8a8 8 0 1 0 0 8M20 3v5h-5',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',shield:'M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM8 12l3 3 5-6'};
@@ -149,6 +149,66 @@ function monthlyProfitTable(expense,model,financialRow,year,month,evidence){
   tb.append(body);wrap.append(tb);expense.append(wrap);
  }
  
+ // Targets are management configuration, independent of the read-only sales/financial snapshots.
+ let targetRows=null,targetDraft=null,targetEditYear=null,targetBusy=false,targetMsg='',targetEpoch=0;
+ const targetFields='period_year,monthly_cents,revision,updated_at';
+ function clearTargets(){targetEpoch++;targetRows=null;targetDraft=null;targetEditYear=null;targetBusy=false;targetMsg='';}
+ const targetAllowed=()=>active&&online()&&financialAllowed()&&profile()?.is_active===true&&model?.role==='super_admin'&&window.KYUMDataAccessScope?.current?.(profile()?.id)?.mode==='all'&&model.scopeKey===JSON.stringify(['all',[...(window.KYUMDataAccessScope.current(profile().id)?.representativeIds||[])].sort()]);
+ function targetToday(){const p=new Intl.DateTimeFormat('en',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Riyadh'}).formatToParts(new Date());return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value).join('-');}
+ function targetGuard(g,u){return targetEpoch===g&&profile()?.id===u&&targetAllowed();}
+ function setTargetDraft(y){targetEditYear=y;const row=targetRows?.find(r=>r.period_year===y);targetDraft=(row?.monthly_cents??Array(12).fill(null)).map(v=>v===null?'':(v/100).toFixed(2));}
+ async function readTargets(){
+  if(!targetAllowed()||targetBusy)return;
+  const g=++targetEpoch,u=profile().id;targetBusy=true;targetMsg='';targetRows=null;targetDraft=null;render();
+  try{const S=window.KYUMDataAccessScope,s=await bounded(()=>S.resolve({domain:'customers',requireFresh:true}),12000,'target scope');if(s?.mode!=='all'||!targetGuard(g,u))throw Error('scope');
+   const r=await bounded(()=>window.customerSupabase.from('petatoe_bi_sales_targets').select(targetFields).order('period_year'),10000,'targets');
+   if(!targetGuard(g,u))return;
+   if(r.error||!Array.isArray(r.data)||!r.data.every(C.validTarget)||new Set(r.data.map(x=>x.period_year)).size!==r.data.length)throw Error('targets');
+   targetRows=r.data;setTargetDraft(targetEditYear??year??thisYear());
+  }catch(_){if(targetGuard(g,u))targetMsg=tr('تعذر قراءة المستهدفات؛ أعد المحاولة.','Targets could not be read; retry.');}
+  finally{if(targetEpoch===g){targetBusy=false;if(active&&can())render();}}
+ }
+ async function saveTargets(){
+  if(!targetAllowed()||targetBusy||!Array.isArray(targetRows)||!targetDraft)return;
+  const values=targetDraft.map(C.parseTarget);
+  if(values.some(x=>x===undefined)){targetMsg=tr('أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين، أو اترك الشهر فارغًا.','Use a positive amount with at most two decimals, or leave a month blank.');render();return;}
+  const y=targetEditYear,old=targetRows.find(r=>r.period_year===y);
+  if(!old&&values.every(x=>x===null)){targetMsg=tr('لم يتم تحديد أي مستهدف؛ لا يوجد تغيير للحفظ.','No target entered; nothing to save.');render();return;}
+  if(old&&JSON.stringify(old.monthly_cents)===JSON.stringify(values)){targetMsg=tr('لا توجد تغييرات للحفظ.','No changes to save.');render();return;}
+  const u=profile().id,g=++targetEpoch;targetBusy=true;targetMsg='';render();
+  try{const S=window.KYUMDataAccessScope,s=await bounded(()=>S.resolve({domain:'customers',requireFresh:true}),12000,'target scope');if(s?.mode!=='all'||!targetGuard(g,u))throw Error('scope');
+   const table=window.customerSupabase.from('petatoe_bi_sales_targets');
+   const r=await bounded(()=>old?table.update({monthly_cents:values}).eq('period_year',y).eq('revision',old.revision).select(targetFields):table.insert({period_year:y,monthly_cents:values}).select(targetFields),15000,'save targets');
+   if(!targetGuard(g,u))return;
+   if(r.error||!Array.isArray(r.data)||r.data.length!==1||!C.validTarget(r.data[0])||r.data[0].period_year!==y||r.data[0].revision!==(old?old.revision+1:1)||JSON.stringify(r.data[0].monthly_cents)!==JSON.stringify(values))throw Error('save unconfirmed');
+   targetRows=[...targetRows.filter(x=>x.period_year!==y),r.data[0]];setTargetDraft(y);targetMsg=tr('تم حفظ المستهدفات والتحقق من النسخة المحفوظة.','Targets saved and returned revision verified.');
+  }catch(_){if(targetGuard(g,u)){targetRows=null;targetDraft=null;targetMsg=tr('تعذر تأكيد الحفظ أو تغيرت النسخة من مستخدم آخر. أعد قراءة المستهدفات قبل إعادة المحاولة.','Save unconfirmed or another user changed the revision. Reload targets before retrying.');}}
+  finally{if(targetEpoch===g){targetBusy=false;if(active&&can())render();}}
+ }
+ function targetPanel(h){
+  if(!targetAllowed())return;
+  const p=section(tr('مستهدفات المبيعات وقياس الأداء','Sales targets and performance'),tr('المبيعات الفعلية من سجل بيتاتو شاملة الضريبة، بفواتير وبدون فاتورة وبعد التسويات التاريخية. المستهدفات إعداد إداري فقط؛ لا تدخل في الفواتير أو المحاسبة.','Actual PETATOE registry sales include VAT, invoiced and unbilled sales, net of historical adjustments. Targets are management configuration, never accounting entries.'),'activity');
+  p.append(button(tr('قراءة / تحديث المستهدفات','Read / refresh targets'),readTargets,targetBusy));
+  if(targetBusy)p.append(el('p',tr('جارٍ التحقق…','Verifying…'),'bi-note'));
+  if(targetMsg)p.append(el('p',targetMsg,'bi-note'));
+  if(!targetRows){h.append(p);return;}
+  const today=targetToday(),plan=targetRows.find(r=>r.period_year===year),v=C.targetPerformance(model.registry,plan,year,month,today),amount=x=>x==null?'—':cash(x),ratio=x=>x==null?'—':x.toFixed(1)+'%';
+  if(v){
+   p.append(cards([{label:tr('المبيعات الفعلية المسجلة','Actual recorded sales'),value:amount(v.actual),note:tr('حسب الفلتر ووقت مزامنة السجل','Based on filter and registry snapshot')},{label:tr('المستهدف المعتمد','Approved target'),value:amount(v.target),note:month?tr('مستهدف الشهر الكامل','Full-month target'):v.configured+'/12 '+tr('شهرًا محددًا','months configured')},{label:tr('نسبة الإنجاز','Achievement'),value:ratio(v.achievement),tone:v.achievement!=null&&v.achievement>=100?'green':'amber'},{label:tr('المتبقي لتحقيق المستهدف','Remaining to target'),value:amount(v.remaining),tone:'teal'}]));
+   if(!month&&v.configured>0&&v.configured<12)p.append(el('p',tr('مجموع المستهدفات المحددة فقط: ','Configured targets only: ')+amount(v.configuredTotal)+' • '+tr('لا يُعرض مستهدف سنوي أو نسبة إنجاز سنوية قبل تحديد الشهور الـ12.','Annual target and annual achievement require all 12 months.'),'bi-note'));
+   p.append(el('p',tr('الأشهر المستقبلية والمبيعات غير المتحققة من السجل لا تُحسب صفرًا. نسبة الإنجاز مقابل كامل مستهدف الفترة، وليست توقعًا أو قياسًا خطيًا للوقت.','Future months and unavailable registry amounts are not zero. Achievement is against the full period target, not a forecast or linear time-based pacing.'),'bi-note'));
+   const w=el('div',undefined,'bi-chart-scroll'),tb=el('table',undefined,'data-table'),head=el('thead'),hr=el('tr');for(const x of [tr('الشهر','Month'),tr('المستهدف','Target'),tr('الفعلي','Actual'),tr('الإنجاز','Achievement'),tr('المتبقي','Remaining')])hr.append(el('th',x));head.append(hr);tb.append(head);
+   const body=el('tbody');for(let m=1;m<=12;m++){if(month&&month!==m)continue;const r=C.targetPerformance(model.registry,plan,year,m,today),line=el('tr');for(const x of [monthNames()[m-1],amount(r?.target),amount(r?.actual),ratio(r?.achievement),amount(r?.remaining)])line.append(el('td',x));body.append(line);}tb.append(body);w.append(tb);p.append(w);
+  }
+  const editor=el('details',undefined,'bi-target-editor');editor.open=true;editor.append(el('summary',tr('إعداد المستهدفات الشهرية','Configure monthly targets')));
+  editor.append(el('p',tr('اختر سنة التخطيط بشكل مستقل عن فلتر اللوحة (بما في ذلك السنة القادمة). اترك الشهر فارغًا إذا لم تعتمد مستهدفه. الحفظ دفعة واحدة لجميع الشهور.','Choose a planning year independently of the dashboard filter, including next year. Leave unapproved months blank. Save the entire year together.'),'bi-note'));
+  const ys=[...new Set([...(model.years??[]),...targetRows.map(x=>x.period_year),thisYear(),Math.min(2100,thisYear()+1),targetEditYear])].filter(x=>Number.isInteger(x)&&x>=2025&&x<=2100).sort((a,b)=>b-a);
+  const yr=el('label',undefined,'bi-filter');yr.append(el('span',tr('سنة التخطيط','Planning year')));const sel=el('select');for(const y of ys){const o=el('option',String(y));o.value=String(y);sel.append(o);}sel.value=String(targetEditYear);sel.disabled=targetBusy;sel.addEventListener('change',()=>{setTargetDraft(Number(sel.value));targetMsg='';render();});yr.append(sel);editor.append(yr);
+  const grid=el('div',undefined,'bi-target-grid'),summary=el('p',undefined,'bi-note');const preview=()=>{const a=targetDraft.map(C.parseTarget),n=a.filter(x=>x!==null&&x!==undefined).length;summary.textContent=a.some(x=>x===undefined)?tr('راجع القيم المدخلة.','Check entered amounts.'):tr('مجموع المدخلات: ','Entered total: ')+cash(a.reduce((s,x)=>s+(x??0),0))+' • '+n+'/12';};
+  for(let i=0;i<12;i++){const l=el('label',undefined,'bi-filter');l.append(el('span',monthNames()[i]+' — '+tr('ر.س','SAR')));const input=el('input');input.type='text';input.inputMode='decimal';input.maxLength=14;input.value=targetDraft[i];input.placeholder=tr('غير محدد','Not set');input.disabled=targetBusy;input.addEventListener('input',()=>{targetDraft[i]=input.value;preview();});l.append(input);grid.append(l);}
+  editor.append(grid,summary);preview();editor.append(button(tr('حفظ مستهدفات السنة','Save annual plan'),saveTargets,targetBusy,'primary'));p.append(editor);h.append(p);
+ }
+
  function render(){
   hideTip();const h=host();if(!h)return;h.replaceChildren();h.hidden=!active||!window.PermissionEngine?.can?.(SCREEN,'view');if(h.hidden)return;
   const top=el('div',undefined,'bi-hero'),heading=el('div',undefined,'bi-hero-title'),filters=el('div',undefined,'bi-toolbar');heading.append(icon('chart'),el('div',undefined,'bi-hero-copy'));heading.lastChild.append(el('h3',tr('لوحة القيادة التنفيذية','Executive dashboard')),el('p',tr('متابعة النشاط والفوترة والتحصيل والمطابقة','Activity, billing, collections and reconciliation')));
@@ -204,7 +264,8 @@ monthlyProfitTable(expense,model,financialRow,year,month,evidence);h.append(expe
   if(sessionView.outsideCount)heat.append(el('p',num(sessionView.outsideCount)+' '+tr('موعد بوقت معروف خارج ساعات الجلسات المعروضة؛ محسوبة في إجمالي المواعيد بوقت معروف.','appointments with known time outside the displayed session hours; included in the known-time total.'),'bi-note'));
   const hw=el('div',undefined,'bi-chart-scroll'),grid=el('div',undefined,'bi-heatmap');grid.style.gridTemplateColumns='minmax(74px, 1.1fr) repeat('+sessionView.hours.length+', minmax(54px, 1fr))';grid.append(el('span',''));for(const j of sessionView.hours)grid.append(el('span',String(j).padStart(2,'0')+':00','bi-heat-label'));hm.cells.forEach((row,i)=>{grid.append(el('span',days[i],'bi-heat-day'));sessionView.hours.forEach(j=>{const v=row[j];const c=el('span',String(v),'bi-heat-cell');c.style.setProperty('--intensity',String(v/Math.max(1,sessionView.peak?.count??0)));explain(c,days[i]+' '+String(j).padStart(2,'0')+':00 — '+num(v)+' '+tr('موعد','appointments')+'\n'+tr('المصدر: بيتاتو، المواعيد غير الملغاة حسب ساعة الجدولة.','Source: PETATOE, non-cancelled visits by scheduled hour.')+'\n'+tipBase());grid.append(c);});});hw.append(grid);heat.append(hw);const legend=el('div',undefined,'bi-heat-legend');legend.append(el('span',tr('كثافة منخفضة','Low density')));for(const opacity of [0,.25,.5,.75,1]){const n=el('span','', 'bi-heat-cell');n.style.setProperty('--intensity',String(opacity));legend.append(n);}legend.append(el('span',tr('كثافة مرتفعة','High density')));heat.append(legend);}h.append(heat);
   const clients=section(tr('العملاء وتكرار الحجز','Customers and repeat bookings'),tr('من تاريخ المواعيد المتاح في بيتاتو، وليس معدل احتفاظ طويل الأجل.','From available PETATOE appointment history, not long-term retention.'),'users'),cc=C.customers(model.visits,year,month);if(!hasOps)clients.append(el('p',noOps,'bi-note'));else clients.append(cards([{label:tr('العملاء المخدومون','Customers served'),value:num(cc.total),icon:'users'},{label:tr('أول زيارة مسجلة','First recorded visit'),value:num(cc.fresh),tone:'blue'},{label:tr('عملاء متكررون','Repeat customers'),value:num(cc.repeat),tone:'green'},{label:tr('نسبة العملاء المتكررين','Repeat customer share'),value:percent(cc.repeat,cc.total),tone:'teal'}]));if(model.registry){const rc=C.registryCustomers(model.registry,year,month);clients.append(el('p',tr('عملاء سجل الفواتير الحالي والتاريخي (ليس عدد زيارات)','Current and historical invoice registry customers (not visit count)'),'bi-note'),cards([{label:tr('عملاء مرتبطون بسجل','Linked customers'),value:num(rc.total),icon:'users'},{label:tr('أول سجل خلال الفترة','First recorded sale in period'),value:num(rc.fresh),tone:'blue'},{label:tr('عملاء بسجلات متكررة','Customers with repeat records'),value:num(rc.repeat),tone:'green'},{label:tr('سجلات دون عميل مرتبط','Records without linked customer'),value:num(rc.unknown),tone:'amber'}]));}h.append(clients);
-  const forecast=section(tr('التنبؤات والمستهدفات','Forecasts and targets'),tr('الرسم يعرض الأداء التاريخي الفعلي فقط. المستهدف والتنبؤ غير متاحين حتى اعتماد بياناتهما ومنهجيتهما.','Chart shows actual history only. Targets and forecasts are unavailable until approved inputs and methods exist.'),'activity');forecast.append(cards([{label:reg?tr('مبيعات السجل الفعلية','Actual registry sales'):tr('النشاط المسجل','Recorded activity'),value:reg?cash(reg.total):hasOps?cash(a.activityCents):'—'},{label:tr('المستهدف المعتمد','Approved target'),value:'—'},{label:tr('التوقع','Forecast'),value:'—'}]),trendChart((reg?reg.monthly.map((v,i)=>({m:i+1,v})):hasOps?a.monthly.map(x=>({m:x.month,v:x.billed+x.without})):[]).filter(x=>!month||x.m===month),[],v=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v/100),false,cash));h.append(forecast);
+  targetPanel(h);
+  const forecast=section(tr('التنبؤات','Forecasts'),tr('الرسم يعرض الأداء التاريخي الفعلي فقط. التنبؤ غير متاح حتى اعتماد منهجه ومدخلاته.','Chart shows actual history only. Forecasts are unavailable until the approved method and inputs exist.'),'activity');forecast.append(cards([{label:reg?tr('مبيعات السجل الفعلية','Actual registry sales'):tr('النشاط المسجل','Recorded activity'),value:reg?cash(reg.total):hasOps?cash(a.activityCents):'—'},{label:tr('التوقع','Forecast'),value:'—'}]),trendChart((reg?reg.monthly.map((v,i)=>({m:i+1,v})):hasOps?a.monthly.map(x=>({m:x.month,v:x.billed+x.without})):[]).filter(x=>!month||x.m===month),[],v=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v/100),false,cash));h.append(forecast);
   const recon=section(tr('ملخص المطابقة مع دفترة','Daftra reconciliation summary'),tr('دفترة للرقابة والمطابقة فقط. بدون فاتورة لا تدخل في المطابقة. لا نعلن التطابق دون فحص المستندات.','Daftra for reconciliation only. Without-invoice excluded. No match claim without document evidence.'),'shield');recon.append(cards([{label:tr('فواتير بيتاتو الصادرة','PETATOE issued invoices'),value:reg?num(reg.billed):'—',icon:'receipt'},{label:tr('فواتير متطابقة مع دفترة','Matched Daftra invoices'),value:match?num(match.count):'—',note:match?tr('ضمن تغطية المصروفات','Within expense coverage'):'',tone:'green'},{label:tr('سجلات تحتاج تحققًا','Records requiring verification'),value:match?num(match.excluded):'—',note:match?cash(match.excludedGross):'',tone:'amber'},{label:tr('فروق مؤكدة','Verified discrepancies'),value:'—',tone:'amber'},{label:tr('حالة المطابقة','Reconciliation status'),value:match?tr('مطابقة أولية','Preliminary match'):tr('غير متحقق','Not verified'),tone:'blue'}]));h.append(recon);
  }
 
@@ -303,7 +364,7 @@ monthlyProfitTable(expense,model,financialRow,year,month,evidence);h.append(expe
     if(model?.complete&&K){const snapshot=C.encodeSnapshot(model,profile(),scope);if(snapshot){try{assertScope();await bounded(()=>K.set(key,snapshot,{namespace,source:'bi-display',ttlMs:15*60000,staleMaxMs:C.SNAPSHOT_MAX_AGE,schemaVersion:1}),2000,'BI display cache save');assertScope();}catch(e){assertScope();/* Fresh reports remain usable if local persistence is unavailable. */}}}
    }
   }catch(e){failure=e;if(current(s,u)){if(!scopeConfirmed||e?.code==='42501'||e?.status===401||e?.status===403||e?.code==='READ_SESSION_CHANGED')model=null;error='read';}}
-  finally{runLive=false;if(current(s,u)){busy=false;render();}}
+  finally{runLive=false;if(current(s,u)){busy=false;render();if(targetRows===null&&!targetBusy&&!targetMsg&&targetAllowed())void readTargets();}}
   if(failure){if(lifecycle)throw failure;if(current(s,u))window.KYUMSyncEngine?.reportFailure?.('daftra_executive_read',failure);}else if(current(s,u))window.KYUMSyncEngine?.reportSuccess?.('daftra_executive_read');
  }
  function onViewChanged(name){const next=name===SCREEN;if(next&&active){if(!busy&&!model)load();return;}active=next;clear();render();if(active)load();}

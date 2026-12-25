@@ -73,6 +73,29 @@
   }
   out.total=out.billedCents+out.withoutCents+out.adjustmentCents;if(![out.total,out.billedCents,out.withoutCents,out.adjustmentCents,...out.monthly].every(Number.isSafeInteger))throw Error('BI_REGISTRY_LIMIT');return out;
  }
+ // Monthly management sales targets; no forecast or accounting adjustment.
+ function parseTarget(raw){
+  if(typeof raw!=='string')return undefined;
+  const v=raw.trim().replace(/[٠-٩]/g,x=>String(x.charCodeAt(0)-1632)).replace(/[۰-۹]/g,x=>String(x.charCodeAt(0)-1776)).replace('٫','.');
+  if(v==='')return null;
+  if(!/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/.test(v))return undefined;
+  const [whole,dec='']=v.split('.'),c=Number(whole)*100+Number(dec.padEnd(2,'0'));
+  return Number.isSafeInteger(c)&&c>0&&c<=100000000000?c:undefined;
+ }
+ function validTarget(r){return !!r&&Number.isInteger(r.period_year)&&r.period_year>=2025&&r.period_year<=2100&&Number.isSafeInteger(r.revision)&&r.revision>0&&typeof r.updated_at==='string'&&Number.isFinite(Date.parse(r.updated_at))&&Array.isArray(r.monthly_cents)&&r.monthly_cents.length===12&&r.monthly_cents.every(v=>v===null||Number.isSafeInteger(v)&&v>0&&v<=100000000000);}
+ function targetPerformance(rows,plan,y,m=0,today){
+  if(!Number.isInteger(y)||y<2025||y>2100||!Number.isInteger(m)||m<0||m>12||!validDate(today))return null;
+  if(plan&&(!validTarget(plan)||plan.period_year!==y))return null;
+  const vals=plan?.monthly_cents??Array(12).fill(null),configured=vals.filter(x=>x!==null).length,configuredTotal=configured?vals.reduce((n,x)=>n+(x??0),0):null;
+  const target=m?vals[m-1]:configured===12?configuredTotal:null;
+  let actual=null;
+  if(Array.isArray(rows)&&(y<thisYearFromDate(today)||y===thisYearFromDate(today)&&(!m||m<=Number(today.slice(5,7))))){
+   try{const scoped=rows.filter(r=>typeof r.invoiceDate==='string'&&r.invoiceDate<=today),reg=registry(scoped,y,m);if(!reg.unknown)actual=reg.total;}catch{}
+  }
+  return {target,actual,configured,configuredTotal,achievement:actual!==null&&target!==null?100*actual/target:null,remaining:actual!==null&&target!==null?Math.max(target-actual,0):null};
+ }
+ const thisYearFromDate=d=>Number(d.slice(0,4));
+
  function heatmap(visits,y,m=0){
   const cells=Array.from({length:7},()=>Array(24).fill(0));let missing=0,count=0;
   for(const v of visits){if(v.status==='ملغاة'||!inPeriod(v.scheduled_date,y,m))continue;
@@ -263,5 +286,5 @@
    return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
   }catch{return null;}
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,parseTarget,validTarget,targetPerformance,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);
