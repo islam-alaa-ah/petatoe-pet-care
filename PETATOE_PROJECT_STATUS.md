@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-26 الرياض | BI-04B4 استيراد XLS / 18.56.257 نشر مؤكد 4/4 / قبول ميداني مفتوح | BI04B3 API HTTP401 / P09.33D مفتوحة / V83 / Superpowers إلزامي
+آخر تحديث: 2026-12-26 الرياض | BI-04B4A إصلاح إظهار الاستيراد / 18.56.258 قيد الدمج والتحقق | BI04B3 API HTTP401 / P09.33D مفتوحة / V83 / Superpowers إلزامي
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -22,6 +22,13 @@
 - المهمة الحالية توثيقية فقط: تم الاطلاع على using-superpowers وverification-before-completion وfinishing-a-development-branch، ومراجعة AGENTS.md وسجل المشروع من main عند a9f28ea8b. لا يلزم تطوير وظيفي أو TDD لهذا التغيير النصي، ولا ادعاء مراجعة وكيل مستقل. تم التحقق من حفظ السجل السابق وإضافة التوجيه الدائم فقط.
 - تأكيد خط أساس BI-05A: الإصدار 18.56.250/build 185850، PR #67، commit a9f28ea8b4a26986af8f98348953a409b7cec5b0؛ تحقق حديث من نجاح build/deploy/report-build-status/Cloudflare Pages (4/4). نتائج الدفعة الموثقة سابقًا 61/61 اختبارًا معزولًا؛ لا اختبار متصفح مصادق جديد. المراحل والعوائق السابقة تبقى كما هي. لا تغييرات وظيفية أو قاعدة بيانات أو دفترة، ولا زيادة رقم الإصدار.
 
+
+## BI-04B4A — إصلاح اختفاء زر استيراد المصروفات (2026-12-26 الرياض)
+
+- بلاغ ميداني بالصورة: عنوان النسخة الجديدة موجود والأرقام سليمة، لكن قسم الاستيراد مخفي. خط أساس 90d4ac311ce5dd0749422f3990f0a04748351bc1 / 18.56.257. السبب المثبت: شرط BI04A القديم في permission-engine.js يمنع كل الإجراءات غير view لشاشة daftraExpenses حتى super_admin، بينما canImport يتطلب edit. SQL تحت authenticated/admin ونطاق all أثبت view=true وedit=true وصفين للمصروفات. لا مشكلة في هجرة البيانات. إصلاح محدود يسمح view/edit فقط للمدير في محرك الصلاحيات، ويبقي add/delete/export/import ممنوعة ويحتفظ بفحوص active/full scope/permissions في الواجهة وRPC دون تعديل DB أو أدوار.
+### Superpowers Execution Report
+
+- استدعاء using-superpowers، systematic-debugging (تتبع canImport إلى الشرط القديم)، test-driven-development، requesting-code-review (مراجعة مباشرة دون وكيل مستقل)، verification-before-completion، finishing-a-development-branch. RED إعادة إنتاج اختفاء Choose XLS file باستخدام محرك الصلاحيات الفعلي بدل محاكاته في الاختبار السابق؛ GREEN 32/32 اختبار DOM/شبكة مع المحرك الفعلي، يشمل منع viewer والنطاق المحدود والإجراءات الأخرى، ظهور عربي، منع الحفظ بعد سحب edit، نجاح معاينة واستدعاء RPC الاصطناعي. syntax/release consistency PASS. نسخة 18.56.258/build185858 قيد الدمج؛ فحص متصفح مصادق بعد النشر مطلوب، لا تغيير مالي أو DB أو دفترة. BI04B3 API وP09.33D تبقيان مفتوحتين.
 
 ## BI-04B4 — استيراد المصروفات اليدوي من Excel (2026-12-26 الرياض)
 
