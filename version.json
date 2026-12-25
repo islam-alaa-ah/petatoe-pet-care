@@ -1,15 +1,15 @@
 {
-  "version": "18.56.253",
-  "build": 185853,
+  "version": "18.56.254",
+  "build": 185854,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "مستهدفات المبيعات وقياس الإنجاز",
-  "titleEn": "Sales targets and achievement",
+  "title": "التوقعات والتحليل المبكر",
+  "titleEn": "Forecasts and early insights",
   "notes": [
-    "إعداد المستهدفات الشهرية والسنوية ومقارنتها بالمبيعات الفعلية من بيتاتو."
+    "توقعات إحصائية للمبيعات والمصروفات والربحية مع اختبار رجعي وتنبيه تراجع الهامش."
   ],
   "notesEn": [
-    "Configure monthly and annual sales targets and compare with actual PETATOE sales."
+    "Statistical sales, expense and profitability forecasts with backtesting and margin alert."
   ],
-  "cacheToken": "petatoe-pwa-18-56-253-bi06"
+  "cacheToken": "petatoe-pwa-18-56-254-bi07"
 }

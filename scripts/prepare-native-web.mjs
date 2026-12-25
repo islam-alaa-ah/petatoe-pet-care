@@ -24,6 +24,7 @@ for (const suite of [
   "bi04b-monthly-profit.mjs",
   "bi04b2-expense-details.mjs",
   "bi06-sales-targets.mjs",
+  "bi07-forecast.mjs",
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs"

@@ -96,6 +96,59 @@
  }
  const thisYearFromDate=d=>Number(d.slice(0,4));
 
+ // BI07: transparent rolling-origin model selection. No trained AI, external service or writes.
+ function shiftMonth(key,delta){if(!/^(20[0-9]{2})-(0[1-9]|1[0-2])$/.test(key))return null;const d=new Date(Date.UTC(Number(key.slice(0,4)),Number(key.slice(5,7))-1+delta,1));return d.toISOString().slice(0,7);}
+ function backtestForecast(series,last,horizon=1){
+  if(!Array.isArray(series)||!shiftMonth(last,0)||![1,2].includes(horizon))return null;
+  const map=new Map();
+  for(const r of series){if(!r||!shiftMonth(r.key,0)||map.has(r.key)||!(r.value===null||Number.isSafeInteger(r.value)&&r.value>0))return null;map.set(r.key,r.value);}
+  const sample=[];
+  for(let i=0;i<12;i++){const k=shiftMonth(last,-i),v=map.get(k);if(!Number.isSafeInteger(v)||v<=0)break;sample.unshift({key:k,value:v});}
+  // All methods use identical three held-out origins and at least six prior observations.
+  if(sample.length<8+horizon)return null;
+  const values=sample.map(x=>x.value),methods=[['last',1],['mean3',3],['mean6',6]],predict=(xs,n)=>Math.round(xs.slice(-n).reduce((a,b)=>a+b,0)/n);
+  const candidates=methods.map(([method,n])=>{
+   const residuals=[];let denominator=0;
+   for(let i=values.length-3;i<values.length;i++){const predicted=predict(values.slice(0,i-horizon+1),n);residuals.push(Math.abs(values[i]-predicted));denominator+=values[i];}
+   const absolute=residuals.reduce((a,b)=>a+b,0);
+   return {method,n,error:100*absolute/denominator,maxError:Math.max(...residuals),absolute};
+  }).sort((a,b)=>a.absolute-b.absolute);
+  const best=candidates[0],value=predict(values,best.n);
+  return {key:shiftMonth(last,horizon),from:sample[0].key,through:last,months:sample.length,tests:3,horizon,method:best.method,value,error:best.error,maxError:best.maxError,candidates:candidates.map(x=>({method:x.method,error:x.error})),lower:Math.max(0,value-best.maxError),upper:value+best.maxError};
+ }
+ function forecastInputs(registryRows,financial,F,today){
+  if(!Array.isArray(registryRows)||!validDate(today))return null;
+  const last=shiftMonth(today.slice(0,7),-1);if(!last)return null;
+  const sales=[],expenses=[],revenue=[];
+  for(let i=11;i>=0;i--){
+   const key=shiftMonth(last,-i),y=Number(key.slice(0,4)),m=Number(key.slice(5,7)),r=registry(registryRows,y,m);
+   sales.push({key,value:!r.unknown&&(r.billed+r.without+r.adjustments)>0&&r.total>0?r.total:null});
+   const f=Array.isArray(financial)&&F?financial.find(x=>x.period_year===y):null,e=f&&F.validate(f)?F.select(f,m):null;
+   const full=e&&e.through===new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)&&e.expenses>0;
+   const p=full?registryProfit(registryRows,e,y,m):null;
+   expenses.push({key,value:full?e.expenses:null});
+   revenue.push({key,value:p&&p.revenue+p.withoutGross>0?p.revenue+p.withoutGross:null});
+  }
+  return {last,sales,expenses,revenue};
+ }
+ function forecastReport(inputs){
+  if(!inputs)return null;
+  const {last,sales,expenses,revenue}=inputs;
+  const periods=[1,2].map(h=>{
+   const s=backtestForecast(sales,last,h),e=backtestForecast(expenses,last,h),r=backtestForecast(revenue,last,h);
+   // Profit basis is the existing operational revenue less expenses, NOT gross sales less expenses.
+   const aligned=e&&r&&e.from===r.from&&e.through===r.through;
+   return {key:shiftMonth(last,h),sales:s,expenses:e,revenue:aligned?r:null,profit:aligned?r.value-e.value:null,profitLower:aligned?r.lower-e.upper:null,profitUpper:aligned?r.upper-e.lower:null};
+  });
+  const a=revenue.at(-1)?.value,b=revenue.at(-2)?.value,c=expenses.at(-1)?.value,d=expenses.at(-2)?.value;
+  let alert=null;
+  if([a,b,c,d].every(v=>Number.isSafeInteger(v)&&v>0)){
+   const revenueChange=100*(a-b)/b,expenseChange=100*(c-d)/d,marginChange=100*((a-c)/a-(b-d)/b);
+   if(expenseChange>revenueChange&&marginChange<0)alert={key:last,prior:shiftMonth(last,-1),revenueChange,expenseChange,marginChange};
+  }
+  return {last,periods,alert};
+ }
+
  function heatmap(visits,y,m=0){
   const cells=Array.from({length:7},()=>Array(24).fill(0));let missing=0,count=0;
   for(const v of visits){if(v.status==='ملغاة'||!inPeriod(v.scheduled_date,y,m))continue;
@@ -286,5 +339,5 @@
    return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
   }catch{return null;}
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,parseTarget,validTarget,targetPerformance,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
+ root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,parseTarget,validTarget,targetPerformance,backtestForecast,forecastInputs,forecastReport,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);
