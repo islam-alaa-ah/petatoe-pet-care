@@ -1,15 +1,15 @@
 {
-  "version": "18.56.252",
-  "build": 185852,
+  "version": "18.56.253",
+  "build": 185853,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "تفاصيل حسابات المصروفات",
-  "titleEn": "Expense account breakdown",
+  "title": "مستهدفات المبيعات وقياس الإنجاز",
+  "titleEn": "Sales targets and achievement",
   "notes": [
-    "عرض مجموعات وحسابات المصروفات من التقارير الرسمية المطابقة للنسخة المالية."
+    "إعداد المستهدفات الشهرية والسنوية ومقارنتها بالمبيعات الفعلية من بيتاتو."
   ],
   "notesEn": [
-    "Expense groups and accounts from validated matching source exports."
+    "Configure monthly and annual sales targets and compare with actual PETATOE sales."
   ],
-  "cacheToken": "petatoe-pwa-18-56-252-bi04b2"
+  "cacheToken": "petatoe-pwa-18-56-253-bi06"
 }

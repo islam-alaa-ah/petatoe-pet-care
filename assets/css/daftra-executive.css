@@ -89,3 +89,5 @@ html[data-theme="dark"] :is(#daftraExecutiveDashboard,#daftraExpensesReport) .bi
 :is(#daftraExecutiveDashboard,#daftraExpensesReport) .bi-donut .bi-donut-value{direction:ltr!important;unicode-bidi:isolate;text-anchor:middle!important}
 
 #daftraExpensesReport .table-scroll{overflow:auto;max-width:100%}#daftraExpensesReport .data-table{width:100%;min-width:650px}#daftraExpensesReport .bi-status{padding:10px}
+
+#daftraExecutiveDashboard .bi-target-editor{margin-top:16px}#daftraExecutiveDashboard .bi-target-editor summary{cursor:pointer;font-weight:600;margin-bottom:10px}#daftraExecutiveDashboard .bi-target-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:12px 0}#daftraExecutiveDashboard .bi-target-grid input{min-width:0;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border-color,#a0a0a0);border-radius:8px;background:transparent;color:inherit;font:inherit}
