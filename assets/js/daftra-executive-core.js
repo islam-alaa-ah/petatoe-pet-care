@@ -339,5 +339,21 @@
    return {visits:s.visits,sales:s.sales,lines:s.lines,collections:s.collections,registry:s.registry,financial:s.financial,history:s.history,profitEvidence:s.profitEvidence,years:expected,serviceNames:names,teams,operationsAvailable:true,complete:true,scopeKey:s.scopeKey,role:s.role,syncedAt:s.syncedAt,fromCache:true};
   }catch{return null;}
  }
- root.PetatoeExecutiveCore=Object.freeze({KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,parseTarget,validTarget,targetPerformance,backtestForecast,forecastInputs,forecastReport,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
+ // BI08: bounded per-snapshot memory of derived values, no persistent data.
+ function createDashboardMemo(limit=64){
+  if(!Number.isInteger(limit)||limit<1||limit>128)throw Error('BI_MEMO_LIMIT');
+  let snapshot=null,scope=null;const entries=new Map();
+  const clear=()=>{snapshot=null;scope=null;entries.clear();};
+  return Object.freeze({clear,read(next,signature,key,compute){
+   if(!next||typeof signature!=='string'||typeof key!=='string'||typeof compute!=='function')throw Error('BI_MEMO_INPUT');
+   if(next!==snapshot||signature!==scope){clear();snapshot=next;scope=signature;}
+   if(entries.has(key)){const value=entries.get(key);entries.delete(key);entries.set(key,value);return value;}
+   const value=compute();entries.set(key,value);if(entries.size>limit)entries.delete(entries.keys().next().value);return value;
+  }});
+ }
+ function dashboardSnapshotAllowed(model,profile,scope,owner){
+  return !!(model&&profile?.id&&profile.id===owner&&profile.is_active===true&&profile.role===model.role&&typeof scope?.mode==='string'&&scope.mode&&model.scopeKey===JSON.stringify([scope.mode,[...(scope.representativeIds||[])].sort()]));
+ }
+
+ root.PetatoeExecutiveCore=Object.freeze({createDashboardMemo,dashboardSnapshotAllowed,KEYS,years,chooseYear,grossCents,aggregate,inPeriod,registry,signedCents,registryProfit,monthlyProfitAnalysis,parseTarget,validTarget,targetPerformance,backtestForecast,forecastInputs,forecastReport,heatmap,heatmapSessionView,customers,collectionCohort,collectionBreakdown,profitEstimate,validProfitEvidence,tooltipPlacement,registryCustomers,historicalSummary,validBundles,snapshotKey,encodeSnapshot,decodeSnapshot,SNAPSHOT_MAX_AGE});
 })(typeof window==='object'?window:globalThis);

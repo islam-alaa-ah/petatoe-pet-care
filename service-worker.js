@@ -1,4 +1,4 @@
-const CACHE_VERSION = "petatoe-pwa-18-56-254-bi07";
+const CACHE_VERSION = "petatoe-pwa-18-56-255-bi08";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const VENDOR_CACHE = `${CACHE_VERSION}-vendor`;
@@ -339,7 +339,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async()=>{
       try {const response=await fetch(request,{cache:"reload"});if(response.ok){const cache=await caches.open(RUNTIME_CACHE);await cache.put(request,response.clone());return response;}}catch(_){}
       return (await (await caches.open(RUNTIME_CACHE)).match(request)) ||
-        (["18.56.254-BI07","18.56.253-BI06","18.56.252-BI04B2","18.56.251-BI04B","18.56.250-BI05A","18.56.249-BI04A","18.56.248-BI03C4","18.56.247-BI03C3","18.56.246-CF06","18.56.245-CF04","18.56.244-CF","18.56.243-PWA","18.56.206-P10","18.56.207-P09","18.56.211-P09","18.56.210-P09","18.56.209-P09","18.56.208-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
+        (["18.56.255-BI08","18.56.254-BI07","18.56.253-BI06","18.56.252-BI04B2","18.56.251-BI04B","18.56.250-BI05A","18.56.249-BI04A","18.56.248-BI03C4","18.56.247-BI03C3","18.56.246-CF06","18.56.245-CF04","18.56.244-CF","18.56.243-PWA","18.56.206-P10","18.56.207-P09","18.56.211-P09","18.56.210-P09","18.56.209-P09","18.56.208-P09"].includes(url.searchParams.get("v")) ? await matchIgnoringVersion(request,APP_SHELL_CACHE) : undefined) ||
         new Response("",{status:503,statusText:"Current updater unavailable"});
     })());
     return;
