@@ -1,0 +1,25 @@
+import {createProbe} from '../supabase/functions/daftra-bi-expense-probe/probe.mjs';
+const test=async function test(createProbe){
+ let n=0,calls=0;const assert=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`);n++};
+ const env=k=>({DAFTRA_BG_WORKER_TOKEN:'mock-secret',DAFTRA_BI_API_KEY:'mock-api-key'})[k];
+ const now=()=>1798228800000,ts=String(Math.floor(now()/1000)),nonce='12345678-1234-1234-1234-123456789abc';
+ const sign=(secret,msg)=>{assert(secret,'mock-secret');assert(msg,'bi-expense-probe:'+ts+':'+nonce);return 'a'.repeat(64)},equal=(a,b)=>a===b;
+ const req=(signature,stamp=ts,method='POST')=>({method,headers:{get:k=>({'x-petatoe-bi-ts':stamp,'x-petatoe-bi-nonce':nonce,'x-petatoe-bi-signature':signature})[k]??null}});
+ const sample={result:'successful',code:200,data:{report:{key:'accounts_profit_accrual',basis:'accrual',currency:'SAR'},filters:{date_from:'2026-01-01',date_to:'2026-12-23',group_by_date:'monthly'},groups:[{name:'example',values:[1]}]}};
+ const response={ok:true,status:200,headers:{get:()=> 'application/json'}};
+ const fetcher=async(url,o)=>{calls++;assert(url,'https://petatoecare.daftra.com/api2/reports/accounts_profit_accrual?date_from=2026-01-01&date_to=2026-12-23&group_by_date=monthly&max_level=7&request_branch_id=1');assert(o.method,'GET');assert(o.headers.apikey,'mock-api-key');assert(o.redirect,'error');return response;};
+ const p=createProbe({env,now,sign,equal,fetcher,readJson:async()=>sample,timeout:()=>undefined});
+ assert((await p(req('b'.repeat(64)))).status,401);assert(calls,0);
+ assert((await p(req('a'.repeat(64),String(Number(ts)-61)))).status,401);assert(calls,0);
+ assert((await p(req('a'.repeat(64),ts,'GET'))).status,405);
+ const result=await p(req('a'.repeat(64)));assert(result.status,200);assert(result.body.code,'REPORT_REACHABLE');assert(result.body.currency,'SAR');assert(calls,1);
+ assert(JSON.stringify(result).includes('mock-api-key'),false);
+ const missing=createProbe({env:k=>k==='DAFTRA_BG_WORKER_TOKEN'?'mock-secret':null,now,sign,equal,fetcher,readJson:async()=>sample,timeout:()=>undefined});
+ assert((await missing(req('a'.repeat(64)))).body.code,'BI_KEY_NOT_CONFIGURED');assert(calls,1);
+ const failed=createProbe({env,now,sign,equal,fetcher:async()=>({ok:false,status:401}),readJson:async()=>{throw Error('must not read')},timeout:()=>undefined});
+ assert((await failed(req('a'.repeat(64)))).body.code,'HTTP_401');
+ const wrong=createProbe({env,now,sign,equal,fetcher,readJson:async()=>({...sample,data:{...sample.data,report:{...sample.data.report,basis:'cash'}}}),timeout:()=>undefined});
+ assert((await wrong(req('a'.repeat(64)))).body.code,'REPORT_SHAPE_HOLD');
+ return n;
+};
+console.log('BI04B3_PROBE_PASS '+await test(createProbe));
