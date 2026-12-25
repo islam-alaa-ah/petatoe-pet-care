@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-04B2 تفاصيل المصروفات / 18.56.252 قيد النشر | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-04B2 تفاصيل المصروفات / 18.56.252 نشر مؤكد | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -30,7 +30,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، systematic-debugging لفحص صيغة XLS القديمة (تعذر قارئ XLSX؛ قراءة سجلات BIFF8 الأصلية دون تعديل)، writing-plans، test-driven-development RED غياب validateExpenseDetail ثم GREEN 22/22، executing-plans، requesting-code-review، verification-before-completion، finishing-a-development-branch. SQL RLS rollback PASS؛ البيانات الفعلية بعد الاستيراد 2/2 PASS في validateExpenseDetail؛ خطة docs/superpowers/plans/2026-12-25-bi04b2-expense-detail.md. مراجعة مباشرة بفرع GitHub؛ لا وكيل مستقل أو متصفح مصادق. بوابة الاختبارات تشمل الاختبار الجديد؛ حالة النشر تحتاج تحقق. لا تغيير V83 أو دفترة أو الإيرادات. BI04B2 التحليل التفصيلي منفذ؛ المتبقي اتصال تقرير الاستحقاق المباشر والتحديث التلقائي دون اعتماد ملف يدوي. BI05B ومراكز التكلفة مؤجلة؛ BI06/BI07 تحتاج مستهدفات ومنهج معتمدين. P09.33D مفتوحة.
+- استدعاء using-superpowers، systematic-debugging لفحص صيغة XLS القديمة (تعذر قارئ XLSX؛ قراءة سجلات BIFF8 الأصلية دون تعديل)، writing-plans، test-driven-development RED غياب validateExpenseDetail ثم GREEN 22/22، executing-plans، requesting-code-review، verification-before-completion، finishing-a-development-branch. SQL RLS rollback PASS؛ البيانات الفعلية بعد الاستيراد 2/2 PASS في validateExpenseDetail؛ خطة docs/superpowers/plans/2026-12-25-bi04b2-expense-detail.md. مراجعة مباشرة بفرع GitHub؛ لا وكيل مستقل أو متصفح مصادق. بوابة الاختبارات تشمل الاختبار الجديد؛ PR #71 commit 52688a72ffd11b0283e1465d50e55fff4cef15e7، إعادة تشغيل 101/101 Regression على مصدر الفرع (123/123 إجماليًا)، syntax وrelease consistency PASS، مراجعة 11 ملفًا بلا تعديل V83؛ فحوص build/deploy/report-build-status/Cloudflare Pages 4/4 success. تحقق post-import بصلاحية admin 2/2 سنة و24/24 شهرًا، viewer 0 صفوف، فحص security advisors لا نتائج للجدول الجديد. لا اختبار متصفح مصادق. لا تغيير V83 أو دفترة أو الإيرادات. BI04B2 التحليل التفصيلي منفذ؛ المتبقي اتصال تقرير الاستحقاق المباشر والتحديث التلقائي دون اعتماد ملف يدوي. BI05B ومراكز التكلفة مؤجلة؛ BI06/BI07 تحتاج مستهدفات ومنهج معتمدين. P09.33D مفتوحة.
 
 ## BI-04B1 — تحسين المقارنات الشهرية والربحية التقديرية (2026-12-25 الرياض)
 
