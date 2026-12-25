@@ -84,7 +84,7 @@ CREATE FUNCTION petatoe_bi_private.save_expense_import_bi04b4(p_year integer,p_t
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,pg_temp AS $f$
  DECLARE old record;old_detail record;fresh timestamptz;newid uuid;actor uuid:=auth.uid();
  BEGIN
- IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.user_profiles WHERE id=actor AND is_active AND role='super_admin') OR public.current_data_access_mode() IS DISTINCT FROM 'all' OR NOT public.has_screen_permission('daftraExecutive','view') OR NOT public.has_screen_permission('daftraExpenses','view') OR NOT public.has_screen_permission('daftraExpenses','edit') THEN RAISE EXCEPTION 'BI_IMPORT_DENIED' USING ERRCODE='42501'; END IF;
+ IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.user_profiles WHERE id=actor AND is_active AND role='super_admin') OR public.current_data_access_mode() IS DISTINCT FROM 'all' OR public.has_screen_permission('daftraExecutive','view') IS DISTINCT FROM true OR public.has_screen_permission('daftraExpenses','view') IS DISTINCT FROM true OR public.has_screen_permission('daftraExpenses','edit') IS DISTINCT FROM true THEN RAISE EXCEPTION 'BI_IMPORT_DENIED' USING ERRCODE='42501'; END IF;
  IF p_attested IS DISTINCT FROM true OR p_year IS NULL OR p_year NOT BETWEEN 2000 AND 2100 OR p_through IS NULL OR extract(year from p_through)<>p_year OR p_through>(clock_timestamp() AT TIME ZONE 'Asia/Riyadh')::date OR p_sha IS NULL OR p_sha !~ '^[a-f0-9]{64}$' THEN RAISE EXCEPTION 'BI_IMPORT_ATTESTATION' USING ERRCODE='22023'; END IF;
  PERFORM petatoe_bi_private.expense_validate_bi04b4(p_payload,extract(month from p_through)::int);
  PERFORM pg_advisory_xact_lock(4481171,p_year);

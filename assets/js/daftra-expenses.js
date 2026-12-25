@@ -123,7 +123,7 @@
  }
  async function load(){
   if(!active||!can()||!online()||busy||uploadBusy||!F)return;
-  const u=profile().id,g=++seq;owner=u;busy=true;error=false;rows=null;details=[];render();
+  const u=profile().id,g=++seq;owner=u;busy=true;error=false;if(upload)upload.preview=null;rows=null;details=[];render();
   try{const scope=await bounded(()=>window.KYUMDataAccessScope.resolve({domain:'customers',requireFresh:true}),12000);if(!current(g,u)||scope?.mode!=='all')throw Error('scope');
    const [r,d]=await Promise.all([bounded(()=>window.customerSupabase.from('daftra_bi_expense_snapshots_v1').select('period_year,site_id,branch_id,currency,source_version,period_from,period_through,observed_at,payload').order('period_year',{ascending:false}),15000),bounded(()=>window.customerSupabase.from('daftra_bi_expense_details_v1').select('period_year,matched_through,source_sha256,imported_at,payload').order('period_year',{ascending:false}),15000).catch(()=>null)]);
    if(!current(g,u)||window.KYUMDataAccessScope?.current?.(u)?.mode!=='all')throw Error('scope');

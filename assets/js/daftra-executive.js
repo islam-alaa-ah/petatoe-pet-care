@@ -20,6 +20,7 @@
  const syncTime=ms=>new Date(ms).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
  const thisYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Riyadh'}).format(new Date()));
  const current=(s,u)=>active&&seq===s&&owner===u&&profile()?.id===u&&can()&&online();
+ let expenseImportDirty=false;
  const derived=C.createDashboardMemo();
  const memo=(m,key,compute)=>derived.read(m,JSON.stringify([owner,m.role,m.scopeKey,financialAllowed()]),key,compute);
  function clear(){derived.clear();clearTargets();hideTip();seq++;owner=profile()?.id??null;model=null;busy=false;error='';year=null;month=0;metric='sales';compare=false;distMode='count';registryDistMode='count';chosen=-1;}
@@ -345,7 +346,7 @@ monthlyProfitTable(expense,model,financialRow,year,month,evidence);expense.id='b
    if(model&&(model.scopeKey!==scopeKey||model.role!==role)){model=null;derived.clear();clearTargets();render();}
    // Restore a complete, scope-validated snapshot before any remote report read.
    const K=window.KYUMSmartCache,key=C.snapshotKey(role,scope),namespace='user:'+u;
-   if(!model&&K){
+   if(!model&&K&&!expenseImportDirty){
     try{
      const hit=await bounded(()=>K.get(key,{namespace,allowStale:true,staleMaxMs:C.SNAPSHOT_MAX_AGE}),2000,'BI display cache');
      assertScope();
@@ -404,7 +405,7 @@ monthlyProfitTable(expense,model,financialRow,year,month,evidence);expense.id='b
    await Promise.all([opTask,regTask,catalogTask,historyTask,evidenceTask]);assertScope();
    if(!parts.operations&&!parts.registry&&!parts.financial&&!parts.history){failure=Error('BI_ALL_SOURCES_FAILED');if(!previous)model=null;error='read';}
    else if(previous?.complete&&failed.length){model=previous;error='partial';failure=Error('BI_PARTIAL_SYNC');}
-   else{publish(true);if(failed.length)failure=Error('BI_PARTIAL_SYNC');
+   else{publish(true);if(model?.complete)expenseImportDirty=false;if(failed.length)failure=Error('BI_PARTIAL_SYNC');
     if(model?.complete&&K){const snapshot=C.encodeSnapshot(model,profile(),scope);if(snapshot){try{assertScope();await bounded(()=>K.set(key,snapshot,{namespace,source:'bi-display',ttlMs:15*60000,staleMaxMs:C.SNAPSHOT_MAX_AGE,schemaVersion:1}),2000,'BI display cache save');assertScope();}catch(e){assertScope();/* Fresh reports remain usable if local persistence is unavailable. */}}}
    }
   }catch(e){failure=e;if(current(s,u)){if(!scopeConfirmed||e?.code==='42501'||e?.status===401||e?.status===403||e?.code==='READ_SESSION_CHANGED')model=null;error='read';}}
@@ -418,7 +419,7 @@ monthlyProfitTable(expense,model,financialRow,year,month,evidence);expense.id='b
  window.addEventListener('kyum-navigation-permissions-applied',()=>{if(!active)return;if(!can()||owner!==profile()?.id||model&&(model.role!==profile()?.role||model.scopeKey!==JSON.stringify([window.KYUMDataAccessScope?.current?.(owner)?.mode,[...(window.KYUMDataAccessScope?.current?.(owner)?.representativeIds||[])].sort()]))){invalidate();return;}if(!busy&&!model)load();});
  window.addEventListener('offline',()=>{if(active){clear();render();}});
  window.addEventListener('online',invalidate);
- window.addEventListener('petatoe-expense-imported',invalidate);
+ window.addEventListener('petatoe-expense-imported',()=>{expenseImportDirty=true;invalidate();});
  window.KYUMSyncEngine?.register?.('daftra_executive_read',()=>load({lifecycle:true}),{isActive:()=>active&&can()&&online(),views:[SCREEN]});
  window.addEventListener('petatoe-language-changed',()=>{if(active)render();});
  window.PetatoeExecutiveUI=Object.freeze({onViewChanged});

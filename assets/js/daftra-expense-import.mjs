@@ -24,7 +24,19 @@ export function readExpenseXls(buffer){
  require(phase===4&&strings&&sheet>0);return Array.from(rows,r=>r||[]);
 }
 // The export's date/branch/currency filters are not in the workbook. The operator must attest them.
-const cents=v=>{require(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e12);return Math.sign(v)*Math.round(Math.abs(v)*100);};
+// Decimal rounding to halalas without binary floating-point half-cent drift.
+const decimal=v=>{
+ require(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e12);
+ const [mantissa,exponent='0']=Math.abs(v).toString().toLowerCase().split('e'),[whole,fraction='']=mantissa.split('.');
+ return {digits:BigInt(whole+fraction)*(v<0?-1n:1n),scale:fraction.length-Number(exponent)};
+};
+const sumCents=values=>{
+ const parts=values.map(decimal),scale=Math.max(2,...parts.map(p=>p.scale));
+ const raw=parts.reduce((n,p)=>n+p.digits*10n**BigInt(scale-p.scale),0n),div=10n**BigInt(scale-2),magnitude=raw<0n?-raw:raw;
+ const rounded=(magnitude+div/2n)/div,result=Number(raw<0n?-rounded:rounded);
+ require(Number.isSafeInteger(result)&&Math.abs(result)<=99999999999999);return result;
+};
+const cents=v=>sumCents([v]);
 const sum=a=>a.reduce((s,n)=>s+n,0);
 const near=(a,b)=>Math.abs(a-b)<=0.0001*Math.max(1,Math.abs(a)/1e6);
 export function inspectExpenseRows(rows){
@@ -34,7 +46,9 @@ export function inspectExpenseRows(rows){
  function next(k){const [y,m]=k.split('-').map(Number);return (m===12?y+1:y)+'-'+String(m===12?1:m+1).padStart(2,'0');}
  const start=rows.findIndex((r,i)=>i>hi&&norm(r[0])==='المصروفات');const end=rows.findIndex((r,i)=>i>start&&norm(r[0])==='إجمالي المصروفات');require(start>hi&&end>start);
  const numeric=r=>{require(r.length===h.length&&r.slice(1).every(x=>typeof x==='number'&&Number.isFinite(x)));const a=r.slice(1);require(near(sum(a.slice(0,-1)),a.at(-1)));return a;};
- const total=numeric(rows[end]);let group=null,groups=[];const names=new Set();
+ const total=numeric(rows[end]),incomeIndex=rows.findIndex((r,i)=>i>hi&&i<start&&norm(r[0])==='إجمالي الإيراد'),profitIndex=rows.findIndex((r,i)=>i>end&&norm(r[0])==='إجمالي الربح');require(incomeIndex>hi&&profitIndex>end);
+ const income=numeric(rows[incomeIndex]),profit=numeric(rows[profitIndex]);for(let k=0;k<total.length;k++)require(near(income[k]-total[k],profit[k]));
+ let group=null,groups=[];const names=new Set();
  for(let i=start+1;i<end;i++){const r=rows[i],name=norm(r[0]);require(typeof name==='string'&&name&&name.length<=250);
   if(r.length===1){require(!group&&!names.has(name));names.add(name);group={name,accounts:[]};}
   else if(group&&name===group.name+' المجموع'){require(group.accounts.length>0);group.raw=numeric(r);for(let k=0;k<total.length;k++)require(near(sum(group.accounts.map(a=>a.raw[k])),group.raw[k]));groups.push(group);group=null;}
@@ -47,7 +61,7 @@ export function inspectExpenseRows(rows){
 export function prepareExpenseImport(report,year,through){
  require(Number.isInteger(year)&&year>=2000&&year<=2100&&typeof through==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(through)&&new Date(through+'T00:00:00Z').toISOString().slice(0,10)===through&&through.slice(0,4)===String(year));
  const last=Number(through.slice(5,7)),indices=Array.from({length:last},(_,i)=>report.keys.indexOf(year+'-'+String(i+1).padStart(2,'0')));require(indices.every(i=>i>=0));
- const values=raw=>{require(report.keys.every((k,i)=>!k.startsWith(year+'-')||Number(k.slice(5))<=last||raw[i]===0));const v=indices.map(i=>raw[i]);return [...v.map(cents),...Array(12-last).fill(0),cents(sum(v))];};
+ const values=raw=>{require(report.keys.every((k,i)=>!k.startsWith(year+'-')||Number(k.slice(5))<=last||raw[i]===0));const v=indices.map(i=>raw[i]);return [...v.map(cents),...Array(12-last).fill(0),sumCents(v)];};
  const groups=report.groups.map((g,i)=>({key:String(i+1),name:g.name,values:values(g.raw),accounts:g.accounts.map((a,j)=>({key:String(j+1),name:a.name,values:values(a.raw)}))}));
  return {period_year:year,period_through:through,payload:{version:1,source:'DAFTRA_ACCRUAL_XLS_V1',values:values(report.total),groups}};
 }
