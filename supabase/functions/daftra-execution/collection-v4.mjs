@@ -9,6 +9,12 @@ const same=(a,b)=>id(a)&&id(b)&&String(a)===String(b);
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2} 00:00:00$/.test(x)?x.slice(0,10):x;
 const m=x=>{if(!['number','string'].includes(typeof x)||!/^\d{1,12}(?:\.\d{1,14})?$/.test(String(x)))throw Error('COLLECTION_MONEY');const [a,b='']=String(x).split('.');return BigInt(a)*SCALE+BigInt(b.padEnd(14,'0'));};
+// Daftra's allocated line-level header discount can have >14 fractional digits.
+ // Round only this derived readback field to the existing 14dp scale, not monetary inputs.
+ const allocatedDiscount=x=>{
+  if(typeof x!=='string'||!/^\d{1,12}\.\d{15,24}$/.test(x))return m(x);
+  const [a,b]=x.split('.');return BigInt(a)*SCALE+BigInt(b.slice(0,14))+(Number(b[14])>=5?1n:0n);
+ };
 const cents=x=>{const n=m(x);if(n%CENT!==0n)throw Error('COLLECTION_CENTS');return n;};
 const round=(x,s)=>(x+s/2n)/s*s,abs=x=>x<0n?-x:x;
 const equivalent=(x,exact)=>abs(x-exact)<=TOL||[CENT,SCALE/10000n,SCALE/1000000n].some(step=>x===round(exact,step));
@@ -48,7 +54,7 @@ export function verifyCollectionDocuments(snapshot,inv,listed){
  if(!unique(rows)||rows.length!==i.lines.length||!Array.isArray(taxes)||taxes.length!==1||!same(t.invoice_id,inv.id)||!same(t.tax_id,1)||String(t.included)!=='1'||m(t.value)!==15n*SCALE||!equivalent(m(t.invoice_value),c.gross-inverse(c.gross)))return null;
  let sumDiscount=0n,sumGross=0n,sumVat=0n;
  for(const l of i.lines){const hits=rows.filter(x=>same(x.product_id,l.productId));if(hits.length!==1)return null;const x=hits[0];if(!unitMatchesPlan(x,l)||!same(x.invoice_id,inv.id)||!same(x.store_id,i.storeId)||String(x.tax1)!=='1'||!(x.tax2===null||String(x.tax2)==='0')||m(x.quantity)!==m(l.quantity)||m(x.unit_price)!==m(l.grossUnit)||!zero(x.discount))return null;
- const d=m(x.calculated_discount??0),before=m(l.grossUnit)*BigInt(l.quantity);if(d>before||c.discount===0n&&d!==0n)return null;const after=before-d,tax=after-inverse(after);if(!equivalent(m(x.subtotal),after)||!equivalent(m(x.summary_tax1),tax))return null;sumDiscount+=d;sumGross+=after;sumVat+=tax;
+ const d=allocatedDiscount(x.calculated_discount??0),before=m(l.grossUnit)*BigInt(l.quantity);if(d>before||c.discount===0n&&d!==0n)return null;const after=before-d,tax=after-inverse(after);if(!equivalent(m(x.subtotal),after)||!equivalent(m(x.summary_tax1),tax))return null;sumDiscount+=d;sumGross+=after;sumVat+=tax;
  }
  if(abs(sumDiscount-c.discount)>TOL||abs(sumGross-c.gross)>TOL||abs(sumVat-(c.gross-inverse(c.gross)))>TOL)return null;
  // An explicit empty embedded array is required for a deferred invoice.
