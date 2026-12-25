@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-06 المستهدفات / 18.56.253 قيد النشر | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-06 المستهدفات / 18.56.253 نشر مؤكد | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -30,7 +30,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول بدل worktree محلي)، requesting-code-review (مراجعة مباشرة؛ لا subagent)، verification-before-completion، finishing-a-development-branch. RED غياب parseTarget ثم GREEN 30/30 في بيئة JS معزولة؛ SQL rollback PASS، بوابة البناء تضم الاختبار؛ خطة docs/superpowers/plans/2026-12-25-bi06-sales-targets.md. لا أرقام مستهدفة معتمدة حتى إدخالها من الإدارة، لا اختبار متصفح مصادق. النشر يحتاج تحقق فعلي. BI07 التنبؤ ينتظر منهجًا معتمدًا؛ BI04B تحديث مباشر معلق؛ BI05B مؤجلة؛ P09.33D مفتوحة.
+- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول بدل worktree محلي)، requesting-code-review (مراجعة مباشرة؛ لا subagent)، verification-before-completion، finishing-a-development-branch. RED غياب parseTarget ثم GREEN 30/30 في بيئة JS معزولة؛ SQL rollback PASS، بوابة البناء تضم الاختبار؛ خطة docs/superpowers/plans/2026-12-25-bi06-sales-targets.md. PR #73 commit c537d0998efe608a50f2b69b6fd14cfb4478a07b؛ 123/123 Regression وإجمالي 153/153 اختبارًا منطقيًا على مصدر الفرع؛ syntax وrelease consistency PASS، مراجعة الفرق 12 ملفًا بلا تغييرات V83. اختبار SQL بعد التطبيق ضمن rollback أكد عدم الكتابة فوق revision قديم وقراءة admin ومنع viewer؛ عدد صفوف المستهدفات الفعلية صفر، security advisor لم يعرض نتائج للجدول/الدالة الجديدة. تحقق build/deploy/report-build-status/Cloudflare Pages 4/4 success. لا أرقام مستهدفة معتمدة حتى إدخالها من الإدارة، لا اختبار متصفح مصادق. BI07 التنبؤ ينتظر منهجًا معتمدًا؛ BI04B تحديث مباشر معلق؛ BI05B مؤجلة؛ P09.33D مفتوحة.
 
 ## BI-04B2 — تفاصيل المصروفات من تقريري المالك (2026-12-25 الرياض)
 
