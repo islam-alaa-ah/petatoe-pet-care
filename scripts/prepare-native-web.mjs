@@ -23,6 +23,8 @@ for (const suite of [
   "bi05a-collection-breakdown.mjs",
   "bi04b-monthly-profit.mjs",
   "bi04b2-expense-details.mjs",
+  "bi04b4-expense-import.mjs",
+  "bi04b4-expense-import-ui.mjs",
   "bi06-sales-targets.mjs",
   "bi07-forecast.mjs",
   "bi08-dashboard-integration.mjs",

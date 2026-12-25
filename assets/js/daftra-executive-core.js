@@ -305,7 +305,7 @@
 
  // The display snapshot is deliberately smaller than the source caches.
  // It contains only the fields used by the read-only dashboard, not customer contact data.
- const SNAPSHOT_VERSION=1,SNAPSHOT_MAX_AGE=7*86400000;
+ const SNAPSHOT_VERSION=2,SNAPSHOT_MAX_AGE=7*86400000;
  const pick=(r,keys)=>Object.fromEntries(keys.map(k=>[k,r[k]??null]));
  const scopeSignature=s=>JSON.stringify([s?.mode,[...(s?.representativeIds||[])].sort()]);
  const snapshotKey=(role,scope)=>'bi-executive-display:v'+SNAPSHOT_VERSION+':'+role+':'+scopeSignature(scope);
