@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-FINAL مراجعة برمجية / 18.56.256 قيد النشر / قبول ميداني مفتوح | Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-FINAL مراجعة برمجية / 18.56.256 نشر مؤكد / قبول ميداني مفتوح | Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -30,7 +30,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، systematic-debugging، writing-plans، executing-plans، test-driven-development، requesting-code-review (مراجعة مباشرة؛ لا subagent)، verification-before-completion، finishing-a-development-branch. RED الرسم باسم خاطئ ثم GREEN 18/18 فحصًا باستخدام DOM اصطناعي على مصدر الواجهة، يشمل منع عرض البيانات عند تغيير النطاق/تعطيل المستخدم/سحب الصلاحية. خطة القبول docs/superpowers/plans/2026-12-25-bi-final-acceptance.md. النشر قيد التحقق؛ لا اختبار متصفح مصادق على الإنتاج، ولا قياس فعلي للسرعة. لا إغلاق قبول BI-FINAL حتى تحقق ميداني. BI04B تحديث API مباشر معلق، تغطية المطابقة التاريخية/التحصيل/المرتجع غير مثبتة بالكامل، BI05B مؤجلة، P09.33D مفتوحة.
+- استدعاء using-superpowers، systematic-debugging، writing-plans، executing-plans، test-driven-development، requesting-code-review (مراجعة مباشرة؛ لا subagent)، verification-before-completion، finishing-a-development-branch. RED الرسم باسم خاطئ ثم GREEN 18/18 فحصًا باستخدام DOM اصطناعي على مصدر الواجهة، يشمل منع عرض البيانات عند تغيير النطاق/تعطيل المستخدم/سحب الصلاحية. خطة القبول docs/superpowers/plans/2026-12-25-bi-final-acceptance.md. PR #79 commit e2b70c088ec52a343151244f6824f0c72b911a7a؛ إعادة تشغيل Regression 231/231 وإجمالي 249/249 على مصدر الفرع، syntax وrelease consistency PASS؛ مراجعة 9 ملفات دون SQL أو V83؛ فحوص build/deploy/report-build-status/Cloudflare Pages 4/4 success. فحص viewer فعلي بالمحاكاة SQL: 0 صف مصروفات/تفاصيل؛ المستهدفات 0 صف في الإنتاج أصلًا (اختبار منع الكتابة السابق قائم). فحص المطابقة الفعلي تحت authenticated/admin: 1362 سجل 2025 و1625 سجل 2026 (ليس نفس تعداد الصادرة)، fullCoverageProven=false وremotePaymentComparisonAvailable=false وremoteReturnComparisonAvailable=false للسنتين؛ آخر قراءة 2026-12-25 22:37 الرياض. آخر 24 ساعة من سجل daftra_read_runs: 38 صفحة full و46 recent جميعها completed/ok، 1858 و15 صفًا مجلوبًا على الترتيب (لا إثبات لتغطية الأرشيف الكامل). صحح استعلام سجل التشغيل لاستخدام started_at بدل created_at غير الموجود؛ لا تغيير DB. لا اختبار متصفح مصادق على الإنتاج، ولا قياس فعلي للسرعة. لا إغلاق قبول BI-FINAL حتى تحقق ميداني. BI04B تحديث API مباشر معلق، تغطية المطابقة التاريخية/التحصيل/المرتجع غير مثبتة بالكامل، BI05B مؤجلة، P09.33D مفتوحة.
 
 ## BI-08 — دمج وتحسين لوحة الإدارة التنفيذية (2026-12-25 الرياض)
 
