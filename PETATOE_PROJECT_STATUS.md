@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-07 التوقعات / 18.56.254 قيد النشر | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-07 التوقعات / 18.56.254 نشر مؤكد | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -29,7 +29,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول)، requesting-code-review (مراجعة مباشرة، لا subagent)، verification-before-completion، finishing-a-development-branch. RED غياب backtestForecast ثم GREEN 35/35 اختبارًا معزولًا. خطة docs/superpowers/plans/2026-12-25-bi07-forecast.md، الاختبار مضاف لبوابة البناء. الإصدار 18.56.254/build185854 قيد التحقق؛ اختبار متصفح مصادق غير متاح. BI08 دمج وتحسين اللوحة الموجودة، لا لوحة جديدة؛ BI-FINAL قبول ميداني؛ BI04B تحديث API مباشر معلق، BI05B مؤجلة، P09.33D مفتوحة.
+- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول)، requesting-code-review (مراجعة مباشرة، لا subagent)، verification-before-completion، finishing-a-development-branch. RED غياب backtestForecast ثم GREEN 35/35 اختبارًا معزولًا. خطة docs/superpowers/plans/2026-12-25-bi07-forecast.md، الاختبار مضاف لبوابة البناء. PR #75 commit a03fcddadde241a926114a130233c49254c7159b؛ 153/153 Regression وإجمالي 188/188 اختبارًا منطقيًا على مصدر الفرع؛ syntax وrelease consistency PASS؛ مراجعة فرق 10 ملفات دون تغيير SQL أو V83؛ تحقق build/deploy/report-build-status/Cloudflare Pages 4/4 success للإصدار 18.56.254/build185854. تجربة النموذج على تجميع SQL فعلي 12 شهرًا: 1638 سجلًا و1638 معرفًا مميزًا، صفر تصنيف مبيعات غير محسوم وصفر أساس ربح غير صالح وفق شروط الفحص. ديسمبر مبيعات 73776.43، مصروفات 45258.86، ربح تقديري 20897.43؛ يناير 2027 مبيعات 63004.21، مصروفات 44604.89، ربح تقديري 11235.81؛ WAPE المبيعات 7.79% و10.19% والمصروفات 24.38% و27.40%. تنبيه نوفمبر نمو المصروفات 35.44% مقابل الإيراد التشغيلي 5.51% وتراجع الهامش 15.12 نقطة مئوية. تجربة تجميعية وليست تشغيلًا من متصفح مصادق؛ اختبار المتصفح غير متاح. BI08 دمج وتحسين اللوحة الموجودة، لا لوحة جديدة؛ BI-FINAL قبول ميداني؛ BI04B تحديث API مباشر معلق، BI05B مؤجلة، P09.33D مفتوحة.
 
 ## BI-06 — إعداد مستهدفات المبيعات وقياس الإنجاز (2026-12-25 الرياض)
 
