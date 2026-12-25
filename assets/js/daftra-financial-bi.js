@@ -61,5 +61,39 @@
   return {priorKey:monthKey(py,pm),current:a.expenses,prior:b.expenses,delta,percent:b.expenses>0?100*delta/b.expenses:null};
  }
 
- root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years,expenseReport,expenseMovement});
+ // Expense detail evidence is supplemental to a matched trusted accrual snapshot.
+ const validArray=v=>Array.isArray(v)&&v.length===13&&v.every(money);
+ const validLabel=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=250;
+ const close=(arr,target,tolerance)=>{const delta=arr.reduce((s,n)=>s+BigInt(n),0n)-BigInt(target);return delta<=BigInt(tolerance)&&delta>=-BigInt(tolerance);};
+ function validateExpenseDetail(d,base){
+  try{
+   if(!validate(base)||!d||d.period_year!==base.period_year||d.matched_through!==base.period_through||typeof d.imported_at!=='string'||!Number.isFinite(Date.parse(d.imported_at))||!/^[a-f0-9]{64}$/.test(d.source_sha256))return null;
+   const p=d.payload,last=base.payload.months.length;
+   if(!p||p.version!==1||p.source!=='DAFTRA_ACCRUAL_XLS_V1'||!validArray(p.values)||p.values[12]!==base.payload.total.expenses||!p.values.slice(0,12).every((v,i)=>v===(base.payload.months[i]?.expenses??0))||!Array.isArray(p.groups)||!p.groups.length||p.groups.length>32)return null;
+   const keys=new Set(),groupNames=new Set();let count=0;
+   const valuesOk=r=>validArray(r.values)&&r.values.slice(last,12).every(v=>v===0)&&close(r.values.slice(0,12),r.values[12],12);
+   for(const g of p.groups){
+    if(!validLabel(g.key)||keys.has(g.key)||!validLabel(g.name)||groupNames.has(g.name)||!valuesOk(g)||!Array.isArray(g.accounts)||!g.accounts.length||g.accounts.length>200)return null;
+    keys.add(g.key);groupNames.add(g.name);const ids=new Set(),names=new Set();count+=g.accounts.length;
+    if(count>500)return null;
+    for(const a of g.accounts){if(!validLabel(a.key)||ids.has(a.key)||!validLabel(a.name)||names.has(a.name)||!valuesOk(a))return null;ids.add(a.key);names.add(a.name);}
+    for(let i=0;i<13;i++)if(!close(g.accounts.map(a=>a.values[i]),g.values[i],g.accounts.length))return null;
+   }
+   for(let i=0;i<13;i++)if(!close(p.groups.map(g=>g.values[i]),p.values[i],p.groups.length))return null;
+   return d;
+  }catch{return null;}
+ }
+ function expenseDetailReport(details,baseRows,year,month=0){
+  if(!Array.isArray(details)||!Array.isArray(baseRows)||!baseRows.every(validate)||new Set(baseRows.map(r=>r.period_year)).size!==baseRows.length||new Set(details.map(r=>r?.period_year)).size!==details.length)return null;
+  const base=baseRows.find(r=>r.period_year===year),cur=validateExpenseDetail(details.find(r=>r.period_year===year),base);
+  if(!cur||!select(base,month))return null;
+  const prevBase=baseRows.find(r=>r.period_year===year-1),prev=validateExpenseDetail(details.find(r=>r.period_year===year-1),prevBase);
+  const months=prev?expenseReport(baseRows,year,month).monthly.filter(m=>m.prior!==null).map(m=>m.month):[];
+  const ix=month===0?12:month-1,sum=(r)=>months.reduce((n,m)=>n+r.values[m-1],0);
+  const item=(r,prior)=>{const currentComparable=months.length&&prior?sum(r):null,priorComparable=months.length&&prior?sum(prior):null;return {key:r.key,name:r.name,amount:r.values[ix],currentComparable,priorComparable,delta:currentComparable===null?null:currentComparable-priorComparable};};
+  const groups=cur.payload.groups.map(g=>{const pg=prev?.payload.groups.find(x=>x.name===g.name);const accounts=g.accounts.map(a=>item(a,pg?.accounts.find(x=>x.name===a.name)));return {...item(g,pg),accounts,rounding:g.values[ix]-accounts.reduce((n,a)=>n+a.amount,0)};});
+  return {year,month,through:cur.matched_through,importedAt:cur.imported_at,sourceTotal:cur.payload.values[ix],groups,comparisonMonths:months,rounding:cur.payload.values[ix]-groups.reduce((n,g)=>n+g.amount,0)};
+ }
+
+ root.PetatoeFinancialBI=Object.freeze({KEYS,validate,select,years,expenseReport,expenseMovement,validateExpenseDetail,expenseDetailReport});
 })(typeof window==='object'?window:globalThis);
