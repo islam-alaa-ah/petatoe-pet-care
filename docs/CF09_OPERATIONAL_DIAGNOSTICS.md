@@ -1,0 +1,7 @@
+# CF09 — operational diagnostics and regression
+
+Run tests/cf09_scope_boundary.sql as owner in a separate session. It rolls back, uses actual active users and up to six visits, and outputs only aggregate pass/deny counts; no financial writes. Not exhaustive coverage. Preserve V86 and the original private function bodies. For field acceptance, verify permitted roles in the actual browser and ordinary receipt/return/contract flows, without creating test invoices in production.
+
+Observed: 2313 postgres messages in prior 24h, four timeouts at Dec 25 18:12 UTC, correlated with two request-list and two visit-list GET failures on iPhone. Two earlier P0928_COLLECTION_TOTAL_HOLD entries. Do not equate log-message counts with request counts. Correlate PostgREST endpoint/status and postgres 57014, role, screen, page size, time zone and deployed build. Redact PII, keys, tokens and URL identifiers. Reproduce using same role, bounded timeout, read-only transaction, compare visible row sets and query plans. Do not disable RLS, increase global timeout, or retry blindly. Optimize only after a reproduced cause and equivalence checks. No monitoring schedule or billing change.
+
+Run authorized workspace_delta_manifest_p0924b(kind,null) for schedule, execution, exceptions, salesInvoices; verify digests. Inspect recent postgres timeout and Edge stage error counts. Check daftra-execution version/ACTIVE/JWT. For failed allowed reads, diagnose exact scope and forward-fix; do not reopen unguarded access or mutate financial state.
