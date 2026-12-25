@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-25 الرياض | BI-08 دمج اللوحة / 18.56.255 قيد النشر | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
+آخر تحديث: 2026-12-25 الرياض | BI-08 دمج اللوحة / 18.56.255 نشر مؤكد | BI05B مؤجلة / Superpowers إلزامي / P09.33D مفتوحة / V83
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -30,7 +30,7 @@
 
 ### Superpowers Execution Report
 
-- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول)، requesting-code-review (مراجعة مباشرة دون subagent)، verification-before-completion، finishing-a-development-branch. RED غياب createDashboardMemo ثم GREEN 43/43 اختبارًا معزولًا؛ خطة docs/superpowers/plans/2026-12-25-bi08-dashboard-integration.md، الاختبار ضمن بوابة البناء. النشر قيد التحقق؛ اختبار المتصفح المصادق/سطح المكتب والجوال غير متاح؛ BI-FINAL قبول ميداني ومراجعة شاملة، BI04B تحديث API مباشر معلق، BI05B مؤجلة، P09.33D مفتوحة.
+- استدعاء using-superpowers، brainstorming، writing-plans، executing-plans، test-driven-development، using-git-worktrees (فرع GitHub معزول)، requesting-code-review (مراجعة مباشرة دون subagent)، verification-before-completion، finishing-a-development-branch. RED غياب createDashboardMemo ثم GREEN 43/43 اختبارًا معزولًا؛ خطة docs/superpowers/plans/2026-12-25-bi08-dashboard-integration.md، الاختبار ضمن بوابة البناء. PR #77 commit 7e544847ecfe85b01f26bf0cfec0999767dfc3f3؛ Regression 188/188 وإجمالي 231/231 اختبارًا منطقيًا، 8/8 فحوص تكامل نصية إضافية، syntax وrelease consistency PASS، مراجعة فرق 11 ملفًا دون SQL أو V83. فحوص build/deploy/report-build-status/Cloudflare Pages 4/4 success للإصدار 18.56.255/build185855. تعذر رفع الدفعة في المحاولة الأولى؛ تأكد ثبات main ثم أعيد رفع الملفات على مراحل إلى شجرة معزولة واحدة قبل الدمج، دون نشر جزئي. لا قياس فعلي لزمن تحميل الشبكة. اختبار المتصفح المصادق/سطح المكتب والجوال غير متاح؛ BI-FINAL قبول ميداني ومراجعة شاملة، BI04B تحديث API مباشر معلق، BI05B مؤجلة، P09.33D مفتوحة.
 
 ## BI-07 — التوقعات والتحليل المبكر (2026-12-25 الرياض)
 
