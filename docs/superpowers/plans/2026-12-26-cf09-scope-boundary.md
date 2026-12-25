@@ -1,0 +1,3 @@
+# CF09 scope boundary
+
+Preserve raw financial and quantity functions unchanged behind a private schema. Expose invoker wrappers; postgres/service_role internal calls retain original output; direct authenticated calls go through definer guards with active profile, permitted screens, request and visit assignment scope. Raw authenticated grants revoked. No change to tables, amount calculations, Daftra execution or caller source. Test rollback owner/admin equality, five direct denials, raw ACL, then verify all active role/visible samples and affected manifests before deployment. Review group authorization and legacy trigger paths. Never use real invoice creation as a test.

@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-26 الرياض | P09.33D قبول ميداني 3/3 للحالات الأخيرة / Edge V86 ACTIVE / 18.56.258 / BI04B3 HTTP401 / Superpowers
+آخر تحديث: 2026-12-26 الرياض | CF09A/B SQL مطبق / 18.56.258 / V86 ACTIVE / قبول ميداني وأداء مفتوح / Superpowers
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -22,6 +22,16 @@
 - المهمة الحالية توثيقية فقط: تم الاطلاع على using-superpowers وverification-before-completion وfinishing-a-development-branch، ومراجعة AGENTS.md وسجل المشروع من main عند a9f28ea8b. لا يلزم تطوير وظيفي أو TDD لهذا التغيير النصي، ولا ادعاء مراجعة وكيل مستقل. تم التحقق من حفظ السجل السابق وإضافة التوجيه الدائم فقط.
 - تأكيد خط أساس BI-05A: الإصدار 18.56.250/build 185850، PR #67، commit a9f28ea8b4a26986af8f98348953a409b7cec5b0؛ تحقق حديث من نجاح build/deploy/report-build-status/Cloudflare Pages (4/4). نتائج الدفعة الموثقة سابقًا 61/61 اختبارًا معزولًا؛ لا اختبار متصفح مصادق جديد. المراحل والعوائق السابقة تبقى كما هي. لا تغييرات وظيفية أو قاعدة بيانات أو دفترة، ولا زيادة رقم الإصدار.
 
+
+## CF-09A/B — تحصين قراءة البيانات التشغيلية والمالية (2026-12-26 الرياض)
+
+- خط أساس eb25376192916d2cbb318bf38711af14eb85a922، 18.56.258/build185858، V86 ACTIVE. RED فعلي: viewer لا يرى فاتورة ولا شاشة المبيعات، لكن vehicle_treasury_team_for_invoice يعيد معرف فريق؛ لا مستدعٍ SQL أو catalog، ولا استدعاء في ملفي خزينة السيارات الحاليين أو سجلات PostgREST آخر24h. هجرة 20261225233023_cf09a_retired_treasury_helper_acl: حجب EXECUTE عن authenticated/PUBLIC/anon مع الإبقاء على service_role والمالك، اختبار rollback تطابق digest شاشة الخزينة ثم تحقق بعد التطبيق نفس digest. لا حذف دالة أو سجل.
+- RED فعلي: sales_supervisor لا يرى طلب/زيارة، لكن خمس دوال SECURITY DEFINER تعيد المجموعة والتفاصيل والمال والكمية المتبقية. هجرة 20261225234010_cf09b_appointment_scope_boundary: نقل الأجسام الأصلية إلى petatoe_cf09_private (مطابقة 5/5 لبصمات التعريف قبل النقل)، سحب صلاحية raw من authenticated/anon، الإبقاء على postgres/service_role، واجهات public SECURITY INVOKER بنفس التواقيع، الاستدعاء الداخلي بهوية postgres/service_role يبقى على الأصل، والاستدعاء المباشر يمر بدوال خاصة scoped_ تتحقق من الملف النشط وصلاحيات الشاشات ونطاق الطلب والزيارة ومجموعة الزيارات، بما يوافق قواعد القراءة الحالية؛ التقرير المالي والكميات يتطلبان installationCompletion view. لا تعديل دوال الاستدعاء الداخلية أو قيم الحسابات أو عمليات الفوترة/التحصيل/المرتجعات أو بيانات الأعمال. تحقق عدم وجود dependency/hash guard مباشر على الخمس، 40 تعريفًا مستدعيًا (34 definer و6 invoker) مالكها postgres، مراجعة حدود دخول المستدعين؛ ليست تدقيقًا شاملاً لكل مسار كتابة. لا عمليات مالية pending وقت التطبيق، NOTIFY schema reload. لا نشر Edge/UI جديد.
+- الاختبارات: rollback الأول 5/5 رفض supervisor، تطابق owner/admin؛ مصفوفة 10 مستخدمين × عينتين فعليتين × 5 دوال = 100/100، 52 قراءة مطابقة و48 رفضًا صحيحًا، completion manifest مطابق قبل/بعد؛ service_role مطابق، ملف غير موجود ونداء scoped مباشر مرفوضان، زيارة غير مطابقة مرفوضة، صفر منح anon للخاص. بعد التطبيق ACL مطابق و5/5 original source hashes، مصفوفة مستقلة 100/100 (52 مطابقة و48 رفضًا) على 10 مستخدمين. manifest schedule/execution/exceptions/salesInvoices 4/4 رجعت digests تحت مهلة 8s؛ V86 ACTIVE verify_jwt=true. لا HTTP JWT فعلي أو اختبار إنشاء/مرتجع، لا ادعاء إغلاق أمان شامل. أخطاء في استعلامات الاختبار (اسم enum، alias day، تعارض متغير record) صُححت، لم تؤثر في الإنتاج. لا تغيير مالي. اختبار قابل لإعادة التشغيل tests/cf09_scope_boundary.sql.
+- سجل الأداء: 2313 رسالة postgres آخر24h؛ 4 timeouts بتاريخ 25 ديسمبر 18:12 UTC مرتبطة بقائمتَي installation_requests وinstallation_execution_visits (iPhone، limit500)، وحالتا P0928_COLLECTION_TOTAL_HOLD السابقتان. دليل التشخيص docs/CF09_OPERATIONAL_DIAGNOSTICS.md؛ لا تغيير أداء تخميني أو جدولة مراقبة. يتبقى إعادة إنتاج البطء من الدور الفعلي ومراجعة query plan، مراجعة بقية RPCs، اختبار المتصفح وكتابة العمليات. BI04B3 HTTP401/قبول BI-FINAL والعقود/المرتجعات تبقى مفتوحة.
+
+### Superpowers Execution Report
+- using-superpowers، systematic-debugging، writing-plans، test-driven-development، requesting-code-review (مراجعة مباشرة؛ لا وكيل مستقل)، verification-before-completion، finishing-a-development-branch؛ RED موثق أعلاه ثم GREEN rollback وبعد التطبيق. خطة docs/superpowers/plans/2026-12-26-cf09-scope-boundary.md؛ التعديلات migrations فقط + اختبار قراءة وتوثيق؛ لا تغيير إصدار أو نشر Edge. PR/فحوص النشر تُتحقق بعد الدمج. CF09A/B مطبقة ومتحقق منها عبر SQL؛ CF09 الأوسع مفتوحة للقبول الميداني والأداء.
 
 ## P09.33D — تحقق ميداني للحالات الثلاث واستئناف التطوير (2026-12-26 الرياض)
 
