@@ -1,15 +1,15 @@
 {
-  "version": "18.56.254",
-  "build": 185854,
+  "version": "18.56.255",
+  "build": 185855,
   "forceUpdate": false,
   "releaseDate": "2026-12-25",
-  "title": "التوقعات والتحليل المبكر",
-  "titleEn": "Forecasts and early insights",
+  "title": "تنظيم لوحة القيادة التنفيذية",
+  "titleEn": "Executive dashboard integration",
   "notes": [
-    "توقعات إحصائية للمبيعات والمصروفات والربحية مع اختبار رجعي وتنبيه تراجع الهامش."
+    "مؤشرات المبيعات أولًا وتنقل بين التقارير وإعادة استخدام الحسابات لنفس النسخة والفترة."
   ],
   "notesEn": [
-    "Statistical sales, expense and profitability forecasts with backtesting and margin alert."
+    "Sales-first dashboard, report navigation and snapshot-scoped memoized calculations."
   ],
-  "cacheToken": "petatoe-pwa-18-56-254-bi07"
+  "cacheToken": "petatoe-pwa-18-56-255-bi08"
 }
