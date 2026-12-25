@@ -1,0 +1,25 @@
+import {readFileSync} from 'node:fs';
+const w={};new Function('window',readFileSync(new URL('../assets/js/daftra-financial-bi.js',import.meta.url),'utf8'))(w);
+const test=function test(F){
+ let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('expected '+JSON.stringify(b)+' got '+JSON.stringify(a));n++};
+ const mk=(y,through,values)=>{let months=values.slice(0,Number(through.slice(5,7))).map((expenses,i)=>({key:y+'-'+String(i+1).padStart(2,'0'),income:expenses+100,expenses,profit:100,payments:0}));return {period_year:y,site_id:4481171,branch_id:1,currency:'SAR',source_version:'DAFTRA_ACCRUAL_PAYMENTS_V1',period_from:y+'-01-01',period_through:through,observed_at:'2026-12-25T00:00:00Z',payload:{months,total:{income:values[12]+months.length*100,expenses:values[12],profit:months.length*100,payments:0}}};};
+ const d=(s,values)=>({period_year:s.period_year,matched_through:s.period_through,source_sha256:'a'.repeat(64),imported_at:'2026-12-25T00:00:00Z',payload:{version:1,source:'DAFTRA_ACCRUAL_XLS_V1',values,groups:[{key:'1',name:'Group',values,accounts:[{key:'1',name:'Account',values}]}]}});
+ const x=[...Array(12).fill(100),1200],y=[...Array(11).fill(200),50,2250],a=mk(2025,'2025-12-31',x),b=mk(2026,'2026-12-23',y),da=d(a,x),db=d(b,y);
+ const clone=v=>JSON.parse(JSON.stringify(v));
+ eq(!!F.validateExpenseDetail(db,b),true);eq(F.validateExpenseDetail({...db,matched_through:'2026-12-24'},b),null);eq(F.validateExpenseDetail({...db,payload:{...db.payload,values:[...x]}},b),null);
+ let bad=clone(db);bad.payload.groups[0].accounts[0].values[0]+=10;eq(F.validateExpenseDetail(bad,b),null);
+ bad=clone(db);bad.payload.groups[0].accounts.push(bad.payload.groups[0].accounts[0]);eq(F.validateExpenseDetail(bad,b),null);
+ bad=clone(db);bad.payload.groups[0].values[12]+=50;eq(F.validateExpenseDetail(bad,b),null);
+ bad=clone(db);bad.payload.groups[0].accounts[0].values[12]-=1;eq(!!F.validateExpenseDetail(bad,b),true);
+ eq(F.expenseDetailReport([da,bad],[a,b],2026).groups[0].rounding,1);
+ let v=F.expenseDetailReport([da,db],[a,b],2026);eq(v.sourceTotal,2250);eq(v.comparisonMonths.length,11);eq(v.groups[0].accounts[0].currentComparable,2200);eq(v.groups[0].accounts[0].priorComparable,1100);eq(v.groups[0].accounts[0].delta,1100);eq(v.groups[0].accounts[0].amount,2250);
+ eq(F.expenseDetailReport([da,db],[a,b],2026,12).comparisonMonths.length,0);
+ eq(F.expenseDetailReport([da,db],[a,b],2026,1).groups[0].accounts[0].delta,100);
+ eq(F.expenseDetailReport([db],[a,b],2026).groups[0].accounts[0].priorComparable,null);
+ eq(F.expenseDetailReport([da,db,db],[a,b],2026),null);
+ eq(F.expenseDetailReport([da,db],[a,{...b,period_through:'2026-12-24'}],2026),null);
+ bad=clone(da);bad.payload.groups[0].accounts[0].name='Other';eq(F.expenseDetailReport([bad,db],[a,b],2026).groups[0].accounts[0].priorComparable,null);
+ bad=clone(db);bad.payload.groups[0].accounts[0].name='';eq(F.validateExpenseDetail(bad,b),null);
+ const neg=[-100,...Array(11).fill(0),-100],c=mk(2024,'2024-12-31',neg);eq(F.expenseDetailReport([d(c,neg)],[c],2024,1).sourceTotal,-100);return n;
+};
+console.log('BI04B2_DETAILS_PASS '+test(w.PetatoeFinancialBI));
