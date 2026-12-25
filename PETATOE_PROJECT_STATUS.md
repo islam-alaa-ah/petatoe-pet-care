@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-26 الرياض | CF09A/B SQL مطبق / 18.56.258 / V86 ACTIVE / قبول ميداني وأداء مفتوح / Superpowers
+آخر تحديث: 2026-12-26 الرياض | CF09A/B مطبق ومتحقق SQL / نشر 4/4 / 18.56.258 / V86 ACTIVE / الأداء والقبول الميداني مفتوحان / Superpowers
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -31,7 +31,7 @@
 - سجل الأداء: 2313 رسالة postgres آخر24h؛ 4 timeouts بتاريخ 25 ديسمبر 18:12 UTC مرتبطة بقائمتَي installation_requests وinstallation_execution_visits (iPhone، limit500)، وحالتا P0928_COLLECTION_TOTAL_HOLD السابقتان. دليل التشخيص docs/CF09_OPERATIONAL_DIAGNOSTICS.md؛ لا تغيير أداء تخميني أو جدولة مراقبة. يتبقى إعادة إنتاج البطء من الدور الفعلي ومراجعة query plan، مراجعة بقية RPCs، اختبار المتصفح وكتابة العمليات. BI04B3 HTTP401/قبول BI-FINAL والعقود/المرتجعات تبقى مفتوحة.
 
 ### Superpowers Execution Report
-- using-superpowers، systematic-debugging، writing-plans، test-driven-development، requesting-code-review (مراجعة مباشرة؛ لا وكيل مستقل)، verification-before-completion، finishing-a-development-branch؛ RED موثق أعلاه ثم GREEN rollback وبعد التطبيق. خطة docs/superpowers/plans/2026-12-26-cf09-scope-boundary.md؛ التعديلات migrations فقط + اختبار قراءة وتوثيق؛ لا تغيير إصدار أو نشر Edge. PR/فحوص النشر تُتحقق بعد الدمج. CF09A/B مطبقة ومتحقق منها عبر SQL؛ CF09 الأوسع مفتوحة للقبول الميداني والأداء.
+- using-superpowers، systematic-debugging، writing-plans، test-driven-development، requesting-code-review (مراجعة مباشرة؛ لا وكيل مستقل)، verification-before-completion، finishing-a-development-branch؛ RED موثق أعلاه ثم GREEN rollback وبعد التطبيق. خطة docs/superpowers/plans/2026-12-26-cf09-scope-boundary.md؛ التعديلات migrations فقط + اختبار قراءة وتوثيق؛ لا تغيير إصدار أو نشر Edge. PR #91 commit cd2437c5e8773b57a031e63f5ce7555953d9745a دُمج؛ تحقق build/deploy/report-build-status/Cloudflare Pages 4/4 success. قراءة pg_stat_statements: أعلى 12 شكل استعلام PostgREST مرتبط بالمواعيد/الزيارات، أقصى زمن 7985.4ms، وأحد أشكال طلبات المواعيد متوسط 5562.8ms عبر 2969 استدعاءً ناجحًا؛ إحصاءات تراكمية لا تمثل نافذة آخر24h ولا إثبات السبب أو الدور. لا تغيير RLS أو timeout للأداء قبل إعادة إنتاج وتحليل الخطة. CF09A/B مطبقة ومتحقق منها عبر SQL؛ CF09 الأوسع مفتوحة للقبول الميداني والأداء.
 
 ## P09.33D — تحقق ميداني للحالات الثلاث واستئناف التطوير (2026-12-26 الرياض)
 
