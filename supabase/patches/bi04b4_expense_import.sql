@@ -6,7 +6,8 @@ CREATE TABLE public.daftra_bi_expense_imports (
  source_sha256 text NOT NULL CHECK(source_sha256 ~ '^[a-f0-9]{64}$'),
  imported_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  imported_by uuid NOT NULL,
- payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object' AND octet_length(payload::text)<=262144)
+ payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object' AND octet_length(payload::text)<=262144),
+ UNIQUE(period_year,imported_at)
 );
 CREATE INDEX daftra_bi_expense_imports_latest ON public.daftra_bi_expense_imports(period_year,period_through DESC,imported_at DESC,id DESC);
 ALTER TABLE public.daftra_bi_expense_imports ENABLE ROW LEVEL SECURITY;
@@ -46,7 +47,7 @@ CREATE FUNCTION petatoe_bi_private.expense_values_bi04b4(v jsonb,last_month inte
  SELECT array_agg(value::text::bigint ORDER BY ordinality) INTO a FROM jsonb_array_elements(v) WITH ORDINALITY;
  IF EXISTS(SELECT 1 FROM generate_series(last_month+1,12) i WHERE a[i]<>0) THEN RAISE EXCEPTION 'BI_IMPORT_COVERAGE' USING ERRCODE='22023'; END IF;
  SELECT sum(a[i]) INTO total FROM generate_series(1,12) i;
- IF abs(total-a[13])>12 THEN RAISE EXCEPTION 'BI_IMPORT_ROUNDING' USING ERRCODE='22023'; END IF;
+ IF abs(total-a[13])>last_month THEN RAISE EXCEPTION 'BI_IMPORT_ROUNDING' USING ERRCODE='22023'; END IF;
  RETURN a;
  END $f$;
 REVOKE ALL ON FUNCTION petatoe_bi_private.expense_values_bi04b4(jsonb,integer) FROM PUBLIC,anon,authenticated,service_role;

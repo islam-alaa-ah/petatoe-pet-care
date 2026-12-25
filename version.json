@@ -1,15 +1,15 @@
 {
-  "version": "18.56.256",
-  "build": 185856,
+  "version": "18.56.257",
+  "build": 185857,
   "forceUpdate": false,
-  "releaseDate": "2026-12-25",
-  "title": "مراجعة تكامل لوحة القيادة",
-  "titleEn": "Dashboard integration verification",
+  "releaseDate": "2026-12-26",
+  "title": "استيراد المصروفات من دفترة",
+  "titleEn": "Manual Daftra expense import",
   "notes": [
-    "فصل تحكم الرسوم وتوضيح مصادر المصروفات وحدود المقارنة والمطابقة."
+    "استيراد تقرير الاستحقاق الشهري مع المعاينة وتأكيد التغطية وعزل التحصيل."
   ],
   "notesEn": [
-    "Independent charts, clearer expense provenance and reconciliation coverage."
+    "Monthly accrual expense import with preview, coverage confirmation and payment isolation."
   ],
-  "cacheToken": "petatoe-pwa-18-56-256-bifinal"
+  "cacheToken": "petatoe-pwa-18-56-257-bi04b4"
 }
