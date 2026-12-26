@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {unitMatchesPlan} from '../supabase/functions/daftra-execution/multi-service-v2.mjs';
+const line={productId:"275",stock:true,expectedType:"1",approvedUnitBasis:{templateId:1,baseFactor:1,retailFactorId:0,buyFactorId:0,priceBasis:"crm_quantity_one_base_pack_gross_price_from_appointment",factors:[{id:0,name:"عبوه",factor:1},{id:1,name:"شده",factor:12},{id:2,name:"كرتونة",factor:144}]}};
+const row={unit_factor:null,unit_factor_id:null,unit_name:"عبوه",unit_small_name:"عبوه"};
+let count=0;const check=(got,want,label)=>{assert.equal(got,want,label);count++};
+check(unitMatchesPlan(row,line),true,"implicit verified base pack");
+check(unitMatchesPlan({...row,unit_factor:1,unit_factor_id:0},line),true,"explicit base pack unchanged");
+for(const x of [{...row,unit_name:"شده"},{...row,unit_small_name:"كرتونة"},{...row,unit_factor:12,unit_factor_id:1},{...row,unit_factor:1},{...row,unit_factor_id:0},{...row,unit_name:null},{...row,unit_small_name:null},{unit_name:"عبوه",unit_small_name:"عبوه",unit_factor:null},{unit_name:"عبوه",unit_small_name:"عبوه",unit_factor_id:null}])check(unitMatchesPlan(x,line),false,"invalid or incomplete unit");
+for(const b of [{...line.approvedUnitBasis,templateId:2},{...line.approvedUnitBasis,buyFactorId:1},{...line.approvedUnitBasis,retailFactorId:1},{...line.approvedUnitBasis,baseFactor:12},{...line.approvedUnitBasis,factors:[]},{...line.approvedUnitBasis,factors:[...line.approvedUnitBasis.factors,{id:0,name:"عبوه",factor:1}]},{...line.approvedUnitBasis,factors:[...line.approvedUnitBasis.factors,{id:3,name:"عبوه",factor:12}]}])check(unitMatchesPlan(row,{...line,approvedUnitBasis:b}),false,"invalid unit mapping");
+check(unitMatchesPlan(row,{...line,productId:"999"}),false,"unapproved product");
+check(unitMatchesPlan({unit_factor:null,unit_factor_id:null},{approvedUnitBasis:null}),true,"non-unit legacy unchanged");
+check(unitMatchesPlan({unit_factor:1,unit_factor_id:0},{approvedUnitBasis:null}),false,"unexpected explicit unit remains rejected");
+console.log('P0933D_IMPLICIT_BASE_PACK_PASS '+count);

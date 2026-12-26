@@ -43,5 +43,12 @@ export function verifyMultiJournals(plan,exp,ij,pj){if(!isMultiServiceV2(plan)||
 export function unitMatchesPlan(row,line){
  if(!row||!Object.hasOwn(row,"unit_factor")||!Object.hasOwn(row,"unit_factor_id"))return false;
  if(line?.approvedUnitBasis==null)return row.unit_factor===null&&row.unit_factor_id===null;
- return ["189","270","275"].includes(String(line.productId))&&line.approvedUnitBasis.templateId===1&&line.approvedUnitBasis.baseFactor===1&&line.approvedUnitBasis.retailFactorId===0&&row.unit_factor!==null&&row.unit_factor_id!==null&&String(row.unit_factor_id)==="0"&&Number(row.unit_factor)===1;
+ const b=line.approvedUnitBasis;
+ if(!["189","270","275"].includes(String(line.productId))||b.templateId!==1||b.baseFactor!==1||b.retailFactorId!==0)return false;
+ if(row.unit_factor!==null&&row.unit_factor_id!==null)return String(row.unit_factor_id)==="0"&&Number(row.unit_factor)===1;
+ // Daftra serializes an implicit base pack with both factors null but explicit unit names.
+ // Only accept the unique approved base factor, never a missing field or a partial factor.
+ if(row.unit_factor!==null||row.unit_factor_id!==null||b.buyFactorId!==0||b.priceBasis!=="crm_quantity_one_base_pack_gross_price_from_appointment"||!Array.isArray(b.factors))return false;
+ const base=b.factors.filter(x=>x.id===0&&x.factor===1&&typeof x.name==="string"&&x.name.length>0);
+ return base.length===1&&b.factors.filter(x=>x.id===0).length===1&&b.factors.filter(x=>x.name===base[0].name).length===1&&row.unit_name===base[0].name&&row.unit_small_name===base[0].name;
 }
