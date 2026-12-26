@@ -1,5 +1,5 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-26 الرياض | P09.33D تصحيح قراءة وحدة العبوة / قبول ميداني مفتوح / CF09A/B محفوظ / Superpowers
+آخر تحديث: 2026-12-26 الرياض | P09.33D تصحيح قراءة وحدة العبوة / V87 ACTIVE / 18.56.258 / قبول ميداني مفتوح / CF09A/B محفوظ / Superpowers
 
 ## منهج العمل الهندسي المعتمد — AGENTS.md
 
@@ -26,7 +26,7 @@
 ## P09.33D — استرداد فاتورة الصنف بوحدة العبوة الضمنية (2026-12-26 الرياض)
 
 - INS-2026-000834: الفاتورة موجودة في دفترة 101870 remote 1883، فرع 1، إجمالي ومدفوع 252.00 SAR، Valid، مرجع مطابق، دفعة 1879 بمبلغ 252.00 مطابقة للخطة. محليًا awaiting_issue، ledger sent_unknown، صفر فاتورة محلية عند الفحص. issue_progress: issue/resume stage 3 DOCUMENT_READBACK_HOLD. لا إعادة إرسال. السبب المثبت: الصنف 275 يعيد unit_factor=null وunit_factor_id=null مع unit_name=unit_small_name=عبوه؛ قراءة المنتج تؤكد factor id0=1، الشدة12 والكرتونة144. الشرط السابق يرفض التمثيل الضمني للعبوة. تصحيح multi-service-v2.mjs يقبل فقط تمثيل العبوة الضمني عند تطابق الاسمين حرفيًا مع عامل أساس فريد معتمد ضمن خريطة الصنف (189/270/275)، ويشترط وجود الحقلين وقيمتهما null معًا؛ يحافظ على شرط المعامل الصريح السابق، لا تعديل أسعار/ضرائب/وحدات كتالوج أو بيانات محلية/دفترة. بقية المطابقة والقيود وإثبات الحسابات والهوية والـidempotency تبقى دون تغيير.
-- Superpowers Execution Report: using-superpowers، systematic-debugging، test-driven-development، requesting-code-review (مراجعة مباشرة، لا وكيل مستقل)، verification-before-completion. قراءة حالة المشروع وAGENTS.md من main cfe4435f75a713891eaf2982218ad2a732c1133b؛ إعادة إنتاج RED باستخدام المستند الفعلي وشرط الوحدة، GREEN 21/21 فحص معزول ببيئة JS، وتحقق verifyCollectionDocuments باستخدام خطة الإنتاج ومحتوى الفاتورة والدفعة المقروءتين: رفض قبل/قبول بعد. لا ادعاء تحقق القيود أو الاسترداد الفعلي. لا بيانات شخصية في fixture. tests/p0933d_implicit_base_pack.mjs. لا تغيير SQL أو UI. Edge V86 قبل النشر، النشر والقبول الميداني مفتوحان.
+- Superpowers Execution Report: using-superpowers، systematic-debugging، test-driven-development، requesting-code-review (مراجعة مباشرة، لا وكيل مستقل)، verification-before-completion. قراءة حالة المشروع وAGENTS.md من main cfe4435f75a713891eaf2982218ad2a732c1133b؛ إعادة إنتاج RED باستخدام المستند الفعلي وشرط الوحدة، GREEN 21/21 فحص معزول ببيئة JS، وتحقق verifyCollectionDocuments باستخدام خطة الإنتاج ومحتوى الفاتورة والدفعة المقروءتين: رفض قبل/قبول بعد. لا ادعاء تحقق القيود أو الاسترداد الفعلي. لا بيانات شخصية في fixture. tests/p0933d_implicit_base_pack.mjs. لا تغيير SQL أو UI. Edge V87 ACTIVE verify_jwt=true، 51 ملفًا، الملف المعدل مطابق لـmain. PR #93 commit cec18cbf2c81791430b6a65c030bcc78520ae10e دُمج، build/deploy/report-build-status/Cloudflare Pages 4/4 success. إعادة قراءة SQL بعد النشر: awaiting_issue/sent_unknown وصفر فاتورة محلية، 252.00 محفوظ. القبول الفعلي مفتوح: استرداد من شاشة إنشاء فواتير دفترة دون إعادة إرسال؛ يجب تحقق المستند والقيود والربط الفعلي. لم تُنفذ عملية استرداد مصادقة أو تغيير صفوف مالية عبر الأدوات.
 
 ## CF-09A/B — تحصين قراءة البيانات التشغيلية والمالية (2026-12-26 الرياض)
 
