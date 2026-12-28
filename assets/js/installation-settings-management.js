@@ -59,7 +59,7 @@ function pmStatus(value,type=''){const el=$('pm01Status');if(el){el.textContent=
 function pmLabel(id,ar,en){const e=$(id);if(e)e.textContent=pmText(ar,en)}
 function pmRouteLabel(value){return ({cash:pmText('نقدي','Cash'),card:pmText('بطاقة / شبكة','Card / POS'),bank:pmText('تحويل بنكي','Bank transfer'),unmapped:pmText('يحتاج مراجعة الربط','Mapping review required')})[value]||pmText('غير معروف','Unknown')}
 function pmCloseForm(){pmState.edit=null;const f=$('pm01Form');if(f){f.reset();f.classList.add('hidden');f.setAttribute('aria-hidden','true')}}
-function pmReset(){pmState.seq++;pmState.actor='';pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmState.busy=false;pmCloseForm();pmRender()}
+function pmReset(){pmState.seq++;pmState.actor='';pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmState.busy=false;pmCloseForm();if($('pm01Save'))$('pm01Save').disabled=false;if($('pm01Cancel'))$('pm01Cancel').disabled=false;pmRender()}
 function pmRender(){
   pmLabel('pm01Option','طرق الدفع','Payment methods');pmLabel('pm01Title','طرق الدفع','Payment methods');pmLabel('pm01Hint','إدارة طرق الدفع وتحديد الفئات التي تظهر لها. إيقاف الطريقة لا يحذف السجلات السابقة.','Manage payment methods and their visibility. Disabling a method does not delete historical records.');
   pmLabel('pm01Add','إضافة طريقة دفع','Add payment method');pmLabel('pm01ArabicLabel','اسم طريقة الدفع بالعربية','Arabic name');pmLabel('pm01EnglishLabel','اسم طريقة الدفع بالإنجليزية','English name');pmLabel('pm01RouteLabel','التصنيف المحاسبي','Accounting route');pmLabel('pm01VisibilityLabel','إظهار طريقة الدفع لـ','Show payment method to');pmLabel('pm01RepLabel','المندوب','Representative');pmLabel('pm01DriverLabel','السائق','Driver');pmLabel('pm01GroomerLabel','الجرومر','Groomer');pmLabel('pm01ActiveLabel','نشطة','Active');pmLabel('pm01Save','حفظ','Save');pmLabel('pm01Cancel','إلغاء','Cancel');
@@ -81,7 +81,7 @@ async function pmLoad(){
     if(seq!==pmState.seq||actor!==pmActor())return;
     if(error)throw error;
     if(!Array.isArray(data?.methods))throw Error('PM01_INVALID_RESPONSE');
-    pmState.rows=data.methods;pmState.canAdd=data.can_add===true;pmState.canEdit=data.can_edit===true;pmRender();pmStatus('');
+    pmState.rows=data.methods;pmState.canAdd=data.can_add===true;pmState.canEdit=data.can_edit===true;pmRender();pmStatus('');return true;
   }catch(e){if(seq===pmState.seq&&actor===pmActor()){pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmCloseForm();pmRender();pmStatus(pmText('تعذر تحميل طرق الدفع.','Unable to load payment methods.'),'error')}}
 }
 function pmOpen(id=''){
@@ -101,7 +101,7 @@ async function pmSave(event){
     const {data,error}=await db().rpc('save_appointment_payment_method_v1',{p_record:record});
     if(actor!==pmActor()||actor!==pmState.actor)return;
     if(error)throw error;if(!data?.id)throw Error('PM01_INVALID_RESPONSE');
-    pmCloseForm();await pmLoad();if(actor===pmActor())pmStatus(pmText('تم حفظ طريقة الدفع.','Payment method saved.'),'success');
+    pmCloseForm();const refreshed=await pmLoad();if(refreshed&&actor===pmActor())pmStatus(pmText('تم حفظ طريقة الدفع.','Payment method saved.'),'success');
   }catch(e){if(actor===pmActor()&&actor===pmState.actor)pmStatus(String(e?.message||'').includes('PM01_STALE_OR_ROUTE_IMMUTABLE')?pmText('تغيرت بيانات الطريقة. أعد تحميلها قبل الحفظ.','The method changed. Reload before saving.'):pmText('تعذر الحفظ. تأكد من الاسم والصلاحيات وعدم التكرار.','Unable to save. Check name, permissions and duplicates.'),'error')}
   finally{if(actor===pmActor()&&actor===pmState.actor){pmState.busy=false;$('pm01Save').disabled=false;$('pm01Cancel').disabled=false;pmRender()}}
 }
