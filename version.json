@@ -1,15 +1,15 @@
 {
-  "version": "18.56.258",
-  "build": 185858,
+  "version": "18.56.259",
+  "build": 185859,
   "forceUpdate": false,
-  "releaseDate": "2026-12-26",
-  "title": "إظهار استيراد المصروفات للإدارة",
-  "titleEn": "Expense import permission fix",
+  "releaseDate": "2026-12-29",
+  "title": "إعداد طرق الدفع — إدارة فقط",
+  "titleEn": "Payment methods — administrative staging",
   "notes": [
-    "إصلاح شرط العرض القديم لإتاحة الاستيراد لمدير النظام دون توسيع صلاحيات المستخدمين الآخرين."
+    "إدارة طرق الدفع وخيارات ظهورها كإعدادات محفوظة. التفعيل في التحصيل والفواتير غير متاح بعد."
   ],
   "notesEn": [
-    "Fix legacy read-only action guard for authorized expense import."
+    "Manage staged payment methods and visibility; operational use remains locked."
   ],
-  "cacheToken": "petatoe-pwa-18-56-258-bi04b4fix"
+  "cacheToken": "petatoe-pwa-18-56-259-pm01admin"
 }

@@ -6,7 +6,7 @@ function currentLang(){return window.PetatoeLocalization?.effectiveLanguage?.()=
 function dateLabel(value){if(!value)return '—';const d=new Date(`${value}T00:00:00`);if(Number.isNaN(d.getTime()))return String(value);const locale=currentLang()==='en'?'en-GB':'ar-SA-u-ca-gregory-nu-latn';return new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',calendar:'gregory',numberingSystem:'latn'}).format(d)}
 const TEAM_ASSIGNMENT_CUTOVER='2026-09-01';
 const SECTION_KEY='kyum-installation-settings-section';
-const VALID_SECTIONS=new Set(['services','teams','neighborhoods','employees','cars','breeds']);
+const VALID_SECTIONS=new Set(['services','teams','neighborhoods','employees','cars','breeds','paymentMethods']);
 let cache={services:[],teams:[],neighborhoods:[],regions:[],cities:[],employees:[],cars:[],breeds:[],teamAssignments:[]};
 
 function db(){if(!window.customerSupabase)throw new Error(tr('appointmentSettings.error.dbNotReady','Supabase connection is not ready.'));return window.customerSupabase}
@@ -50,8 +50,72 @@ function render(){
   const breedBody=$('appointmentBreedsSettingsBody');
   if(breedBody)breedBody.innerHTML=cache.breeds.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(petTypeLabel(r.pet_type))}</td><td>${status(r.is_active!==false,activeLabel(r.is_active!==false))}</td><td>${actionButtons('breed',r,r.is_active!==false)}</td></tr>`).join('')||`<tr><td colspan="4" class="empty-cell">${esc(tr('appointmentSettings.empty.breeds','No breeds.'))}</td></tr>`;
 }
+
+// PM01: administrative staging only; operational use locked.
+const pmText=(ar,en)=>currentLang()==='en'?en:ar;
+let pmState={actor:'',seq:0,rows:[],canAdd:false,canEdit:false,edit:null,busy:false};
+function pmActor(){const s=window.CustomerAuth?.getState?.();return s?.profile?.is_active===true&&s?.profile?.id&&!s?.offline?String(s.profile.id):''}
+function pmStatus(value,type=''){const el=$('pm01Status');if(el){el.textContent=value||'';el.dataset.type=type;el.classList.toggle('hidden',!value)}}
+function pmLabel(id,ar,en){const e=$(id);if(e)e.textContent=pmText(ar,en)}
+function pmRouteLabel(value){return ({cash:pmText('نقدي','Cash'),card:pmText('بطاقة / شبكة','Card / POS'),bank:pmText('تحويل بنكي','Bank transfer'),unmapped:pmText('يحتاج مراجعة الربط','Mapping review required')})[value]||pmText('غير معروف','Unknown')}
+function pmCloseForm(){pmState.edit=null;const f=$('pm01Form');if(f){f.reset();f.classList.add('hidden');f.setAttribute('aria-hidden','true')}}
+function pmReset(){pmState.seq++;pmState.actor='';pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmState.busy=false;pmCloseForm();if($('pm01Save'))$('pm01Save').disabled=false;if($('pm01Cancel'))$('pm01Cancel').disabled=false;pmRender()}
+function pmRender(){
+  pmLabel('pm01Option','طرق الدفع','Payment methods');pmLabel('pm01Title','طرق الدفع','Payment methods');pmLabel('pm01Hint','إدارة وتجهيز طرق الدفع وخيارات الظهور. الإعدادات محفوظة ولم تُفعّل بعد في المواعيد والتحصيل والفوترة.','Configure payment methods and visibility. Saved settings are not yet active in appointments, collections or invoicing.');
+  pmLabel('pm01Add','إضافة طريقة دفع','Add payment method');pmLabel('pm01ArabicLabel','اسم طريقة الدفع بالعربية','Arabic name');pmLabel('pm01EnglishLabel','اسم طريقة الدفع بالإنجليزية','English name');pmLabel('pm01RouteLabel','التصنيف المحاسبي المقترح','Proposed accounting route');pmLabel('pm01VisibilityLabel','إظهار طريقة الدفع لـ','Show payment method to');pmLabel('pm01RepLabel','المندوب','Representative');pmLabel('pm01DriverLabel','السائق','Driver');pmLabel('pm01GroomerLabel','الجرومر','Groomer');pmLabel('pm01ActiveLabel','نشطة عند التفعيل','Active when enabled');pmLabel('pm01Save','حفظ','Save');pmLabel('pm01Cancel','إلغاء','Cancel');
+  for(const o of $('pm01Route')?.options||[])o.textContent=pmRouteLabel(o.value);
+  const add=$('pm01Add');if(add){add.hidden=!pmState.canAdd||pmState.busy;add.classList.toggle('hidden',add.hidden)}
+  const head=$('pm01Head'),body=$('pm01Body');if(!head||!body)return;
+  head.innerHTML=[[pmText('طريقة الدفع','Payment method')],[pmText('التصنيف المقترح','Proposed route')],[pmText('المندوب','Representative')],[pmText('السائق','Driver')],[pmText('الجرومر','Groomer')],[pmText('الحالة','Status')],[pmText('الإجراءات','Actions')]].map(([x])=>'<th>'+esc(x)+'</th>').join('');
+  const mark=(on,label)=>'<input type="checkbox" disabled '+(on?'checked ':'')+'aria-label="'+esc(label)+'">';
+  body.innerHTML=pmState.rows.map(r=>'<tr><td>'+esc(currentLang()==='en'?r.name_en:r.name_ar)+'</td><td>'+esc(pmRouteLabel(r.route_kind))+'</td><td>'+mark(r.show_representative,pmText('المندوب','Representative'))+'</td><td>'+mark(r.show_driver,pmText('السائق','Driver'))+'</td><td>'+mark(r.show_groomer,pmText('الجرومر','Groomer'))+'</td><td>'+esc(r.is_active?pmText('نشطة عند التفعيل','Active when enabled'):pmText('موقوفة عند التفعيل','Inactive when enabled'))+'</td><td>'+(pmState.canEdit?'<button class="secondary-btn" type="button" data-pm01-edit="'+esc(r.id)+'">'+esc(pmText('تعديل','Edit'))+'</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty-cell">'+esc(pmText('لا توجد طرق دفع متاحة.','No payment methods available.'))+'</td></tr>';
+  if(pmState.edit)pmLabel('pm01FormTitle',pmState.edit.id?'تعديل طريقة الدفع':'إضافة طريقة دفع',pmState.edit.id?'Edit payment method':'Add payment method');
+}
+async function pmLoad(){
+  if(!$('appointmentPaymentMethodsPanel'))return;
+  const actor=pmActor();if(!actor){pmReset();pmStatus(pmText('يلزم اتصال معتمد لعرض طرق الدفع.','An authenticated online session is required.'),'error');return}
+  if(pmState.actor!==actor){pmReset();pmState.actor=actor}
+  const seq=++pmState.seq;pmStatus(pmText('جاري تحميل طرق الدفع...','Loading payment methods...'));
+  try{
+    const {data,error}=await db().rpc('appointment_payment_methods_v1',{p_manage:true});
+    if(seq!==pmState.seq||actor!==pmActor())return;
+    if(error)throw error;
+    if(!Array.isArray(data?.methods))throw Error('PM01_INVALID_RESPONSE');
+    pmState.rows=data.methods;pmState.canAdd=data.can_add===true;pmState.canEdit=data.can_edit===true;pmRender();pmStatus('');return true;
+  }catch(e){if(seq===pmState.seq&&actor===pmActor()){pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmCloseForm();pmRender();pmStatus(pmText('تعذر تحميل طرق الدفع.','Unable to load payment methods.'),'error')}}
+}
+function pmOpen(id=''){
+  if(pmState.busy||!pmActor()||pmState.actor!==pmActor()||(id?!pmState.canEdit:!pmState.canAdd))return;
+  const r=id?pmState.rows.find(x=>x.id===id):{id:'',name_ar:'',name_en:'',route_kind:'unmapped',is_active:true,show_representative:false,show_driver:false,show_groomer:false};
+  if(!r)return;
+  pmState.edit={...r};$('pm01Arabic').value=r.name_ar;$('pm01English').value=r.name_en;$('pm01Route').value=r.route_kind;$('pm01Route').disabled=Boolean(id);$('pm01Active').checked=r.is_active===true;$('pm01Representative').checked=r.show_representative===true;$('pm01Driver').checked=r.show_driver===true;$('pm01Groomer').checked=r.show_groomer===true;
+  const f=$('pm01Form');f.classList.remove('hidden');f.setAttribute('aria-hidden','false');pmRender();$('pm01Arabic').focus();
+}
+async function pmSave(event){
+  event.preventDefault();const r=pmState.edit,actor=pmActor();
+  if(pmState.busy||!r||!actor||actor!==pmState.actor||(r.id?!pmState.canEdit:!pmState.canAdd))return;
+  const record={id:r.id,name_ar:$('pm01Arabic').value.trim(),name_en:$('pm01English').value.trim(),route_kind:$('pm01Route').value,is_active:$('pm01Active').checked,show_representative:$('pm01Representative').checked,show_driver:$('pm01Driver').checked,show_groomer:$('pm01Groomer').checked};
+  if(r.id)record.revision=r.revision;
+  pmState.busy=true;$('pm01Save').disabled=true;$('pm01Cancel').disabled=true;pmRender();
+  try{
+    const {data,error}=await db().rpc('save_appointment_payment_method_v1',{p_record:record});
+    if(actor!==pmActor()||actor!==pmState.actor)return;
+    if(error)throw error;if(!data?.id)throw Error('PM01_INVALID_RESPONSE');
+    pmCloseForm();const refreshed=await pmLoad();if(refreshed&&actor===pmActor())pmStatus(pmText('تم حفظ الإعدادات؛ لم تُطبّق بعد على التحصيل.','Settings saved; not yet applied to collections.'),'success');
+  }catch(e){if(actor===pmActor()&&actor===pmState.actor)pmStatus(String(e?.message||'').includes('PM01_STALE_OR_ROUTE_IMMUTABLE')?pmText('تغيرت بيانات الطريقة. أعد تحميلها قبل الحفظ.','The method changed. Reload before saving.'):pmText('تعذر الحفظ. تأكد من الاسم والصلاحيات وعدم التكرار.','Unable to save. Check name, permissions and duplicates.'),'error')}
+  finally{if(actor===pmActor()&&actor===pmState.actor){pmState.busy=false;$('pm01Save').disabled=false;$('pm01Cancel').disabled=false;pmRender()}}
+}
+function pmBind(){
+  $('pm01Add')?.addEventListener('click',()=>pmOpen());$('pm01Cancel')?.addEventListener('click',pmCloseForm);$('pm01Form')?.addEventListener('submit',pmSave);
+  $('pm01Body')?.addEventListener('click',e=>{const x=e.target.closest('[data-pm01-edit]');if(x)pmOpen(x.dataset.pm01Edit)});
+  window.addEventListener('customer-auth-ready',()=>{pmReset();if(window.KYUMNavigation?.current?.()==='installationSettings'&&currentSection()==='paymentMethods')void pmLoad()});
+  window.addEventListener('customer-auth-signed-out',pmReset);
+  window.addEventListener('kyum-view-changed',e=>{if(e.detail?.view!=='installationSettings')pmReset()});
+  pmRender();
+}
+
 function currentSection(){const saved=sessionStorage.getItem(SECTION_KEY);return VALID_SECTIONS.has(saved)?saved:'services'}
-function showSection(section,{persist=true}={}){const next=VALID_SECTIONS.has(section)?section:'services';document.querySelectorAll('[data-installation-settings-panel]').forEach(panel=>{const visible=panel.dataset.installationSettingsPanel===next;panel.classList.toggle('hidden',!visible);panel.setAttribute('aria-hidden',visible?'false':'true')});const filter=$('installationSettingsSectionFilter');if(filter&&filter.value!==next)filter.value=next;if(persist)sessionStorage.setItem(SECTION_KEY,next)}
+function showSection(section,{persist=true}={}){const next=VALID_SECTIONS.has(section)?section:'services';document.querySelectorAll('[data-installation-settings-panel]').forEach(panel=>{const visible=panel.dataset.installationSettingsPanel===next;panel.classList.toggle('hidden',!visible);panel.setAttribute('aria-hidden',visible?'false':'true')});const filter=$('installationSettingsSectionFilter');if(filter&&filter.value!==next)filter.value=next;if(persist)sessionStorage.setItem(SECTION_KEY,next);if(next==='paymentMethods')void pmLoad();else{pmState.seq++;pmCloseForm();}}
 async function load(){
   message(tr('appointmentSettings.status.loading','Loading appointment settings...'));
   try{
@@ -199,7 +263,7 @@ function tuneHeadings(){
 }
 
 function bind(){
-  showSection(currentSection(),{persist:false});prepareServiceImport();tuneHeadings();
+  pmBind();showSection(currentSection(),{persist:false});prepareServiceImport();tuneHeadings();
   $('installationSettingsSectionFilter')?.addEventListener('change',e=>showSection(e.target.value));
   $('addInstallationServiceBtn')?.addEventListener('click',()=>open('service'));
   $('addInstallationTeamBtn')?.addEventListener('click',()=>open('team'));
@@ -218,7 +282,7 @@ function bind(){
     const del=e.target.closest('[data-setting-delete]');if(del&&confirm(tr('appointmentSettings.confirm.delete','Delete this record?'))){try{const type=del.dataset.settingDelete;if(type==='employee'||type==='car')await removeMaster(type,del.dataset.id);else await window.InstallationsServiceSafe.removeSettingItem(type,del.dataset.id);await load()}catch(err){message(err.message,'error')}}
   });
   window.addEventListener('kyum-view-changed',e=>{if(e.detail?.view==='installationSettings'){showSection(currentSection(),{persist:false});prepareServiceImport();tuneHeadings();load()}});
-  window.addEventListener('petatoe-language-changed',()=>{if(window.KYUMNavigation?.current?.()==='installationSettings'){prepareServiceImport();tuneHeadings();render();}});
+  window.addEventListener('petatoe-language-changed',()=>{if(window.KYUMNavigation?.current?.()==='installationSettings'){prepareServiceImport();tuneHeadings();render();pmRender();}});
   document.addEventListener('click',e=>{if(e.target.closest('[data-view="installationSettings"]'))setTimeout(()=>{showSection(currentSection(),{persist:false});prepareServiceImport();tuneHeadings();load()},0)});
 }
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',bind):bind();
