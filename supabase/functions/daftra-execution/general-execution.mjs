@@ -4,7 +4,7 @@ import {multiMarker,isMultiServiceV2,verifyMultiMath,verifyMultiIssueDate,verify
 import {isSingleServiceV2Precision,verifySingleServiceV2Tax,verifySingleServiceV2Journals} from './service-precision-v2.mjs';
 import {buildFixedDiscountPayload,exactDiscountCents,verifyFixedDiscountJournals} from './fixed-discount-v3.mjs';
 import {expandedCatalogMatches,verifyExpandedInputs,verifyExpandedCoverage,unitMatchesPlan} from './expanded-execution.mjs';
-import {collectionMarker,collectionContract,collectionBase,collectionAccountIdentities,verifyCollectionDocuments,verifyCollectionJournals} from './collection-v4.mjs';
+import {collectionMarker,collectionContract,collectionBase,collectionAccountIdentities,verifyCollectionDocuments,verifyCollectionJournals,verifyContractCreditReadback} from './collection-v4.mjs';
 // Scoped production execution. No client-supplied payload, proof, mapping, or remote IDs.
 function scopedCatalog(plan,resources){
  const i=plan?.intent,e=plan?.paymentEvents?.[0],l=i?.lines?.[0],eq=(a,b)=>String(a)===String(b);
@@ -70,14 +70,16 @@ export async function makeOperationEvidence(snapshot,ports,{absence=false,remote
    const invs=documents.invoices.filter(x=>collectionReferenceMatches(x,i.reference));
    if(invs.length!==1||references.invoices.length!==1||!same(invs[0].id,references.invoices[0].id)||remoteId!==null&&!same(remoteId,invs[0].id)||snapshot.remoteId!=null&&!same(snapshot.remoteId,invs[0].id))return {reason:'REMOTE_DOCUMENT_COUNT_HOLD'};
    const inv=invs[0],pays=documents.payments.filter(x=>same(x.invoice_id,inv.id));
-   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id))||references.payments.length!==pays.length||!pays.every(p=>references.payments.some(r=>same(r.id,p.id)))||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id)))))return {reason:'DOCUMENT_READBACK_HOLD'};
+   const nativeCredit=Boolean(i.contractSession)&&Number(inv.summary_paid)>0;
+   if(linked.some(r=>r[7]===String(inv.id)||r[8]===String(inv.id))||(nativeCredit?references.payments.length!==0:references.payments.length!==pays.length||!pays.every(p=>references.payments.some(r=>same(r.id,p.id))))||!Array.isArray(inv.InvoiceItem)||inv.InvoiceItem.some(x=>!unitMatchesPlan(x,i.lines.find(l=>same(l.productId,x.product_id)))))return {reason:'DOCUMENT_READBACK_HOLD'};
    if(inv.e_invoice_status!=='Valid')return {reason:'ELECTRONIC_STATUS_HOLD'};
-   const doc=verifyCollectionDocuments({...snapshot,remoteId:String(inv.id)},inv,pays);if(!doc)return {reason:'DOCUMENT_READBACK_HOLD'};
+   const target={...snapshot,remoteId:String(inv.id)};
+   const doc=nativeCredit?await verifyContractCreditReadback(target,inv,pays,ports):verifyCollectionDocuments(target,inv,pays);if(!doc)return {reason:'DOCUMENT_READBACK_HOLD'};
    await progress(4);const [ijs,...pjs]=await Promise.all([ports.journals('invoice',inv.id),...doc.payments.map(x=>ports.journals('invoice_payment',x.remotePayment))]);
    if(ijs.length!==1||pjs.some(x=>x.length!==1))return {reason:'JOURNAL_COUNT_HOLD'};
    await progress(5);const journals=verifyCollectionJournals(plan,doc,accounts,ijs[0],pjs.map(x=>x[0]));if(!journals)return {reason:'JOURNAL_ACCOUNT_HOLD'};
    const raw=inv.requisition_delivery_status,inventory=inventoryDeferred?{stockNotRequired:false,inventoryDispatchPending:true,inventoryPostingVerified:false,inventoryStoreId:i.storeId,remoteDeliveryStatus:['string','number'].includes(typeof raw)&&['1','2','3','4','5'].includes(String(raw))?String(raw):null}:{stockNotRequired:true,inventoryClassificationVerified:true};
-   return {reason:'REMOTE_PROOF_MATCH',proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),invoiceJournal:journals.invoiceJournal,payments:journals.payments,collected:i.collected,outstanding:i.outstanding,remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:'Valid',issueDateVerified:true,issueDate:i.issueDate,invoiceDate:i.invoiceDate,linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
+   return {reason:'REMOTE_PROOF_MATCH',proof:{operationId:snapshot.operationId,fingerprint:snapshot.fingerprint,ledgerRevision:snapshot.ledgerRevision,remoteInvoice:Number(inv.id),invoiceNumber:String(inv.no),invoiceJournal:journals.invoiceJournal,payments:journals.payments,collected:i.collected,outstanding:i.outstanding,...(doc.contractCreditObservation?{contractCreditObservation:doc.contractCreditObservation}:{}),remoteReadComplete:true,contentMatch:true,paymentEvidenceVerified:true,financialPostingVerified:true,...inventory,electronicStatus:'Valid',issueDateVerified:true,issueDate:i.issueDate,invoiceDate:i.invoiceDate,linkedDocumentsVerified:true,accountMappingVerified:true,taxDetailMatch:true}};
   }
   if(absence){
    if(expanded&&!inventoryDeferred&&!generalPaid){
