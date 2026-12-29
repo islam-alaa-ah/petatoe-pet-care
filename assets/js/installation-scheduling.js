@@ -48,12 +48,12 @@
       <div><span>${esc(t('appointmentNew.customer.locationNotes','Location Notes'))}</span><strong>${esc(row.customerLocationNotes||'—')}</strong></div>
       <div><span>${esc(t('appointments.common.status','Status'))}</span><strong>${esc(statusLabel(row.status||''))}</strong></div>
       <div><span>${esc(t('appointments.schedule.date','Appointment date'))}</span><strong>${esc(row.scheduledDate||t('appointments.common.notSpecified','Not specified'))} ${row.scheduledTime?`— ${esc(formatTime(row.scheduledTime))}`:''}</strong></div>
-      <div><span>${esc(t('appointments.common.grossBeforeDiscount','Total incl. VAT before discount'))}</span><strong>${money(grossTotal(row))}</strong></div>
+      <div><span>${esc(t('appointments.common.grossBeforeDiscount','Total incl. VAT before discount'))}</span><strong>${money(Number(row.totalServicesAmount||0)+Number(row.taxAmount||0))}</strong></div>
       <div><span>${esc(t('appointmentNew.summary.discount','Discount After VAT'))}</span><strong>${money(row.discountAmount)}</strong></div>
       <div><span>${esc(t('appointments.common.vat15','VAT 15%'))}</span><strong>${money(row.taxAmount)}</strong></div>
       <div><span>${esc(t('appointmentNew.summary.final','Final Total'))}</span><strong>${money(row.finalAmount||grossTotal(row))}</strong></div>
-      <div><span>${esc(t('appointmentNew.collection.collected','Amount Collected'))}</span><strong>${money(collection.amountCollected||0)}</strong></div>
-      <div><span>${esc(t('appointmentNew.collection.status','Collection Status'))}</span><strong>${esc(collectionLabel(collection.collectionStatus||'غير محصل'))}</strong></div>
+      <div><span>${esc((row.contractMarker?(String(document.documentElement.lang||'ar').startsWith('en')?'Collected for this appointment':'المبلغ المحصل لهذا الموعد'):t('appointmentNew.collection.collected','Amount Collected')))}</span><strong>${money(collection.amountCollected||0)}</strong></div>
+      <div><span>${esc(t('appointmentNew.collection.status','Collection Status'))}</span><strong>${esc(window.InstallationsService?.contractCollectionStatusLabel?.(row,collectionLabel(collection.collectionStatus||'غير محصل'))||collectionLabel(collection.collectionStatus||'غير محصل'))}</strong></div>
       <div><span>${esc(t('appointmentNew.collection.payment','Payment Method'))}</span><strong>${esc(paymentLabel(collection.paymentMethod||'')||'—')}</strong></div>
       <div><span>${esc(t('appointments.common.notes','Notes'))}</span><strong>${esc(row.notes||'—')}</strong></div>
     </div><section class="installation-view-services"><h4>${esc(t('appointmentNew.services.title','Service Details'))}</h4>${services}</section><section class="installation-view-services"><h4>${esc(t('appointmentNew.animals.title','Pet Details'))}</h4>${animals}</section>`;

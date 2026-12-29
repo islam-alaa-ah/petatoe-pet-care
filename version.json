@@ -1,15 +1,15 @@
 {
-  "version": "18.56.260",
-  "build": 185860,
+  "version": "18.56.261",
+  "build": 185861,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "إصلاح توليد مواعيد العقود",
-  "titleEn": "Contract recurrence scheduling fix",
+  "title": "تصحيح عرض جلسات العقود",
+  "titleEn": "Contract appointment detail fix",
   "notes": [
-    "عرض نطاق التواريخ بجانب زر التوليد، التوليد المباشر للمسودة، تمديد مدة العقد بموافقة صريحة فقط."
+    "إظهار ارتباط الجلسة بالعقد وفصل تحصيل الموعد عن العقد وتصحيح إجمالي ما قبل الخصم. دون تعديل مالي."
   ],
   "notesEn": [
-    "Show recurrence preview and required end date inline, generate draft dates directly, extend term only with explicit confirmation."
+    "Verify contract link in appointment details, distinguish contract payment from session receipt, correct gross display. No financial writes."
   ],
-  "cacheToken": "petatoe-pwa-18-56-260-p10recurrence"
+  "cacheToken": "petatoe-pwa-18-56-261-p10detail"
 }
