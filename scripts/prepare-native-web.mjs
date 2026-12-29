@@ -35,7 +35,9 @@ for (const suite of [
   "pm01_settings_structure.mjs",
   "p10_recurrence_ui.mjs",
   "p10_appointment_detail.mjs",
-  "p10_contract_permissions.mjs"
+  "p10_contract_permissions.mjs",
+  "p10_deferred_credit_preview.mjs",
+  "p10_credit_distribution_readback.mjs"
 ]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
