@@ -1,6 +1,6 @@
 // P09.31: linked-customer update planning. Whole Client readback contract,
 // confirmed against the account's 63-field GET shape. No partial PUT.
-import {buildCustomerContactFields} from "./customer-create-individual.mjs";
+import {buildCustomerContactFields,explicitCustomerDistrict,exactDistrictKey,isJeddahCity} from "./customer-create-individual.mjs";
 import {normalizeCustomerPhone,normalizeCustomerContactText} from "./appointment-preflight.mjs";
 const fields="CustomModel active_secondary_address address1 address2 birth_date bn1 bn1_label bn2 bn2_label branch_id building_no business_name category category_id city client_number country_code created credit_limit credit_period default_currency_code email extra_details first_name follow_up_status gender group_price_id id identifier_type is_government_entity is_offline language_code last_ip last_login last_name link map_location modified national_id notes original_site_id phone1 phone2 photo postal_code secondary_address1 secondary_address2 secondary_building_no secondary_city secondary_country_code secondary_follow_up_status secondary_name secondary_postal_code secondary_short_address secondary_state short_address site_id staff_id starting_balance state suspend timezone type".split(" ").sort();
 const norm=normalizeCustomerContactText;
@@ -26,11 +26,35 @@ export function planLinkedCustomerUpdate({client,local,linkedId}){
  const primary=normalizeCustomerPhone(local?.phone)||normalizeCustomerPhone(local?.normalized_phone);
  if(!primary||![client.phone1,client.phone2].map(x=>normalizeCustomerPhone(x)).includes(primary)||![norm(client.business_name),norm([client.first_name,client.last_name].filter(Boolean).join(" "))].includes(norm(local?.customer_name)))return {status:"HOLD",reason:"CUSTOMER_IDENTITY_HOLD"};
  let contact;try{contact=buildCustomerContactFields(local)}catch{return {status:"HOLD",reason:"CUSTOMER_CONTACT_HOLD"}}
- const changes={};
+ const changes={},district=explicitCustomerDistrict(local,contact.address1);
+ const addressHold=()=>({status:"HOLD",reason:"CUSTOMER_NATIONAL_ADDRESS_REVIEW"});
+ const postal=norm(client.postal_code).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
+ const numbered=[client.building_no,client.short_address,client.address2].some(x=>norm(x));
+ const badPostal=Boolean(postal&&!/^\d{5}$/.test(postal));
+ if(badPostal){
+  // Exact, narrow repair: both remote location fields equal the verified
+  // district; city name was misplaced in postal_code; no national numbers.
+  if(!district||numbered||!isJeddahCity(postal)||contact.city&&!isJeddahCity(contact.city)||exactDistrictKey(client.city)!==district||exactDistrictKey(client.address1)!==district)return addressHold();
+  changes.city="جدة";changes.postal_code="";
+  if(norm(client.address1)!==norm(contact.address1))changes.address1=contact.address1;
+ }
+ // A district still in city with a real postal code cannot be silently accepted.
+ if(!badPostal&&district&&exactDistrictKey(client.city)===district&&(postal||numbered||!contact.city))return addressHold();
+ let preserveDetail=false;
+ if(!badPostal&&district&&norm(client.address1)&&exactDistrictKey(client.address1)!==district){
+  // A district-only local value must not replace an existing detailed
+  // address. Match complete district words, not arbitrary substrings.
+  const words=v=>norm(v).replace(/[أإآٱ]/gu,"ا").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  if(/[\/|]/u.test(norm(client.address1))||!(" "+words(client.address1)+" ").includes(" "+words(district)+" "))return addressHold();
+  preserveDetail=true;
+ }
  for(const [k,v] of Object.entries(contact)){
+  if(badPostal&&(k==="city"||k==="address1"))continue;
+  if(k==="city"&&isJeddahCity(client[k])&&isJeddahCity(v))continue;
+  if(k==="address1"&&district&&(preserveDetail||exactDistrictKey(client[k])===district))continue;
   if(sameContact(k,client[k],v,local?.district))continue;
   // Never pair a different street/city with an existing national-address number.
-  if((k==="address1"||k==="city")&&[client.building_no,client.short_address,client.address2,client.postal_code].some(x=>norm(x)))return {status:"HOLD",reason:"CUSTOMER_NATIONAL_ADDRESS_REVIEW"};
+  if((k==="address1"||k==="city")&&(numbered||postal||preserveDetail))return addressHold();
   changes[k]=v;
  }
  if(!Object.keys(changes).length)return {status:"UNCHANGED",changedFields:[]};
@@ -54,7 +78,11 @@ function sameUnchangedField(k,before,after){
 export function verifyLinkedCustomerUpdate(before,after,plan){
  if(plan?.status!=="READY"||!validClient(before,before?.id)||!validClient(after,before.id))return false;
  const expected=plan.body?.Client,changes=new Set(plan.changedFields);
- if(!expected||!changes.size||[...changes].some(k=>!["address1","city","email"].includes(k)))return false;
+ if(!expected||!changes.size||[...changes].some(k=>!["address1","city","email","postal_code"].includes(k)))return false;
+ if(changes.has("postal_code")){
+  const district=exactDistrictKey(expected.address1);
+  if(!changes.has("city")||!isJeddahCity(before.postal_code)||norm(expected.postal_code)!==""||!isJeddahCity(expected.city)||!district||exactDistrictKey(before.city)!==district||exactDistrictKey(before.address1)!==district||[before.building_no,before.short_address,before.address2].some(v=>norm(v)))return false;
+ }
  // Only the intended contact fields and server modification timestamp may differ.
  for(const k of fields){
   if(k==="modified")continue;
