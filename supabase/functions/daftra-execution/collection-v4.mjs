@@ -173,15 +173,18 @@ export async function auditCollectionScope(scope,transport){
  const [documents,refs,groups,linked]=await Promise.all([transport.readDocuments(i,p.paymentEvents),transport.readReferenceDocuments(p),Promise.all(collectionAccountSpecs(p).map(([k,id])=>transport.readAccountsByEntity(k,id))),transport.readLinkedDocuments(i)]);
  const hits=documents.invoices.filter(x=>same(x.id,s.remoteId)||collectionReferenceMatches(x,i.reference)),pays=documents.payments.filter(x=>same(x.invoice_id,s.remoteId));
  if(hits.length!==1||refs.invoices.length!==1||!same(refs.invoices[0].id,s.remoteId))return fail('LIST_DOCUMENT_SCOPE_HOLD');
- if(pays.length>ex.events.length)return await auditLaterCollections(scope,transport,{documents,refs,groups,linked,invoice:hits[0],pays,ex});
- if(refs.payments.length!==pays.length||!pays.every(x=>refs.payments.some(r=>same(r.id,x.id))))return fail('LIST_DOCUMENT_SCOPE_HOLD');
- const doc=verifyCollectionDocuments(s,hits[0],pays),accounts=collectionAccountIdentities(p,groups);if(!doc||!accounts)return fail('DOCUMENT_SCHEMA_HOLD');
+ const nativeCredit=Boolean(i.contractSession)&&Number(hits[0].summary_paid)>0;
+ if(!i.contractSession&&pays.length>ex.events.length)return await auditLaterCollections(scope,transport,{documents,refs,groups,linked,invoice:hits[0],pays,ex});
+ if(nativeCredit?refs.payments.length!==0:refs.payments.length!==pays.length||!pays.every(x=>refs.payments.some(r=>same(r.id,x.id))))return fail('LIST_DOCUMENT_SCOPE_HOLD');
+ if(nativeCredit&&(!Array.isArray(linked.refunds)||!Array.isArray(linked.credits)||[...linked.refunds,...linked.credits].some(x=>String(x.source_id)===String(s.remoteId)||String(x.subscription_id)===String(s.remoteId))))return fail('P10_NATIVE_CREDIT_LINK_HOLD');
+ const doc=nativeCredit?await verifyContractCreditReadback(s,hits[0],pays,{creditPayments:id=>transport.readClientCreditPayments(id),paymentDetail:id=>transport.readInvoicePaymentDetail(id),journals:(k,id)=>transport.readJournalHeaders(k,id)}):verifyCollectionDocuments(s,hits[0],pays);
+ const accounts=collectionAccountIdentities(p,groups);if(!doc||!accounts)return fail('DOCUMENT_SCHEMA_HOLD');
  const [ijs,...pjs]=await Promise.all([transport.readJournalHeaders('invoice',s.remoteId),...doc.payments.map(x=>transport.readJournalHeaders('invoice_payment',x.remotePayment))]);
  if(ijs.length!==1||pjs.some(x=>x.length!==1))return fail('JOURNAL_BINDING_HOLD');
  const proof=verifyCollectionJournals(p,doc,accounts,ijs[0],pjs.map(x=>x[0]));
  if(!proof||!same(proof.invoiceJournal,f.invoiceJournal)||proof.payments.some((a,n)=>{const b=c.payments[n];return !b||Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>a[k]!==b[k]);}))return fail('JOURNAL_BINDING_HOLD');
  const candidates=[...(linked.refunds??[]),...(linked.credits??[])].filter(x=>String(x.source_id)===String(s.remoteId)||String(x.subscription_id)===String(s.remoteId));
  const linkedComplete=Array.isArray(linked.refunds)&&Array.isArray(linked.credits);
- return {documents,result:{reason:'JOURNAL_STRUCTURE_MATCH',writeAttempts:0,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false,invoiceContentMatch:true,paymentContentMatch:true,electronicStatusValid:true,taxDetailMatch:true,journalArithmeticMatch:true,invoiceListMatch:true,paymentListMatch:true,journalHeaderMatch:true,referenceSearchMatch:true,accountMappingVerified:true,accountJournalMatch:true,linkedVisibleComplete:linkedComplete,linkedCandidateCount:linkedComplete?candidates.length:null,transportReviewReason:'TRANSPORT_READBACK_MATCH',extendedReviewReason:'ACCOUNT_JOURNAL_MATCH',accountNativeReason:'ACCOUNT_NATIVE_MATCH'}};
+ return {documents,result:{reason:'JOURNAL_STRUCTURE_MATCH',...(doc.contractCreditObservation?{contractCreditObservation:doc.contractCreditObservation}:{}),writeAttempts:0,dispatchAllowed:false,retryAllowed:false,financialPostingVerified:false,linkedDocumentsVerified:false,invoiceContentMatch:true,paymentContentMatch:true,electronicStatusValid:true,taxDetailMatch:true,journalArithmeticMatch:true,invoiceListMatch:true,paymentListMatch:true,journalHeaderMatch:true,referenceSearchMatch:true,accountMappingVerified:true,accountJournalMatch:true,linkedVisibleComplete:linkedComplete,linkedCandidateCount:linkedComplete?candidates.length:null,transportReviewReason:'TRANSPORT_READBACK_MATCH',extendedReviewReason:'ACCOUNT_JOURNAL_MATCH',accountNativeReason:'ACCOUNT_NATIVE_MATCH'}};
  }catch{return fail('REMOTE_LIST_READ_HOLD');}
 }

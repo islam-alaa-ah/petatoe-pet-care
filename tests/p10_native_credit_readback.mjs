@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildCollectionPayload} from '../supabase/functions/daftra-execution/collection-v4.mjs';
+import {buildCollectionPayload,auditCollectionScope} from '../supabase/functions/daftra-execution/collection-v4.mjs';
 import {makeOperationEvidence} from '../supabase/functions/daftra-execution/general-execution.mjs';
 import {collectionInvoiceNotes} from '../supabase/functions/daftra-execution/p10-document-notes.mjs';
 import {reviewExpandedCandidate} from '../supabase/functions/daftra-execution/expanded-candidate.mjs';
@@ -50,5 +50,23 @@ for(const mutation of [
 for(const [label,amounts,discount,cash] of [['deferred',[],0],['partial',[100],0],['split partial',[50,80],0],['split full',[100,187.5],0],['discount full',[100,176],11.5],['discount deferred',[],11.5],['cash plus bank',[50,80],0,true]]){
  const f=fixture(amounts,discount,cash);const result=await makeOperationEvidence(f.snap,ports(f,true),{remoteId:'401'});
  eq(result.reason,'REMOTE_PROOF_MATCH',label);eq(result.proof.payments.length,amounts.length);eq(Object.hasOwn(result.proof,'contractCreditObservation'),false);
+}
+
+function auditFixture(x){
+ const f=x.f,p=x.port;
+ const scope={reason:'AUDIT_SCOPE_READY',snapshot:{...f.snap,ledgerState:'complete'},finalization:{remoteInvoice:'401',remotePayment:null,paymentJournal:null,invoiceJournal:501,collection:{gross:f.plan.intent.gross,collected:'0.00',outstanding:f.plan.intent.gross,paymentCount:0,payments:[]}}};
+ const transport={readDocuments:p.documents,readReferenceDocuments:p.references,readAccountsByEntity:(k,id)=>p.accounts().find(g=>g.rows[0].entity_type===k&&String(g.rows[0].entity_id)===String(id)),readLinkedDocuments:()=>({refunds:[],credits:[]}),readJournalHeaders:p.journals,readClientCreditPayments:p.creditPayments,readInvoicePaymentDetail:p.paymentDetail};
+ return {scope,transport};
+}
+for(const [amount,embedded,ordinary] of [[0,true,false],[100,false,false],[287.5,true,true]]){
+ const x=creditFixture(amount,embedded,ordinary),{scope,transport}=auditFixture(x),r=await auditCollectionScope(scope,transport);
+ eq(r.result.reason,'JOURNAL_STRUCTURE_MATCH','audit '+amount);
+ eq(r.result.writeAttempts,0);eq(r.result.dispatchAllowed,false);
+ if(amount){eq(r.result.contractCreditObservation?.paid,fmt(amount));eq(r.result.contractCreditObservation?.unpaid,fmt(287.5-amount));eq(r.result.contractCreditObservation?.sourceAttributionVerified,false);}
+}
+for(const mutate of [
+ x=>x.rows[0].payment_method='cash',x=>x.port.creditPayments=async()=>[],x=>x.port.journals=(k)=>k==='invoice'?[x.f.ij]:[{id:1}],x=>x.f.inv.summary_unpaid='12.00'
+]){
+ const x=creditFixture(100);mutate(x);const {scope,transport}=auditFixture(x);eq((await auditCollectionScope(scope,transport)).result.invoiceContentMatch,undefined);
 }
 console.log('P10 native credit invoice readback '+count+' PASS');
