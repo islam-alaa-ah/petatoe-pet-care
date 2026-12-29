@@ -2,6 +2,25 @@
 import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone,normalizeCustomerContactText} from './appointment-preflight.mjs';
 import {selectExactExistingCustomer,readStableCustomerCoverage} from './customer-match-link.mjs';
 
+// Exact district spellings observed in the approved Jeddah address repair.
+// No fuzzy matching or transliteration of unknown names, street names or numbers.
+const districtToken=v=>normalizeCustomerContactText(v).replace(/^حي\s+/u,"").replace(/[أإآٱ]/gu,"ا").toLowerCase();
+const knownDistrictAliases=[
+ ["الروضة","الروضه","alrawda"],["المروة","المروه","almarwa"],["الخالدية","الخالديه","alkhaldia"],
+ ["الشرفية","الشرفيه"],["الشاطئ","alshati"],["مشرفة","مشرفه","meshrefa"],
+ ["البساتين","albasateen village"],["أبحر الجنوبية"],["أبحر الشمالية"],
+ ["الأندلس"],["الأجواد"],["الفيصلية","الفيصليه"],["الفلاح"],["الخمرة"],["الجوهرة"]
+];
+const aliasKeys=new Map(knownDistrictAliases.flatMap(row=>row.map(v=>[districtToken(v),districtToken(row[0])])));
+export const exactDistrictKey=v=>aliasKeys.get(districtToken(v))||districtToken(v);
+export function explicitCustomerDistrict(local,address){
+ const text=normalizeCustomerContactText(address),declared=normalizeCustomerContactText(local?.district);
+ if(!text||!(/^[\p{L} ]+$/u.test(text))||(!declared&&!/^حي\s+/u.test(text)))return "";
+ const key=exactDistrictKey(declared||text);
+ return key&&key===exactDistrictKey(text)?key:"";
+}
+export const isJeddahCity=v=>["جدة","جده","jeddah","jiddah"].includes(normalizeCustomerContactText(v).toLowerCase());
+
 export function buildCustomerContactFields(customer={}){
  const clean=(v,max=500)=>{if(v==null)return "";if(typeof v!=="string"||v.length>max)throw Error("CUSTOMER_CONTACT_HOLD");return normalizeCustomerContactText(v)};
  const street=value=>/^(?:https?:\/\/|www\.)/iu.test(value)?"":value;
@@ -16,6 +35,9 @@ export function buildCustomerContactFields(customer={}){
  const addressIncludesDistrict=Boolean(districtKey&&(" "+districtWords(address)+" ").includes(" "+districtKey+" "));
  const addressText=address&&district&&!addressIncludesDistrict?address+" — "+district:address||district;
  if(addressText.length>500)throw Error("CUSTOMER_ADDRESS_HOLD");
+ // A district in the city field is not a verified city; never copy it into a new card.
+ const knownDistrict=explicitCustomerDistrict(customer,addressText);
+ if(city&&knownDistrict&&exactDistrictKey(city)===knownDistrict)throw Error("CUSTOMER_CONTACT_HOLD");
  const out={};for(const [k,v] of Object.entries({address1:addressText,city,email}))if(v)out[k]=v;
  return out;
 }
