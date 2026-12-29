@@ -66,6 +66,34 @@ export function verifyCollectionDocuments(snapshot,inv,listed){
  return {payments,invoiceId:String(inv.id),invoiceNumber:String(inv.no)};
  }catch{return null;}
 }
+
+// P10: native customer-credit settlement is not a PETATOE payment event.
+// Keep original invoice terms and independent native payment evidence separate.
+// No claim about the credit source and no authority to reverse credit.
+export async function verifyContractCreditReadback(snapshot,inv,listed,ports){
+ try{
+  const p=snapshot.plan,i=p.intent,c=collectionContract(p);
+  if(!i.contractSession||c.events.length!==0||c.paid!==0n||!unique(listed)||!unique(inv?.InvoicePayment))return null;
+  const paid=cents(inv.summary_paid),unpaid=cents(inv.summary_unpaid);
+  if(paid<=0n||paid+unpaid!==c.gross||paid>c.gross)return null;
+  const projected={...inv,summary_paid:i.collected,summary_unpaid:i.outstanding,InvoicePayment:[]};
+  const doc=verifyCollectionDocuments(snapshot,projected,[]);if(!doc)return null;
+  const shape=x=>id(x?.id)&&same(x.invoice_id,inv.id)&&(x.client_id===null||same(x.client_id,i.clientId))&&same(x.branch_id,1)&&x.currency_code==='SAR'&&String(x.status)==='1'&&x.payment_method==='client_credit'&&(x.treasury_id===null||['0','1'].includes(String(x.treasury_id)))&&day(date(x.date))&&date(x.date)>=i.invoiceDate&&date(x.date)<=new Date(Date.now()+10800000).toISOString().slice(0,10)&&cents(x.amount)>0n;
+  const equal=(a,b)=>shape(a)&&shape(b)&&same(a.id,b.id)&&String(a.client_id)===String(b.client_id)&&String(a.treasury_id)===String(b.treasury_id)&&date(a.date)===date(b.date)&&cents(a.amount)===cents(b.amount)&&(a.transaction_id??null)===(b.transaction_id??null);
+  const all=await ports.creditPayments(i.clientId);
+  if(!unique(all)||all.length>1000)return null;
+  const rows=all.filter(x=>same(x.invoice_id,inv.id));
+  if(rows.length<1||rows.length>20||!rows.every(shape)||rows.reduce((s,x)=>s+cents(x.amount),0n)!==paid)return null;
+  if(![listed,inv.InvoicePayment].every(group=>group.every(x=>rows.some(y=>equal(x,y)))))return null;
+  for(const row of rows){
+   const [detail,journals]=await Promise.all([ports.paymentDetail(row.id),ports.journals('invoice_payment',row.id)]);
+   if(!equal(row,detail)||!Array.isArray(journals)||journals.length!==0)return null;
+  }
+  const fmt=n=>{const v=n/CENT;return String(v/100n)+'.'+String(v%100n).padStart(2,'0')};
+  return {...doc,contractCreditObservation:{paid:fmt(paid),unpaid:fmt(unpaid),paymentIds:rows.map(x=>String(x.id)).sort(),sourceAttributionVerified:false,cashReceiptCreated:false}};
+ }catch{return null;}
+}
+
 export function collectionAccountSpecs(plan){
  collectionContract(plan);
  return [['sales','0',0,69,'sales'],['income_tax','1',0,72,'vat'],['client',plan.intent.clientId,1,31,'client'],...[...new Set(plan.paymentEvents.map(e=>e.treasuryId))].sort().map(t=>['treasury',t,1,approvedTreasuryCategory(t),t])];
