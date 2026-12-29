@@ -24,7 +24,7 @@ const validClient=(client,id)=>client&&typeof client==="object"&&!Array.isArray(
 export function planLinkedCustomerUpdate({client,local,linkedId}){
  if(!validClient(client,linkedId))return {status:"HOLD",reason:"CUSTOMER_FULL_READ_OR_TYPE_HOLD"};
  const primary=normalizeCustomerPhone(local?.phone)||normalizeCustomerPhone(local?.normalized_phone);
- if(!primary||![client.phone1,client.phone2].map(x=>normalizeCustomerPhone(x)).includes(primary)||![norm(client.business_name),norm([client.first_name,client.last_name].filter(Boolean).join(" "))].includes(norm(local?.customer_name)))return {status:"HOLD",reason:"CUSTOMER_IDENTITY_HOLD"};
+ if(!primary||![client.phone1,client.phone2].map(x=>normalizeCustomerPhone(x)).includes(primary)||![norm(client.business_name).toLowerCase(),norm([client.first_name,client.last_name].filter(Boolean).join(" ")).toLowerCase()].includes(norm(local?.customer_name).toLowerCase()))return {status:"HOLD",reason:"CUSTOMER_IDENTITY_HOLD"};
  let contact;try{contact=buildCustomerContactFields(local)}catch{return {status:"HOLD",reason:"CUSTOMER_CONTACT_HOLD"}}
  const changes={},district=explicitCustomerDistrict(local,contact.address1);
  const addressHold=()=>({status:"HOLD",reason:"CUSTOMER_NATIONAL_ADDRESS_REVIEW"});
