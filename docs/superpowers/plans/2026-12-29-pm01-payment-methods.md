@@ -6,7 +6,7 @@
 **Spec:** docs/superpowers/specs/2026-12-29-pm01-payment-methods.md
 
 ## Global constraints
-No live schema/UI deployment until all selection and server-write paths are integrated; preserve V87, historical records, original aliases and tax/collection/idempotency checks. No automatic routing for website/unmapped.
+Release ruling 2026-12-29: owner requested publish. Administrative staging catalogue and panel may be published separately with an explicit pending-activation notice and locked consumer RPC. No operational activation until all selection and server-write paths are integrated; preserve V87, historical records, original aliases and tax/collection/idempotency checks. No automatic routing for website/unmapped.
 
 ## Tasks
 - [x] PM01A: inspect live schema/roles and hardcoded lists; draft catalog SQL, guarded management and audience reads; transaction rollback tests for seeds/add/edit/duplicate/stale/immutable route, driver vs groomer, unauthorized actor/raw/anon.
