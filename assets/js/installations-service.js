@@ -1169,7 +1169,7 @@
   }
   // Only poll an eligible, unchanged confirmation intent; no financial write while waiting.
   function readinessMayWait(r,revision,expectedHash){
-    return r?.revision===revision&&r.mode==='manual'&&r.scopeReady===true&&r.controlledEnabled===true&&r.controlledCandidate===true&&r.generalEligible!==true&&(!expectedHash||r.scopeSha256===expectedHash);
+    return r?.revision===revision&&r.mode==='manual'&&r.scopeReady===true&&r.controlledEnabled===true&&r.controlledCandidate===true&&r.generalEligible!==true&&r.evidenceRefresh!=='hold'&&(!expectedHash||r.scopeSha256===expectedHash);
   }
   async function waitDaftraIssueReadiness(payload,{revision,expectedHash,isCurrent,checkMode,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
     const actor=currentAppointmentUserId(),same=()=>typeof isCurrent==='function'&&isCurrent()&&invoiceHandoffActorAllowed(actor);

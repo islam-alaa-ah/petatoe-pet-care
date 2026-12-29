@@ -1,15 +1,15 @@
 {
-  "version": "18.56.263",
-  "build": 185863,
+  "version": "18.56.264",
+  "build": 185864,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "رصيد العقد المستقل في بيتاتو",
-  "titleEn": "Independent PETATOE contract balance",
+  "title": "توضيح توقف التحقق قبل إصدار الفاتورة",
+  "titleEn": "Invoice preflight hold feedback",
   "notes": [
-    "متابعة دفعات العقد والفواتير والرصيد المحلي بصورة مستقلة عن رصيد العميل في دفترة. لا تحصيل أو تخصيص جديد."
+    "إيقاف الانتظار المتكرر عند توقف تجديد دليل الفوترة دون تغيير صلاحيات الإصدار أو التحصيل."
   ],
   "notesEn": [
-    "Track contract receipts, finalized invoices and local credit separately from Daftra customer credit. No new collection or allocation."
+    "Stop polling when billing evidence refresh is held; preserve issuance and collection guards."
   ],
-  "cacheToken": "petatoe-pwa-18-56-263-p10localbal"
+  "cacheToken": "petatoe-pwa-18-56-264-confirmhold"
 }
