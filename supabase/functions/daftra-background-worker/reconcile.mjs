@@ -1,3 +1,4 @@
+import {createSourceOAuth} from './oauth.mjs';
 import {collectLinkedSnapshot,buildLinkedReadUrl,planLinkedChanges} from '../daftra-read-sync/linked-delta.mjs';
 import {parseExactMoney} from './read.mjs';
 const base='https://petatoecare.daftra.com/api2/';
@@ -40,7 +41,7 @@ export async function stream(kind,mark,get){
  }
  throw Error('overflow');
 }
-export async function reconcile(state,get){
+export async function reconcile(state,get,lookup){
  const staff=new Map();
  const linked=await collectLinkedSnapshot(async(k,p)=>{
   const b=await get(buildLinkedReadUrl(k,p));
@@ -58,10 +59,23 @@ export async function reconcile(state,get){
  const pending=[...targets].filter(k=>!records.has(k));
  // Cap detailed reads; persist the remainder in the same transaction as the cursor.
  const batch=pending.splice(0,48);
+ const numbers=lookup&&batch.length?await lookup(batch):null;
  for(let i=0;i<batch.length;i+=3)await Promise.all(batch.slice(i,i+3).map(async key=>{
+  if(lookup){
+   const no=numbers?.[key];
+   if(!no){pending.push(key);return}
+   check(/^\d{1,30}$/.test(no),'number');
+   const page=await get(base+'invoices?request_branch_id=1&recursive=1&limit=20&page=1&no='+no);
+   const n=Number(page?.pagination?.total_results);
+   check(page?.code===200&&page.result==='successful'&&Array.isArray(page.data)&&n===page.data.length&&n<=20&&Number(page.pagination.page_count)<=1,'lookup');
+   if(n===0){missing.push(key);return}
+   const match=page.data.filter(e=>String(e.Invoice?.id)===key&&String(e.Invoice.no)===no);
+   check(match.length===1,'mismatch');
+   records.set(key,invoice(match[0].Invoice));return;
+  }
   const b=await get(base+'invoices/'+key+'.json?request_branch_id=1');
   if(b===null){missing.push(key);return}
-  check(b?.code===200&&b.result==='successful','detail');
+  check(b?.data?.Invoice&&(!Object.hasOwn(b,'code')||Number(b.code)===200)&&(!Object.hasOwn(b,'result')||b.result==='successful'),'detail');
   const x=b.data?.Invoice;const row=invoice(x&& !Object.hasOwn(x,'InvoicePayment') && Array.isArray(b.data.InvoicePayment)?{...x,InvoicePayment:b.data.InvoicePayment}:x);check(row.id===key,'parent');records.set(key,row);
  }));
  const reviews=[];
@@ -72,13 +86,21 @@ export async function reconcile(state,get){
  }
  return {linked,changes,marks:{invoices:sales.mark,payments:payments.mark},invoices:[...records.values()],reviews,missing,pending};
 }
-export function reader(key,request){
+export function reader(key,request,env){
+ const token=createSourceOAuth({fetcher:request,getCredentials:()=>Object.fromEntries(['client_id','client_secret','username','password'].map(k=>[k,env('DAFTRA_OAUTH_'+k.toUpperCase())]))});
  return async url=>{
   const u=new URL(url);
   check(u.origin==='https://petatoecare.daftra.com'&&u.searchParams.get('request_branch_id')==='1'&&/^\/api2\/(invoices(\/[1-9]\d*\.json)?|(?:refund_receipts|credit_notes|invoice_payments)\.json)$/.test(u.pathname),'route');
-  const r=await request(url,{method:'GET',headers:{apikey:key.trim(),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+  const fetchRead=headers=>request(url,{method:'GET',headers:{...headers,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+  const endpoint=u.pathname.includes('refund_receipts')?'refund':u.pathname.includes('credit_notes')?'credit':u.pathname.includes('invoice_payments')?'payment':u.pathname.endsWith('/invoices')?'list':'detail';
+  let r=['payment','credit','refund'].includes(endpoint)?null:await fetchRead({apikey:key.trim()});
+  if(!r||[401,403,404,405].includes(r.status)){
+   if(r)await r.body?.cancel();
+   const auth=await token();check(auth.ok,'oauth');
+   r=await fetchRead({Authorization:'Bearer '+auth.token});
+  }
   if(r.status===404&&u.pathname.startsWith('/api2/invoices/'))return null;
-  check(r.ok&&r.headers.get('content-type')?.includes('application/json'),'http'+r.status);
+  check(r.ok&&r.headers.get('content-type')?.includes('application/json'),endpoint+'http'+r.status);
   const stream=r.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let raw='',size=0;
   try{while(true){const {value,done}=await stream.read();if(done)break;size+=value.length;if(size>4194304){await stream.cancel();throw Error('size')}raw+=decoder.decode(value,{stream:true})}}finally{stream.releaseLock()}
   return parseExactMoney(raw+decoder.decode());

@@ -34,3 +34,11 @@ await assert.rejects(stream('invoices',null,async()=>wrap([parent,{...make(6),mo
 const missing=await reconcile(state,async url=>url.includes('/4.json')?null:fetchPage(url));
 assert.deepEqual(missing.missing,['4']);assert.equal(missing.reviews.length,0);
 console.log('reconciliation checks passed');
+const searched=await reconcile(state,async url=>{
+ const q=new URL(url);
+ if(q.searchParams.has('no')){assert.equal(q.searchParams.get('no'),'1004');return wrap([parent])}
+ if(url.includes('/4.json'))throw Error('unexpected detail access');
+ return fetchPage(url)
+},async keys=>{assert.deepEqual(keys,['4']);return {'4':'1004'}});
+assert.deepEqual(searched.invoices,r.invoices);
+await assert.rejects(reconcile(state,async url=>url.includes('&no=')?wrap([make(7)]):fetchPage(url),async()=>({'4':'1004'})));
