@@ -38,6 +38,8 @@ export function planLinkedCustomerUpdate({client,local,linkedId}){
   changes.city="جدة";changes.postal_code="";
   if(norm(client.address1)!==norm(contact.address1))changes.address1=contact.address1;
  }
+ // A district still in city with a real postal code cannot be silently accepted.
+ if(!badPostal&&district&&exactDistrictKey(client.city)===district&&(postal||numbered||!contact.city))return addressHold();
  let preserveDetail=false;
  if(!badPostal&&district&&norm(client.address1)&&exactDistrictKey(client.address1)!==district){
   // A district-only local value must not replace an existing detailed
