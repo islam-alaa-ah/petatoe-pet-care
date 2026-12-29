@@ -57,7 +57,7 @@ let pmState={actor:'',seq:0,rows:[],canAdd:false,canEdit:false,edit:null,busy:fa
 function pmActor(){const s=window.CustomerAuth?.getState?.();return s?.profile?.is_active===true&&s?.profile?.id&&!s?.offline?String(s.profile.id):''}
 function pmStatus(value,type=''){const el=$('pm01Status');if(el){el.textContent=value||'';el.dataset.type=type;el.classList.toggle('hidden',!value)}}
 function pmLabel(id,ar,en){const e=$(id);if(e)e.textContent=pmText(ar,en)}
-function pmRouteLabel(value){return ({cash:pmText('نقدي','Cash'),card:pmText('بطاقة / شبكة','Card / POS'),bank:pmText('تحويل بنكي','Bank transfer'),unmapped:pmText('يحتاج مراجعة الربط','Mapping review required')})[value]||pmText('غير معروف','Unknown')}
+function pmRouteLabel(value){return ({cash:pmText('نقدي','Cash'),card:pmText('بطاقة / شبكة','Card / POS'),bank:pmText('تحويل بنكي','Bank transfer'),deferred:pmText('آجل — دون قبض','Deferred — no receipt'),unmapped:pmText('يحتاج مراجعة الربط','Mapping review required')})[value]||pmText('غير معروف','Unknown')}
 function pmCloseForm(){pmState.edit=null;const f=$('pm01Form');if(f){f.reset();f.classList.add('hidden');f.setAttribute('aria-hidden','true')}}
 function pmReset(){pmState.seq++;pmState.actor='';pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmState.busy=false;pmCloseForm();if($('pm01Save'))$('pm01Save').disabled=false;if($('pm01Cancel'))$('pm01Cancel').disabled=false;pmRender()}
 function pmRender(){
@@ -88,7 +88,7 @@ function pmOpen(id=''){
   if(pmState.busy||!pmActor()||pmState.actor!==pmActor()||(id?!pmState.canEdit:!pmState.canAdd))return;
   const r=id?pmState.rows.find(x=>x.id===id):{id:'',name_ar:'',name_en:'',route_kind:'unmapped',is_active:true,show_representative:false,show_driver:false,show_groomer:false};
   if(!r)return;
-  pmState.edit={...r};$('pm01Arabic').value=r.name_ar;$('pm01English').value=r.name_en;$('pm01Route').value=r.route_kind;$('pm01Route').disabled=Boolean(id);$('pm01Active').checked=r.is_active===true;$('pm01Representative').checked=r.show_representative===true;$('pm01Driver').checked=r.show_driver===true;$('pm01Groomer').checked=r.show_groomer===true;
+  pmState.edit={...r};$('pm01Arabic').value=r.name_ar;$('pm01English').value=r.name_en;$('pm01Route').value=r.route_kind;$('pm01Route').disabled=Boolean(id);const deferredOption=[...$('pm01Route').options].find(o=>o.value==='deferred');if(deferredOption)deferredOption.disabled=!id;$('pm01Active').checked=r.is_active===true;$('pm01Representative').checked=r.show_representative===true;$('pm01Driver').checked=r.show_driver===true;$('pm01Groomer').checked=r.show_groomer===true;
   const f=$('pm01Form');f.classList.remove('hidden');f.setAttribute('aria-hidden','false');pmRender();$('pm01Arabic').focus();
 }
 async function pmSave(event){

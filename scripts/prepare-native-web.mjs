@@ -34,7 +34,8 @@ for (const suite of [
   "cf07-backup-core.mjs",
   "pm01_settings_structure.mjs",
   "p10_recurrence_ui.mjs",
-  "p10_appointment_detail.mjs"
+  "p10_appointment_detail.mjs",
+  "p10_contract_permissions.mjs"
 ]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
