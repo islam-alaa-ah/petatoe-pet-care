@@ -1,5 +1,14 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2026-12-30 الرياض | تدقيق العملاء 589/589، تصحيح 66، V88 حماية العنوان / 18.56.266 / P10 مؤجلة
+آخر تحديث: 2026-12-30 الرياض | V89 توحيد مطابقة الاسم / 18.56.266 / P10 مؤجلة
+
+## P09.33D — توحيد مطابقة حالة أحرف اسم العميل (2026-12-30 الرياض)
+
+- بلاغ إعادة التأكيد: 21:55 UTC، evidence VERIFIED/fresh=true، صفر طلب إصدار أو حجز، معاينة الكميات المجدولة 387 شامل الضريبة وصالحة للنطاق الموسع، لا حجز صف. سجل التحصيل يثبت مبلغًا سابقًا ثم تصفيرًا بتصحيح معتمد ثم إيصالًا بديلًا بمجموع 387، لا جمع للمبلغين. تتبع function_logs أثبت P0931_LINKED_CUSTOMER_UPDATE HOLD CUSTOMER_IDENTITY_HOLD NO_WRITE قبل handoff، لا علاقة له بـBASELINE_HOLD الحالي. لا بيانات شخصية في GitHub.
+- قراءة مستقلة لجميع 644 بطاقة في الفرع 1، مطابقة جوال واسم واحد وربط واحد؛ reviewCustomerIdentity يعيد LINK_IDENTITY_MATCH، بينما planLinkedCustomerUpdate من V88 يعيد HOLD لاختلاف حالة الحروف الإنجليزية فقط. تعديل موحد مع قواعد preflight القائمة (NFC/text normalization ثم toLowerCase على الاسم فقط)، دون fuzzy matching أو تغيير بطاقة العميل أو رقم الربط أو الجوال أو صلاحيات الهوية. PR #115، RED d29f5dd (expected UNCHANGED got HOLD)، GREEN 91618c5، squash 6e231a1eb7bd0a2a42fe5dcc58b0ea286b5bf8ab؛ 33 اختبارًا للحماية +37 لتحديث/قراءة البطاقة ناجحة في V8، تتضمن رفض اسم مختلف وجوال/فرع/معرف مختلف وبطاقة معلقة. مراجعة مباشرة للفرق، لا وكيل مستقل متاح.
+- نشر daftra-execution V89 ACTIVE verify_jwt=true digest 81718eedd76708cced7de54592d8ac575a07589cc19d4b10a3dd5263ac2c38b3. تغيير customer-update-plan.mjs فقط من الحزمة الفعلية V88 (50/51 محفوظة)، تطابق مصدر الملف المنشور مع PR. إعادة قراءة بطاقة العميل الفعلية وتشغيل المخطط المسترجع من V89 أعاد UNCHANGED/changedFields=[]، والموعد بانتظار التأكيد دون إصدار أو حجز. 22:02:37 UTC دليل VERIFIED/fresh=true. GitHub build/report-build-status/Cloudflare Pages success، deploy queued عند الفحص؛ لا تغيير واجهة 18.56.266 أو P10 أو بيانات مالية. لا اختبار إصدار حقيقي أو متصفح مصادق، قبول المستخدم للموعد ما زال مطلوبًا.
+### Superpowers Execution Report
+- systematic-debugging وtest-driven-development وverification-before-completion وrequesting-code-review وCoder وSupabase استدعيت فعليًا؛ مراجعة AGENTS.md والسجل والمصدر المنشور وقراءة السجلات والبطاقات وRED/GREEN والانحدار، تحقق من النشر الفعلي وقراءة ما بعد النشر. لم يُستدع وكيل مستقل لعدم توفره، لم يتم تعديل أي بيانات مالية أو العميل نفسه. تحديث السجل توثيقي.
+
 
 ## P09.33D — استعادة دليل الفوترة بعد مرتجع خارجي جديد (2026-12-30 الرياض)
 
