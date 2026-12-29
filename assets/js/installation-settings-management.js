@@ -51,24 +51,24 @@ function render(){
   if(breedBody)breedBody.innerHTML=cache.breeds.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(petTypeLabel(r.pet_type))}</td><td>${status(r.is_active!==false,activeLabel(r.is_active!==false))}</td><td>${actionButtons('breed',r,r.is_active!==false)}</td></tr>`).join('')||`<tr><td colspan="4" class="empty-cell">${esc(tr('appointmentSettings.empty.breeds','No breeds.'))}</td></tr>`;
 }
 
-// PM01: management only. Do not deploy until selection, receipt and financial-route integration are complete.
+// PM01: administrative staging only; operational use locked.
 const pmText=(ar,en)=>currentLang()==='en'?en:ar;
 let pmState={actor:'',seq:0,rows:[],canAdd:false,canEdit:false,edit:null,busy:false};
-function pmActor(){const s=window.CustomerAuth?.getState?.();return s?.profile?.is_active!==false&&s?.profile?.id&&!s?.offline?String(s.profile.id):''}
+function pmActor(){const s=window.CustomerAuth?.getState?.();return s?.profile?.is_active===true&&s?.profile?.id&&!s?.offline?String(s.profile.id):''}
 function pmStatus(value,type=''){const el=$('pm01Status');if(el){el.textContent=value||'';el.dataset.type=type;el.classList.toggle('hidden',!value)}}
 function pmLabel(id,ar,en){const e=$(id);if(e)e.textContent=pmText(ar,en)}
 function pmRouteLabel(value){return ({cash:pmText('نقدي','Cash'),card:pmText('بطاقة / شبكة','Card / POS'),bank:pmText('تحويل بنكي','Bank transfer'),unmapped:pmText('يحتاج مراجعة الربط','Mapping review required')})[value]||pmText('غير معروف','Unknown')}
 function pmCloseForm(){pmState.edit=null;const f=$('pm01Form');if(f){f.reset();f.classList.add('hidden');f.setAttribute('aria-hidden','true')}}
 function pmReset(){pmState.seq++;pmState.actor='';pmState.rows=[];pmState.canAdd=false;pmState.canEdit=false;pmState.busy=false;pmCloseForm();if($('pm01Save'))$('pm01Save').disabled=false;if($('pm01Cancel'))$('pm01Cancel').disabled=false;pmRender()}
 function pmRender(){
-  pmLabel('pm01Option','طرق الدفع','Payment methods');pmLabel('pm01Title','طرق الدفع','Payment methods');pmLabel('pm01Hint','إدارة طرق الدفع وتحديد الفئات التي تظهر لها. إيقاف الطريقة لا يحذف السجلات السابقة.','Manage payment methods and their visibility. Disabling a method does not delete historical records.');
-  pmLabel('pm01Add','إضافة طريقة دفع','Add payment method');pmLabel('pm01ArabicLabel','اسم طريقة الدفع بالعربية','Arabic name');pmLabel('pm01EnglishLabel','اسم طريقة الدفع بالإنجليزية','English name');pmLabel('pm01RouteLabel','التصنيف المحاسبي','Accounting route');pmLabel('pm01VisibilityLabel','إظهار طريقة الدفع لـ','Show payment method to');pmLabel('pm01RepLabel','المندوب','Representative');pmLabel('pm01DriverLabel','السائق','Driver');pmLabel('pm01GroomerLabel','الجرومر','Groomer');pmLabel('pm01ActiveLabel','نشطة','Active');pmLabel('pm01Save','حفظ','Save');pmLabel('pm01Cancel','إلغاء','Cancel');
+  pmLabel('pm01Option','طرق الدفع','Payment methods');pmLabel('pm01Title','طرق الدفع','Payment methods');pmLabel('pm01Hint','إدارة وتجهيز طرق الدفع وخيارات الظهور. الإعدادات محفوظة ولم تُفعّل بعد في المواعيد والتحصيل والفوترة.','Configure payment methods and visibility. Saved settings are not yet active in appointments, collections or invoicing.');
+  pmLabel('pm01Add','إضافة طريقة دفع','Add payment method');pmLabel('pm01ArabicLabel','اسم طريقة الدفع بالعربية','Arabic name');pmLabel('pm01EnglishLabel','اسم طريقة الدفع بالإنجليزية','English name');pmLabel('pm01RouteLabel','التصنيف المحاسبي المقترح','Proposed accounting route');pmLabel('pm01VisibilityLabel','إظهار طريقة الدفع لـ','Show payment method to');pmLabel('pm01RepLabel','المندوب','Representative');pmLabel('pm01DriverLabel','السائق','Driver');pmLabel('pm01GroomerLabel','الجرومر','Groomer');pmLabel('pm01ActiveLabel','نشطة عند التفعيل','Active when enabled');pmLabel('pm01Save','حفظ','Save');pmLabel('pm01Cancel','إلغاء','Cancel');
   for(const o of $('pm01Route')?.options||[])o.textContent=pmRouteLabel(o.value);
-  const add=$('pm01Add');if(add)add.hidden=!pmState.canAdd||pmState.busy;
+  const add=$('pm01Add');if(add){add.hidden=!pmState.canAdd||pmState.busy;add.classList.toggle('hidden',add.hidden)}
   const head=$('pm01Head'),body=$('pm01Body');if(!head||!body)return;
-  head.innerHTML=[[pmText('طريقة الدفع','Payment method')],[pmText('التصنيف المحاسبي','Accounting route')],[pmText('المندوب','Representative')],[pmText('السائق','Driver')],[pmText('الجرومر','Groomer')],[pmText('الحالة','Status')],[pmText('الإجراءات','Actions')]].map(([x])=>'<th>'+esc(x)+'</th>').join('');
+  head.innerHTML=[[pmText('طريقة الدفع','Payment method')],[pmText('التصنيف المقترح','Proposed route')],[pmText('المندوب','Representative')],[pmText('السائق','Driver')],[pmText('الجرومر','Groomer')],[pmText('الحالة','Status')],[pmText('الإجراءات','Actions')]].map(([x])=>'<th>'+esc(x)+'</th>').join('');
   const mark=(on,label)=>'<input type="checkbox" disabled '+(on?'checked ':'')+'aria-label="'+esc(label)+'">';
-  body.innerHTML=pmState.rows.map(r=>'<tr><td>'+esc(currentLang()==='en'?r.name_en:r.name_ar)+'</td><td>'+esc(pmRouteLabel(r.route_kind))+'</td><td>'+mark(r.show_representative,pmText('المندوب','Representative'))+'</td><td>'+mark(r.show_driver,pmText('السائق','Driver'))+'</td><td>'+mark(r.show_groomer,pmText('الجرومر','Groomer'))+'</td><td>'+esc(r.is_active?pmText('نشطة','Active'):pmText('موقوفة','Inactive'))+'</td><td>'+(pmState.canEdit?'<button class="secondary-btn" type="button" data-pm01-edit="'+esc(r.id)+'">'+esc(pmText('تعديل','Edit'))+'</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty-cell">'+esc(pmText('لا توجد طرق دفع متاحة.','No payment methods available.'))+'</td></tr>';
+  body.innerHTML=pmState.rows.map(r=>'<tr><td>'+esc(currentLang()==='en'?r.name_en:r.name_ar)+'</td><td>'+esc(pmRouteLabel(r.route_kind))+'</td><td>'+mark(r.show_representative,pmText('المندوب','Representative'))+'</td><td>'+mark(r.show_driver,pmText('السائق','Driver'))+'</td><td>'+mark(r.show_groomer,pmText('الجرومر','Groomer'))+'</td><td>'+esc(r.is_active?pmText('نشطة عند التفعيل','Active when enabled'):pmText('موقوفة عند التفعيل','Inactive when enabled'))+'</td><td>'+(pmState.canEdit?'<button class="secondary-btn" type="button" data-pm01-edit="'+esc(r.id)+'">'+esc(pmText('تعديل','Edit'))+'</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty-cell">'+esc(pmText('لا توجد طرق دفع متاحة.','No payment methods available.'))+'</td></tr>';
   if(pmState.edit)pmLabel('pm01FormTitle',pmState.edit.id?'تعديل طريقة الدفع':'إضافة طريقة دفع',pmState.edit.id?'Edit payment method':'Add payment method');
 }
 async function pmLoad(){
@@ -101,7 +101,7 @@ async function pmSave(event){
     const {data,error}=await db().rpc('save_appointment_payment_method_v1',{p_record:record});
     if(actor!==pmActor()||actor!==pmState.actor)return;
     if(error)throw error;if(!data?.id)throw Error('PM01_INVALID_RESPONSE');
-    pmCloseForm();const refreshed=await pmLoad();if(refreshed&&actor===pmActor())pmStatus(pmText('تم حفظ طريقة الدفع.','Payment method saved.'),'success');
+    pmCloseForm();const refreshed=await pmLoad();if(refreshed&&actor===pmActor())pmStatus(pmText('تم حفظ الإعدادات؛ لم تُطبّق بعد على التحصيل.','Settings saved; not yet applied to collections.'),'success');
   }catch(e){if(actor===pmActor()&&actor===pmState.actor)pmStatus(String(e?.message||'').includes('PM01_STALE_OR_ROUTE_IMMUTABLE')?pmText('تغيرت بيانات الطريقة. أعد تحميلها قبل الحفظ.','The method changed. Reload before saving.'):pmText('تعذر الحفظ. تأكد من الاسم والصلاحيات وعدم التكرار.','Unable to save. Check name, permissions and duplicates.'),'error')}
   finally{if(actor===pmActor()&&actor===pmState.actor){pmState.busy=false;$('pm01Save').disabled=false;$('pm01Cancel').disabled=false;pmRender()}}
 }
@@ -110,6 +110,7 @@ function pmBind(){
   $('pm01Body')?.addEventListener('click',e=>{const x=e.target.closest('[data-pm01-edit]');if(x)pmOpen(x.dataset.pm01Edit)});
   window.addEventListener('customer-auth-ready',()=>{pmReset();if(window.KYUMNavigation?.current?.()==='installationSettings'&&currentSection()==='paymentMethods')void pmLoad()});
   window.addEventListener('customer-auth-signed-out',pmReset);
+  window.addEventListener('kyum-view-changed',e=>{if(e.detail?.view!=='installationSettings')pmReset()});
   pmRender();
 }
 

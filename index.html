@@ -3878,7 +3878,7 @@
 
           <section id="appointmentPaymentMethodsPanel" class="panel installation-settings-section hidden" data-installation-settings-panel="paymentMethods" aria-hidden="true">
             <div class="installation-settings-section-header">
-              <div><h4 id="pm01Title">طرق الدفع</h4><p id="pm01Hint">إدارة طرق الدفع وتحديد المستخدمين الذين تظهر لهم.</p></div>
+              <div><h4 id="pm01Title">طرق الدفع</h4><p id="pm01Hint">إدارة وتجهيز طرق الدفع وخيارات الظهور. الإعدادات محفوظة ولم تُفعّل بعد في المواعيد والتحصيل والفوترة.</p></div>
               <button id="pm01Add" class="primary-btn" type="button" hidden>إضافة طريقة دفع</button>
             </div>
             <div id="pm01Status" class="status-message hidden" role="status" aria-live="polite"></div>
@@ -3887,14 +3887,14 @@
               <div class="grid-form">
                 <label><span id="pm01ArabicLabel">اسم طريقة الدفع بالعربية</span><input id="pm01Arabic" required maxlength="80" dir="rtl"></label>
                 <label><span id="pm01EnglishLabel">اسم طريقة الدفع بالإنجليزية</span><input id="pm01English" required maxlength="80" dir="ltr"></label>
-                <label><span id="pm01RouteLabel">التصنيف المحاسبي</span><select id="pm01Route" required><option value="unmapped">يحتاج مراجعة الربط</option><option value="cash">نقدي</option><option value="card">بطاقة / شبكة</option><option value="bank">تحويل بنكي</option></select></label>
+                <label><span id="pm01RouteLabel">التصنيف المحاسبي المقترح</span><select id="pm01Route" required><option value="unmapped">يحتاج مراجعة الربط</option><option value="cash">نقدي</option><option value="card">بطاقة / شبكة</option><option value="bank">تحويل بنكي</option></select></label>
               </div>
               <fieldset><legend id="pm01VisibilityLabel">إظهار طريقة الدفع لـ</legend>
                 <label><input type="checkbox" id="pm01Representative"><span id="pm01RepLabel">المندوب</span></label>
                 <label><input type="checkbox" id="pm01Driver"><span id="pm01DriverLabel">السائق</span></label>
                 <label><input type="checkbox" id="pm01Groomer"><span id="pm01GroomerLabel">الجرومر</span></label>
               </fieldset>
-              <label><input type="checkbox" id="pm01Active"><span id="pm01ActiveLabel">نشطة</span></label>
+              <label><input type="checkbox" id="pm01Active"><span id="pm01ActiveLabel">نشطة عند التفعيل</span></label>
               <div class="installation-settings-actions-cell"><button class="primary-btn" id="pm01Save" type="submit">حفظ</button><button class="secondary-btn" id="pm01Cancel" type="button">إلغاء</button></div>
             </form>
             <div class="table-wrap"><table><thead><tr id="pm01Head"></tr></thead><tbody id="pm01Body"></tbody></table></div>
@@ -5233,9 +5233,9 @@
   <script src="assets/js/installation-completion.js?v=18.56.230-P0933D"></script>
   <script src="assets/js/installation-operations-reports.js?v=18.56.141"></script>
   <script src="assets/js/installation-dashboard-settings.js?v=18.56.141"></script>
-  <script src="assets/js/installation-settings-management.js?v=18.56.141"></script>
+  <script src="assets/js/installation-settings-management.js?v=18.56.259-PM01ADMIN"></script>
   <script src="assets/js/mobile.js?v=18.56.141"></script>
-  <script src="assets/js/pwa.js?v=18.56.258-BI04B4FIX"></script>
+  <script src="assets/js/pwa.js?v=18.56.259-PM01ADMIN"></script>
   <script src="assets/js/native.js?v=18.56.141"></script>
 </body>
 </html>

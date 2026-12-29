@@ -13,3 +13,7 @@ assert.match(js,/rpc\('save_appointment_payment_method_v1',\{p_record:record\}\)
 assert.match(js,/record\.revision=r\.revision/);
 assert.match(js,/if\(seq!==pmState\.seq\|\|actor!==pmActor\(\)\)return/);
 console.log('PM01 settings structural checks passed');
+
+assert.match(js,/لم تُفعّل بعد في المواعيد والتحصيل والفوترة/);
+assert.match(html,/لم تُفعّل بعد في المواعيد والتحصيل والفوترة/);
+assert.match(js,/profile\?\.is_active===true/);
