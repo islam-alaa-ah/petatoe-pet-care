@@ -1,15 +1,15 @@
 {
-  "version": "18.56.262",
-  "build": 185862,
+  "version": "18.56.263",
+  "build": 185863,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "صلاحيات العقود وإعداد السداد الآجل",
-  "titleEn": "Contract access and deferred settlement setting",
+  "title": "رصيد العقد المستقل في بيتاتو",
+  "titleEn": "Independent PETATOE contract balance",
   "notes": [
-    "إظهار شاشات العقود المصرح بها، وإضافة تصنيف آجل في لوحة الإعدادات فقط. تخصيص الرصيد والتفعيل التشغيلي قيد الاستكمال."
+    "متابعة دفعات العقد والفواتير والرصيد المحلي بصورة مستقلة عن رصيد العميل في دفترة. لا تحصيل أو تخصيص جديد."
   ],
   "notesEn": [
-    "Show authorized contract screens and stage a deferred settlement option. Operational credit allocation remains pending."
+    "Track contract receipts, finalized invoices and local credit separately from Daftra customer credit. No new collection or allocation."
   ],
-  "cacheToken": "petatoe-pwa-18-56-262-p10perm"
+  "cacheToken": "petatoe-pwa-18-56-263-p10localbal"
 }
