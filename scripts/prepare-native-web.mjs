@@ -40,7 +40,10 @@ for (const suite of [
   "p10_credit_distribution_readback.mjs",
   "p10_local_contract_balance_ui.mjs",
   "p10_native_credit_readback.mjs",
-  "p0933d_confirmation_hold_feedback.cjs"
+  "p0933d_confirmation_hold_feedback.cjs",
+  "p0933d_customer_address_guard.mjs",
+  "p0933_customer_update_readback.mjs",
+  "p0933_customer_contact_scope.mjs"
 ]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
