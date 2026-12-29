@@ -32,7 +32,8 @@ for (const suite of [
   "cf04-session-boundary.mjs",
   "cf06-backup-crypto.mjs",
   "cf07-backup-core.mjs",
-  "pm01_settings_structure.mjs"
+  "pm01_settings_structure.mjs",
+  "p10_recurrence_ui.mjs"
 ]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});

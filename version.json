@@ -1,15 +1,15 @@
 {
-  "version": "18.56.259",
-  "build": 185859,
+  "version": "18.56.260",
+  "build": 185860,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "إعداد طرق الدفع — إدارة فقط",
-  "titleEn": "Payment methods — administrative staging",
+  "title": "إصلاح توليد مواعيد العقود",
+  "titleEn": "Contract recurrence scheduling fix",
   "notes": [
-    "إدارة طرق الدفع وخيارات ظهورها كإعدادات محفوظة. التفعيل في التحصيل والفواتير غير متاح بعد."
+    "عرض نطاق التواريخ بجانب زر التوليد، التوليد المباشر للمسودة، تمديد مدة العقد بموافقة صريحة فقط."
   ],
   "notesEn": [
-    "Manage staged payment methods and visibility; operational use remains locked."
+    "Show recurrence preview and required end date inline, generate draft dates directly, extend term only with explicit confirmation."
   ],
-  "cacheToken": "petatoe-pwa-18-56-259-pm01admin"
+  "cacheToken": "petatoe-pwa-18-56-260-p10recurrence"
 }

@@ -37,7 +37,14 @@ function createContractCore(){
     }
     return out;
   }
+  // Preview never mutates the agreed term. The caller must explicitly approve any extension.
+  function recurrencePreview(args){
+    date(args.first);date(args.start);date(args.end);
+    if(args.start>args.end||args.first<args.start)throw Error('OUTSIDE_TERM');
+    const dates=recurringDates({...args,end:'9999-12-31'}),requiredEnd=dates[dates.length-1];
+    return {dates,requiredEnd,needsExtension:requiredEnd>args.end};
+  }
   function receiptState(contractMinor,actualMinor,verifiedMinor){if(![contractMinor,actualMinor,verifiedMinor].every(Number.isSafeInteger)||contractMinor<0||actualMinor<0||verifiedMinor<0||verifiedMinor>actualMinor||actualMinor>contractMinor)throw Error("INVALID_RECEIPT");return {payment:actualMinor===0?"unpaid":actualMinor===contractMinor?"full":"partial",remaining:contractMinor-actualMinor,verified:verifiedMinor,pending:actualMinor-verifiedMinor}}
-  return Object.freeze({slots,minor,decimal,date,receiptDate,addDays,weekday,grossText,grossToNet,sessionValue,normalizeAnimals,validate,applyWeekday,recurringDates,receiptState});
+  return Object.freeze({slots,minor,decimal,date,receiptDate,addDays,weekday,grossText,grossToNet,sessionValue,normalizeAnimals,validate,applyWeekday,recurringDates,recurrencePreview,receiptState});
 }
 export const ContractCore = createContractCore();
