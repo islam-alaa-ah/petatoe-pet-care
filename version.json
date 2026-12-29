@@ -1,15 +1,15 @@
 {
-  "version": "18.56.264",
-  "build": 185864,
+  "version": "18.56.265",
+  "build": 185865,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "توضيح توقف التحقق قبل إصدار الفاتورة",
-  "titleEn": "Invoice preflight hold feedback",
+  "title": "تصحيح طريقة الدفع عند التأكيد",
+  "titleEn": "Correct payment method before issue",
   "notes": [
-    "إيقاف الانتظار المتكرر عند توقف تجديد دليل الفوترة دون تغيير صلاحيات الإصدار أو التحصيل."
+    "تعديل طريقة الدفعة المثبتة بعد التأكيد مع حفظ مبلغها وتاريخها."
   ],
   "notesEn": [
-    "Stop polling when billing evidence refresh is held; preserve issuance and collection guards."
+    "Confirm a payment method correction while preserving the amount and collection date."
   ],
-  "cacheToken": "petatoe-pwa-18-56-264-confirmhold"
+  "cacheToken": "petatoe-pwa-18-56-265-paymethod"
 }

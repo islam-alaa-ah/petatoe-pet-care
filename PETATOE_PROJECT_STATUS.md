@@ -1,6 +1,12 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
 آخر تحديث: 2026-12-29 الرياض | P09.33D / 18.56.264 / V87 / P10 مؤجلة
 
+## P09.33D — تصحيح طريقة الدفع عند التأكيد / 18.56.265
+### Superpowers Execution Report
+- using-superpowers، systematic-debugging، test-driven-development، verification-before-completion. PR #111 / fa3fafea619d761edb35a35a5a3690b14e33a5aa. تأكيد ما بعد #110 ed1d7cabb1221549d0ec433cd922cc259355c738: عملية المستخدم للبلاغ الأول انتقلت من sent_unknown إلى complete، طلب وحجز وفاتورة محلية واحدة ومطابقة مرجع دفترة ودفعة بنكية واحدة وصفر متبقٍ، دون تدخل مالي من المساعد.
+- البلاغ الثاني: الإيصال الموثق سليم لكن تسمية الدفع الإلكتروني خارج قائمة القراءة، وكان التصحيح يشترط فرق مبلغ. ملف supabase/migrations/20261229202722_p0933d_preissue_payment_method.sql مطبق بنجاح مع نفس ACL. التصحيح بموافقة صريحة قبل الإصدار، يطابق الأحداث والمبالغ ويحتفظ بالتاريخ والأصل ولا يصدر قبضاً خارجياً؛ حالة method_required لا تكفي للفوترة. تغيير الطريقة وحدها لا يغيّر المبلغ، الدفعات المتعددة لكل إيصال منفصل. لا تعيين تلقائي للموقع إلى بنك أو شبكة.
+- assets/js/installation-completion.js، assets/js/pwa.js، service-worker.js، index.html، version.json، tests/p0933d_method_correction.cjs. RED فشل valid(proof)، GREEN تصحيح نقدي وبنك وشبكة وإعادة الرد والمقسّم ومنع المبلغ الزائد والمدخل غير المدعوم، نجح p0933d_confirmation_hold_feedback وp0932h_approval_renewal_ui (50) وsyntax. مراجعة ذاتية ومطابقة ملفات GitHub 7/7. لا تجربة كتابة على موعد العميل. نشر Cloudflare ينتظر الدمج والتحقق. V87 ثابت وP10 مؤجلة.
+
 ## P09.33D — استعادة التغطية الفعلية 23:18 الرياض
 ### Superpowers Execution Report
 - using-superpowers، systematic-debugging، test-driven-development، verification-before-completion. مراجعة AGENTS.md، سجل المشروع، العاملين evidence V7 وbackground V15 وread-sync V15 وSQL المنشور. PR #110، اختبار bdfefe8db1e11f72324178cebd5f2d1d09fb690d في tests/p0933d_external_review.sql، تعديل 1aaeea43a6a2b761340a2810985e82dd4179f87b في supabase/migrations/20261229201746_p0933d_signed_external_review.sql وملف الحالة هذا.
