@@ -20,6 +20,15 @@ export function runAddressGuardTests(plan,verify,build,assert){
  eq(p({...client,address1:"شارع 123 الروضة"}).reason,"CUSTOMER_NATIONAL_ADDRESS_REVIEW");
  const settled={...client,city:"جدة",postal_code:"",address1:"الروضه"};
  eq(p(settled).status,"UNCHANGED");
+ // The full linked-card check must use the same case-normalized name rule
+ // as the branch-wide identity scan; never accept a different name/phone.
+ eq(p({...settled,business_name:"fixture CLIENT"}).status,"UNCHANGED");
+ eq(p({...settled,business_name:"Other display",first_name:"FIXTURE",last_name:"client"}).status,"UNCHANGED");
+ eq(p({...settled,business_name:"Fixture Other"}).reason,"CUSTOMER_IDENTITY_HOLD");
+ eq(p({...settled,business_name:"fixture CLIENT",phone2:"0500000001"}).reason,"CUSTOMER_IDENTITY_HOLD");
+ eq(plan({client:{...settled,business_name:"fixture CLIENT"},local,linkedId:"124"}).reason,"CUSTOMER_FULL_READ_OR_TYPE_HOLD");
+ eq(p({...settled,business_name:"fixture CLIENT",branch_id:"2"}).reason,"CUSTOMER_FULL_READ_OR_TYPE_HOLD");
+ eq(p({...settled,business_name:"fixture CLIENT",suspend:"1"}).reason,"CUSTOMER_FULL_READ_OR_TYPE_HOLD");
  eq(p({...settled,address1:"الروضة — شارع 20"}).status,"UNCHANGED");
  eq(p({...settled,address1:"الروضة / أبحر الشمالية"}).reason,"CUSTOMER_NATIONAL_ADDRESS_REVIEW");
  eq(p({...settled,address1:"شارع آخر 20"}).reason,"CUSTOMER_NATIONAL_ADDRESS_REVIEW");
