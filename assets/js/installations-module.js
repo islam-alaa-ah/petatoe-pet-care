@@ -848,8 +848,8 @@
       <div><span>${esc(appointmentT('appointmentNew.summary.discount','Discount After VAT'))}</span><strong>${money(row.discountAmount)}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.vat15','VAT 15%'))}</span><strong>${money(row.taxAmount)}</strong></div>
       <div><span>${esc(appointmentT('appointmentNew.summary.final','Final Total'))}</span><strong>${money(row.finalAmount||row.totalServicesAmount)}</strong></div>
-      <div><span>${esc(appointmentT('appointmentNew.collection.collected','Amount Collected'))}</span><strong>${money(collection.amountCollected||0)}</strong></div>
-      <div><span>${esc(appointmentT('appointmentNew.collection.status','Collection Status'))}</span><strong>${esc(collectionLabel(collection.collectionStatus||'غير محصل'))}</strong></div>
+      <div><span>${esc((row.contractMarker?(String(document.documentElement.lang||'ar').startsWith('en')?'Collected for this appointment':'المبلغ المحصل لهذا الموعد'):appointmentT('appointmentNew.collection.collected','Amount Collected')))}</span><strong>${money(collection.amountCollected||0)}</strong></div>
+      <div><span>${esc(appointmentT('appointmentNew.collection.status','Collection Status'))}</span><strong>${esc(window.InstallationsService?.contractCollectionStatusLabel?.(row,collectionLabel(collection.collectionStatus||'غير محصل'))||collectionLabel(collection.collectionStatus||'غير محصل'))}</strong></div>
       <div><span>${esc(appointmentT('appointmentNew.collection.payment','Payment Method'))}</span><strong>${esc(paymentLabel(collection.paymentMethod||'')||'—')}</strong></div>
       <div><span>${esc(appointmentT('appointments.common.notes','Notes'))}</span><strong>${esc(row.notes||'—')}</strong></div>
     </div><section class="installation-view-services"><h4>${esc(appointmentT('appointmentNew.services.title','Service Details'))}</h4>${services}</section><section class="installation-view-services"><h4>${esc(appointmentT('appointmentNew.animals.title','Pet Details'))}</h4>${animals}</section>`;
