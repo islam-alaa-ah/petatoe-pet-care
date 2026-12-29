@@ -111,10 +111,13 @@
       if (!source) return false;
       // BI04B4: allow only view and guarded expense import (edit) for super admins.
       if (key === "daftraExpenses" && (this.currentRole() !== "super_admin" || !["view","edit"].includes(normalizedAction))) return false;
-      // P10: only scoped read-only session calendar is released to non-admin roles.
+      // P10 scoped server RPCs enforce each screen/action and customer/visit scope.
       if (["contractsDashboard","contractsNew","contractsList","contractsTemplates","contractsSessions","contractsReceipts","contractsRenewals","contractsSettlements","contractsReports","contractsSettings"].includes(key) && this.currentRole() !== "super_admin") {
-        if (key !== "contractsSessions" || normalizedAction !== "view") return false;
-        if (source.canScreen?.("installationSchedule","view") !== true && source.canScreen?.("installationExecution","view") !== true) return false;
+        if (source.canScreen?.(key,"view") !== true) return false;
+        if (key === "contractsSessions") {
+          if (normalizedAction !== "view") return false;
+          if (source.canScreen?.("installationSchedule","view") !== true && source.canScreen?.("installationExecution","view") !== true) return false;
+        }
       }
       return source.canScreen?.(key, normalizedAction) === true;
     },

@@ -1,15 +1,15 @@
 {
-  "version": "18.56.261",
-  "build": 185861,
+  "version": "18.56.262",
+  "build": 185862,
   "forceUpdate": false,
   "releaseDate": "2026-12-29",
-  "title": "تصحيح عرض جلسات العقود",
-  "titleEn": "Contract appointment detail fix",
+  "title": "صلاحيات العقود وإعداد السداد الآجل",
+  "titleEn": "Contract access and deferred settlement setting",
   "notes": [
-    "إظهار ارتباط الجلسة بالعقد وفصل تحصيل الموعد عن العقد وتصحيح إجمالي ما قبل الخصم. دون تعديل مالي."
+    "إظهار شاشات العقود المصرح بها، وإضافة تصنيف آجل في لوحة الإعدادات فقط. تخصيص الرصيد والتفعيل التشغيلي قيد الاستكمال."
   ],
   "notesEn": [
-    "Verify contract link in appointment details, distinguish contract payment from session receipt, correct gross display. No financial writes."
+    "Show authorized contract screens and stage a deferred settlement option. Operational credit allocation remains pending."
   ],
-  "cacheToken": "petatoe-pwa-18-56-261-p10detail"
+  "cacheToken": "petatoe-pwa-18-56-262-p10perm"
 }
