@@ -20,3 +20,6 @@ assert.throws(()=>draft(split,'266','238','تصحيح',247,247));
 assert.throws(()=>draft(split,'266','237','تصحيح',247,247,'نقدي'));
 assert(!valid({...proof,dispatchAllowed:true}));
 console.log('method correction checks passed');
+const addressHint=u.includes("updated?.reason==='CUSTOMER_NATIONAL_ADDRESS_REVIEW'")&&u.includes("p.reason==='CUSTOMER_NATIONAL_ADDRESS_REVIEW'");
+assert(addressHint,'address review must be distinguishable from an ambiguous write');
+assert(u.includes('updated.remoteWrites===0'));
