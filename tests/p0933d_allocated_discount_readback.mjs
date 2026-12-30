@@ -26,6 +26,23 @@ Object.assign(i,{gross:'307.00',net:'266.96',vat:'40.04',netBeforeDiscount:'267.
 f.plan.paymentEvents[0].amount='307.00';f.payments[0].amount='307';
 Object.assign(f.inv,{summary_total:'307',summary_paid:'307',summary_unpaid:'0',summary_subtotal:'267.03652173913',summary_discount:'0.08',discount_amount:'0.08',InvoiceItem:amounts.map((x,k)=>({id:String(601+k),invoice_id:'401',store_id:2,product_id:i.lines[k].productId,tax1:1,tax2:null,quantity:'1',unit_price:x[1],calculated_discount:x[2],subtotal:x[3],summary_tax1:x[4],discount:null,unit_factor:null,unit_factor_id:null})),InvoiceTax:[{invoice_id:'401',tax_id:1,included:1,value:15,invoice_value:'40.0435'}]});
 eq(verifyCollectionDocuments(f.snap,f.inv,f.payments)?.payments[0]?.remotePayment,402,'fractional allocation');
+
+// Only the derived header aggregate may differ by at most 0.00001 SAR.
+// The entered discount, invoice total, line allocations and tax remain exact.
+for(const v of ['0.08001','0.07999']){
+ const x=clone(f.inv);x.summary_discount=v;
+ eq(verifyCollectionDocuments(f.snap,x,f.payments)?.payments[0]?.remotePayment,402,'derived summary precision');
+}
+for(const v of ['0.08002','0.07998','0.09','0.08001000000001','8e-2']){
+ const x=clone(f.inv);x.summary_discount=v;eq(verifyCollectionDocuments(f.snap,x,f.payments),null,'excess or malformed derived discount');
+}
+const exactDiscount=clone(f.inv);exactDiscount.summary_discount='0.08001';exactDiscount.discount_amount='0.08001';
+eq(verifyCollectionDocuments(f.snap,exactDiscount,f.payments),null,'entered discount stays exact');
+const badAllocation=clone(f.inv);badAllocation.summary_discount='0.08001';badAllocation.InvoiceItem[0].calculated_discount='0.0191167122573922';
+eq(verifyCollectionDocuments(f.snap,badAllocation,f.payments),null,'line allocation remains required');
+const zeroDiscount=fixture([287.5],0);zeroDiscount.inv.summary_discount='0.00001';
+eq(verifyCollectionDocuments(zeroDiscount.snap,zeroDiscount.inv,zeroDiscount.payments),null,'zero discount stays exact');
+
 for(const change of [x=>x.InvoiceItem[0].calculated_discount='0.0191167122573922',x=>x.InvoiceItem[0].calculated_discount='-0.0091167122573922',x=>x.InvoiceItem[0].calculated_discount='0.0091167122573922000000001',x=>x.InvoiceItem[0].calculated_discount='9e-3',x=>x.InvoiceItem[0].calculated_discount='0.0091167122573922oops',x=>x.InvoiceItem[0].unit_price='34.9945000000000001',x=>x.InvoiceItem[0].summary_tax1='4.57',x=>x.summary_total='307.01',x=>x.summary_discount='0.07',x=>x.InvoicePayment[0].amount='306.99',x=>x.InvoiceTax[0].invoice_value='40.05',x=>x.po_number='OTHER',x=>x.e_invoice_status='Invalid',x=>x.InvoiceItem[0].product_id='999',x=>x.InvoiceItem[0].quantity='2']){const v=clone(f.inv);change(v);eq(verifyCollectionDocuments(f.snap,v,f.payments),null);}
 eq(verifyCollectionDocuments(f.snap,f.inv,[...f.payments,f.payments[0]]),null);
 
