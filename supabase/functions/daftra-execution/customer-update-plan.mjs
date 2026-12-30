@@ -108,7 +108,7 @@ export function createLinkedCustomerUpdateHandler({authenticate,isAdmin,readScop
    const a=await readScope(body.requestNumber,actor);
    if(a?.scopeReady!==true||a.requestNumber!==body.requestNumber||!uuid(a.request?.id)||!uuid(a.request?.customer_id)||!uuid(a.visit?.id)||!/^[1-9]\d{0,14}$/.test(String(a.linkedId)))return out("HOLD","CUSTOMER_SCOPE_HOLD",{remoteWrites:0});
    if(!modeOK(await readMode(token,a.request.id),body))return out("HOLD","MODE_CHANGED",{remoteWrites:0});
-   const coverage=await readCustomers(),identity=reviewIdentity(a.customer,a.linkedId,coverage);
+   const coverage=await readCustomers(),identity=reviewIdentity(a.customer,a.linkedId,coverage,a.duplicateApproval);
    if(identity?.reason!=="LINK_IDENTITY_MATCH"||identity.searchComplete!==true)return out("HOLD","CUSTOMER_IDENTITY_HOLD",{remoteWrites:0});
    const before=await readClient(a.linkedId),plan=planLinkedCustomerUpdate({client:before,local:a.customer,linkedId:a.linkedId});
    if(plan.status==="HOLD")return out("HOLD",plan.reason,{remoteWrites:0});
@@ -119,6 +119,7 @@ export function createLinkedCustomerUpdateHandler({authenticate,isAdmin,readScop
    // PUT is permitted only after two equal complete reads and a fresh scoped mode check.
    // Never automatically retry a failed or ambiguous PUT; compare the resulting record instead.
    if(await isAdmin(actor)!==true||!sameLinkedClient(a,await readScope(body.requestNumber,actor))||!modeOK(await readMode(token,a.request.id),body))return out("HOLD","CUSTOMER_SCOPE_CHANGED",{remoteWrites:0});
+   if(a.duplicateApproval){const fresh=reviewIdentity(a.customer,a.linkedId,await readCustomers(),a.duplicateApproval);if(fresh?.reason!=="LINK_IDENTITY_MATCH"||fresh.searchComplete!==true||!sameLinkedClient(a,await readScope(body.requestNumber,actor))||await isAdmin(actor)!==true||!modeOK(await readMode(token,a.request.id),body))return out("HOLD","CUSTOMER_IDENTITY_HOLD",{remoteWrites:0});}
    attempted=true;try{await putClientOnce(a.linkedId,plan.body)}catch{}
    const after=await readClient(a.linkedId);
    if(!verifyLinkedCustomerUpdate(before,after,plan))return out("RECOVERY_REQUIRED","CUSTOMER_UPDATE_RESULT_UNCONFIRMED",{remoteWrites:1});

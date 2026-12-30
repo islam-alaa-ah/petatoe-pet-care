@@ -67,7 +67,7 @@ export function parseCustomerCoveragePage(body,page,per=100){
  return {rows,total,pages};
 }
 
-export function reviewCustomerIdentity(local,linkedId,coverage){
+export function reviewCustomerIdentity(local,linkedId,coverage,duplicateApproval=null){
  const result=(reason,extra={})=>({reason,searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0,...extra});
  const name=v=>normalizeCustomerContactText(v).toLowerCase();
  try{
@@ -83,6 +83,24 @@ export function reviewCustomerIdentity(local,linkedId,coverage){
    if(hit){possible.push(String(r.id));if(valid&&strict.includes(primary)&&String(r.suspend)==="0"&&!loose.some((x,i)=>x&&phones.has(x)&&strict[i]!==x))matches.push(String(r.id));}
   }
   const common={searchComplete:true,scannedCount:seen.size,phoneCandidateCount:possible.length,nameCandidateCount:names.length,verifiedCandidateCount:matches.length};
+  // An explicit server-side reviewed selection is valid only for the exact
+  // complete candidate group that was independently approved. Never infer it
+  // from the request body or a phone/name similarity heuristic.
+  if(duplicateApproval!==null&&duplicateApproval!==undefined){
+   const approved=duplicateApproval,primaryId=String(approved?.primaryId??"");
+   const held=()=>result(linkedId===null?"IDENTITY_OR_DUPLICATE_REVIEW":"LINK_IDENTITY_HOLD",common);
+   if(!/^[1-9]\d{0,14}$/.test(primaryId)||!Array.isArray(approved?.rows)||approved.rows.length<2||approved.rows.length>20)return held();
+   const ids=approved.rows.map(row=>Array.isArray(row)?row[0]:null);
+   if(new Set(ids).size!==ids.length||!ids.includes(primaryId)||ids.some(id=>typeof id!=="string"||!/^[1-9]\d{0,14}$/.test(id)))return held();
+   const exactIds=actual=>actual.length===ids.length&&ids.every(id=>actual.includes(id));
+   if(!exactIds(matches)||!exactIds(possible)||!exactIds(names))return held();
+   const group=coverage.rows.filter(r=>ids.includes(String(r.id)));
+   if(group.some(r=>name(r.business_name)!==identity||![primary,secondary].filter(Boolean).every(ph=>[r.phone1,r.phone2].map(x=>normalizeCustomerPhone(x)).includes(ph))))return held();
+   const canonical=canonicalCustomerCoverage({readComplete:true,total:group.length,rows:group});
+   if(JSON.stringify(canonical.rows)!==JSON.stringify(approved.rows))return held();
+   if(linkedId!==null)return String(linkedId)===primaryId?result("LINK_IDENTITY_MATCH",{...common,reviewedDuplicate:true}):held();
+   return result("EXISTING_LINK_REVIEW_READY",{...common,reviewedDuplicate:true});
+  }
   if(linkedId!==null)return result(matches.length===1&&possible.length===1&&matches[0]===String(linkedId)?"LINK_IDENTITY_MATCH":"LINK_IDENTITY_HOLD",common);
   if(possible.length===1&&matches.length===1)return result("EXISTING_LINK_REVIEW_READY",common);
   if(possible.length||names.length)return result("IDENTITY_OR_DUPLICATE_REVIEW",common);
@@ -120,7 +138,7 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
     const observedFrom=new Date().toISOString(),coverage=await readCustomers(),canonical=canonicalCustomerCoverage(coverage);
     const sha256=await digest(JSON.stringify(canonical));
     if(typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw Error("COVERAGE_DIGEST_HOLD");
-    customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
+    customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage,a.duplicateApproval),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
    }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    let b;try{b=await readScope(body.requestNumber,actor);}catch{return out("APPOINTMENT_SCOPE_RECHECK_HOLD");}if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");

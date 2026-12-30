@@ -248,7 +248,10 @@ async function readAppointmentPreflightScope(requestNumber,actor){
   }
  }
  const clean=(x,max=500)=>{if(x==null)return "";if(typeof x!=="string"||x.length>max)throw Error("P0931_ADDRESS_VALUE_HOLD");return x.trim()};
- return {...scope,customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(city?.name)||clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
+ if(!uuid(scope.visit?.id))throw Error("P0931_CUSTOMER_SCOPE_HOLD");
+ const duplicateApproval=await call("/rest/v1/rpc/daftra_p0933d_reviewed_duplicate_customer_read",{...auth,body:{p_actor:actor,p_request:request,p_visit:scope.visit.id,p_crm:customer}});
+ if(duplicateApproval!==null&&(typeof duplicateApproval!=="object"||Array.isArray(duplicateApproval)))throw Error("CUSTOMER_DUPLICATE_APPROVAL_READ_HOLD");
+ return {...scope,...(duplicateApproval?{duplicateApproval}:{}),customer:{...scope.customer,customer_number:clean(local.customer_number,100),customer_type:clean(local.customer_type,100),email:clean(local.email,254),appointment_address:clean(q.installation_address),customer_address:clean(local.address),city:clean(city?.name)||clean(area?.city)||clean(local.city),district:clean(area?.name)||clean(local.district),region:clean(area?.region)||clean(local.region)}};
 }
 async function canManageInvoiceCustomer(actor){
  const {service}=config();return (await call("/rest/v1/rpc/daftra_p0932_customer_actor_check",{token:"Bearer "+service,key:service,body:{p_actor:actor}}))===true;
@@ -265,7 +268,7 @@ const customerMatchLink=createExistingCustomerLink({
  readScope:readAppointmentPreflightScope,
  readCustomers:()=>createPaidServiceTransport({apiKey:()=>env("DAFTRA_API_KEY"),getToken:getAuditToken,readJson:limitedJson}).readCustomerCoverage(),
  digest:async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join(""),
- commit:body=>{const {service}=config();return call("/rest/v1/rpc/daftra_p0925_customer_match_commit",{token:"Bearer "+service,key:service,body});},
+ commit:body=>{const {service}=config();const path=Object.hasOwn(body,"p_duplicate_approval")?"/rest/v1/rpc/daftra_p0933d_reviewed_duplicate_match_commit":"/rest/v1/rpc/daftra_p0925_customer_match_commit";return call(path,{token:"Bearer "+service,key:service,body});},
  recoverOnly:(body,token)=>individualCustomerHandler(body,token,true)
 });
 const individualCustomerHandler=(body,token,recoveryOnly=false)=>createIndividualCustomerHandler({

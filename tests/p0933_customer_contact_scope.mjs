@@ -22,11 +22,12 @@ const index=readFileSync(new URL('../supabase/functions/daftra-execution/index.j
 const scoped=index.slice(index.indexOf('async function readAppointmentPreflightScope'),index.indexOf('async function canManageInvoiceCustomer'));
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const [request,customerId,masterArea,visitArea,cityId]=[1,2,3,4,5].map(id);
-async function lookup({visit=null,master=masterArea,canonicalCity=true,denied=false,brokenCity=false}={}){
+async function lookup({visit=null,master=masterArea,canonicalCity=true,denied=false,brokenCity=false,approval=null}={}){
  const calls=[];
  const read=new Function('config','call',`return (${scoped.trim()})`)(()=>({service:'fixture'}),async path=>{
   calls.push(path);
-  if(path.includes('/rpc/'))return denied?{scopeReady:false}:{scopeReady:true,request:{id:request,customer_id:customerId},customer};
+  if(path.includes('/rpc/daftra_p0933d_reviewed_duplicate_customer_read'))return approval;
+  if(path.includes('/rpc/'))return denied?{scopeReady:false}:{scopeReady:true,request:{id:request,customer_id:customerId},visit:{id:id(7)},customer};
   if(path.includes('/installation_requests?'))return [{id:request,customer_id:customerId,neighborhood_id:visit}];
   if(path.includes('/customers?'))return [{id:customerId,neighborhood_id:master,address:'عنوان العميل',city:'مدينة البطاقة'}];
   if(path.includes('/installation_neighborhoods?'))return [{id:visit??master,name:visit?'حي الموعد':'حي العميل',city:'الاسم القديم',city_id:canonicalCity?cityId:null}];
@@ -43,4 +44,8 @@ const denied=await lookup({denied:true});
 assert.equal((await denied.read()).scopeReady,false);
 assert.equal(denied.calls.length,1);
 await assert.rejects((await lookup({brokenCity:true})).read(),/P0931_ADDRESS_SCOPE_HOLD/);
-console.log('P0933_CUSTOMER_CONTACT_SCOPE_PASS 21');
+const reviewed=await lookup({approval:{primaryId:'7',rows:[['7'],['8']]}});
+assert.deepEqual((await reviewed.read()).duplicateApproval,{primaryId:'7',rows:[['7'],['8']]});
+assert.equal(reviewed.calls.filter(p=>p.includes('reviewed_duplicate_customer_read')).length,1);
+assert.equal(Object.hasOwn(await (await lookup()).read(),'duplicateApproval'),false);
+console.log('P0933_CUSTOMER_CONTACT_SCOPE_PASS 24');
