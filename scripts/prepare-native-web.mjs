@@ -43,7 +43,8 @@ for (const suite of [
   "p0933d_confirmation_hold_feedback.cjs",
   "p0933d_customer_address_guard.mjs",
   "p0933_customer_update_readback.mjs",
-  "p0933_customer_contact_scope.mjs"
+  "p0933_customer_contact_scope.mjs",
+  "p0933d_reviewed_duplicate_customer.mjs"
 ]) await import(new URL("../tests/" + suite, import.meta.url));
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
