@@ -138,7 +138,7 @@ export function createAppointmentPreflight({authenticate,isAdmin,readScope,readC
     const observedFrom=new Date().toISOString(),coverage=await readCustomers(),canonical=canonicalCustomerCoverage(coverage);
     const sha256=await digest(JSON.stringify(canonical));
     if(typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw Error("COVERAGE_DIGEST_HOLD");
-    customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
+    customer={...reviewCustomerIdentity(a.customer,a.linkedId,coverage,a.duplicateApproval),coverage:{version:1,total:canonical.total,sha256,observedFrom,observedTo:new Date().toISOString(),independentCoverageVerified:false}};
    }catch{customer={reason:"CUSTOMER_SEARCH_INCOMPLETE",searchComplete:false,creationAllowed:false,linkAllowed:false,customerAbsenceProven:false,writeAttempts:0};}
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    let b;try{b=await readScope(body.requestNumber,actor);}catch{return out("APPOINTMENT_SCOPE_RECHECK_HOLD");}if(b?.scopeReady!==true||JSON.stringify(a)!==JSON.stringify(b))return out("APPOINTMENT_SCOPE_CHANGED");
