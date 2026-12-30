@@ -30,17 +30,17 @@ export function createExistingCustomerLink({authenticate,isAdmin,readScope,readC
    const a=await readScope(body.requestNumber,actor);
    if(a?.scopeReady!==true||a.requestNumber!==body.requestNumber||![a.request?.id,a.request?.customer_id,a.visit?.id].every(uuid))return out("CUSTOMER_SCOPE_HOLD");
    if(a.linkedId!==null)return out("CUSTOMER_ALREADY_LINKED",200,{status:"LINKED"});
-   const {coverage,canonical,sha}=await readStableCustomerCoverage(readCustomers,digest),remote=selectExactExistingCustomer(a.customer,coverage);
+   const {coverage,canonical,sha}=await readStableCustomerCoverage(readCustomers,digest),remote=selectExactExistingCustomer(a.customer,coverage,a.duplicateApproval);
    if(!remote)return out("CUSTOMER_MATCH_OR_CREATE_REVIEW_HOLD");
    if(await isAdmin(actor)!==true)return out("DENIED",403);
    const b=await readScope(body.requestNumber,actor);
    if(JSON.stringify(a)!==JSON.stringify(b))return out("CUSTOMER_SCOPE_CHANGED");
    let result=null;
-   try{result=await commit({p_actor:actor,p_request_number:body.requestNumber,p_request:a.request.id,p_visit:a.visit.id,p_crm:a.request.customer_id,p_coverage_sha256:sha,p_count:canonical.total,p_remote:remote});}catch{}
+   try{result=await commit({p_actor:actor,p_request_number:body.requestNumber,p_request:a.request.id,p_visit:a.visit.id,p_crm:a.request.customer_id,p_coverage_sha256:sha,p_count:canonical.total,p_remote:remote,...(a.duplicateApproval?{p_duplicate_approval:a.duplicateApproval}:{})});}catch{}
    if(result?.state!=="linked"||result.remoteWrites!==0||result.dispatchAllowed!==false){
     // An earlier POST may already have created this exact customer. Recovery must
     // never reserve or issue another POST, even if coverage changes meanwhile.
-    if(typeof recoverOnly!=="function")return out("CUSTOMER_LINK_HOLD");
+    if(a.duplicateApproval||typeof recoverOnly!=="function")return out("CUSTOMER_LINK_HOLD");
     const recovery=await recoverOnly({action:"customer_create_individual",requestNumber:body.requestNumber},token);
     if(recovery?.data?.status!=="LINKED"||recovery.data.remoteWrites!==0||recovery.data.dispatchAllowed!==false)return out("CUSTOMER_LINK_RECOVERY_HOLD");
    }
