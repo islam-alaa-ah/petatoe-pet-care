@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {reviewCustomerIdentity,canonicalCustomerCoverage} from '../supabase/functions/daftra-execution/appointment-preflight.mjs';
-import {selectExactExistingCustomer} from '../supabase/functions/daftra-execution/customer-match-link.mjs';
+import {selectExactExistingCustomer,createExistingCustomerLink} from '../supabase/functions/daftra-execution/customer-match-link.mjs';
 export function runDuplicateTests(review,canonical,select,assert){
  const local={customer_name:"Fixture Client",phone:"0500000000",normalized_phone:"966500000000",secondary_phone:null};
  const row=(id,extra={})=>({id:String(id),business_name:"Fixture Client",first_name:null,last_name:null,phone1:null,phone2:"0500000000",branch_id:"1",suspend:"0",...extra});
@@ -31,4 +31,34 @@ export function runDuplicateTests(review,canonical,select,assert){
  eq(review(local,null,cov([rows[2]])).reason,"CUSTOMER_CREATION_REVIEW_READY");
  return count;
 }
-console.log("REVIEWED_DUPLICATE_PASS",runDuplicateTests(reviewCustomerIdentity,canonicalCustomerCoverage,selectExactExistingCustomer,assert));
+
+export async function runDuplicateHandlerTests(createLink,canonical,assert){
+ const id=n=> "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const local={customer_name:"Fixture Client",phone:"0500000000"};
+ const row=n=>({id:String(n),business_name:"Fixture Client",first_name:null,last_name:null,phone1:null,phone2:"0500000000",branch_id:"1",suspend:"0"});
+ const rows=[row(101),row(102)];
+ const coverage={readComplete:true,total:2,rows};
+ const approval={primaryId:"101",rows:canonical(coverage).rows};
+ let count=0;const eq=(a,b)=>{assert.deepEqual(a,b);count++};
+ const run=async({approved=approval,allowed=true,failCommit=false,changed=false,extra=false}={})=>{
+  let linked=null,calls=[],reads=0,recovered=0;
+  const handler=createLink({
+   authenticate:async()=>id(1),isAdmin:async()=>allowed,
+   readScope:async()=>({scopeReady:true,requestNumber:"INS-2026-000001",request:{id:id(2),customer_id:id(3)},visit:{id:id(4)},customer:local,linkedId:linked,duplicateApproval:changed&&++reads>1?{status:"STALE"}:approved}),
+   readCustomers:async()=>extra?{readComplete:true,total:3,rows:[...rows,row(103)]}:coverage,
+   digest:async()=>"a".repeat(64),
+   commit:async args=>{calls.push(args);if(failCommit)return {state:"hold"};linked=args.p_remote.id;return {state:"linked",remoteWrites:0,dispatchAllowed:false};},
+   recoverOnly:async()=>{recovered++;return {data:{status:"HOLD"}}}
+  });
+  const result=await handler({action:"customer_match_link",requestNumber:"INS-2026-000001"},"Bearer fixture");
+  return {result:result.data,calls,recovered};
+ };
+ let r=await run();eq(r.result.status,"LINKED");eq(r.result.remoteWrites,0);eq(r.calls.length,1);eq(r.calls[0].p_remote.id,"101");eq(r.calls[0].p_duplicate_approval,approval);
+ r=await run({approved:null});eq(r.result.status,"HOLD");eq(r.calls.length,0);
+ r=await run({allowed:false});eq(r.calls.length,0);eq(r.result.reason,"DENIED");
+ r=await run({changed:true});eq(r.calls.length,0);eq(r.result.reason,"CUSTOMER_SCOPE_CHANGED");
+ r=await run({extra:true});eq(r.calls.length,0);eq(r.result.status,"HOLD");
+ r=await run({failCommit:true});eq(r.calls.length,1);eq(r.recovered,0);eq(r.result.status,"HOLD");
+ return count;
+}
+console.log("REVIEWED_DUPLICATE_PASS",runDuplicateTests(reviewCustomerIdentity,canonicalCustomerCoverage,selectExactExistingCustomer,assert)+await runDuplicateHandlerTests(createExistingCustomerLink,canonicalCustomerCoverage,assert));
