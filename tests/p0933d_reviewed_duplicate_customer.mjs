@@ -29,6 +29,18 @@ export function runDuplicateTests(review,canonical,select,assert){
  eq(select(local,single)?.id,"101");
  eq(review(local,"101",single).reason,"LINK_IDENTITY_MATCH");
  eq(review(local,null,cov([rows[2]])).reason,"CUSTOMER_CREATION_REVIEW_READY");
+ // Same display name is not a duplicate identity when the phone is unique.
+ const sameName=cov([row(101),row(102,{phone2:"0500000002"})]);
+ eq(review(local,null,sameName).reason,"EXISTING_LINK_REVIEW_READY");
+ eq(select(local,sameName)?.id,"101");
+ eq(review(local,"101",sameName).reason,"LINK_IDENTITY_MATCH");
+ eq(select(local,cov([row(101),row(102,{business_name:"Different"} )])),null);
+ eq(select(local,cov([row(101,{suspend:"1"}),row(102,{phone2:"0500000002"})])),null);
+ eq(select(local,cov([row(101,{branch_id:"2"}),row(102,{phone2:"0500000002"})])),null);
+ eq(select(local,{...sameName,readComplete:false}),null);
+ eq(select({...local,secondary_phone:"0500000003"},sameName),null);
+ eq(select(local,sameName,approval),null);
+
  return count;
 }
 

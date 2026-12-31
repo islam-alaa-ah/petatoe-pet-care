@@ -3,7 +3,7 @@ import {canonicalCustomerCoverage,reviewCustomerIdentity,normalizeCustomerPhone}
 export function selectExactExistingCustomer(local,coverage,duplicateApproval=null){
  const result=reviewCustomerIdentity(local,null,coverage,duplicateApproval);
  if(result.reason!=="EXISTING_LINK_REVIEW_READY")return null;
- if(!result.reviewedDuplicate&&(result.verifiedCandidateCount!==1||result.phoneCandidateCount!==1||result.nameCandidateCount!==1))return null;
+ if(!result.reviewedDuplicate&&(result.verifiedCandidateCount!==1||result.phoneCandidateCount!==1))return null;
  const name=v=>typeof v==="string"?v.normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase():"";
  const primary=normalizeCustomerPhone(local.phone)||normalizeCustomerPhone(local.normalized_phone),secondary=normalizeCustomerPhone(local.secondary_phone);
  const matches=coverage.rows.filter(r=>name(r.business_name)===name(local.customer_name)&&String(r.suspend)==="0"&&String(r.branch_id)==="1"&&[primary,secondary].filter(Boolean).every(ph=>[r.phone1,r.phone2].map(x=>normalizeCustomerPhone(x)).includes(ph)));
