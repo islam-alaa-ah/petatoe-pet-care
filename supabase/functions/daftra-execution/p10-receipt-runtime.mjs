@@ -109,10 +109,10 @@ export function createReceiptRuntimeHandler({authenticate,context,serviceDb,tran
     async recordClientPayment(p,claim){
      // The claim was committed before any financial request. Recheck both local and remote state.
      const committed=await read();
-     if(ctx.state!=="not_dispatched"||body.action!=="contract_receipt_send"||!samePlan(p,committed.plan)||committed.claimToken!==claim.claimToken||committed.state!=="sent_unknown"||committed.ready!==true)throw Error("P10_RECEIPT_CLAIM_HOLD");
-     if(await receiptPreflight(committed,transport,readRoutes)!=="P10_RECEIPT_PREFLIGHT_PASS")throw Error("P10_RECEIPT_RECHECK_HOLD");
+     if(ctx.state!=="not_dispatched"||body.action!=="contract_receipt_send"||!samePlan(p,committed.plan)||committed.claimToken!==claim.claimToken||committed.state!=="sent_unknown"||committed.ready!==true){console.warn("P10_RECEIPT_PREPOST_CLAIM_HOLD");throw Error("P10_RECEIPT_CLAIM_HOLD");}
+     if(await receiptPreflight(committed,transport,readRoutes)!=="P10_RECEIPT_PREFLIGHT_PASS"){console.warn("P10_RECEIPT_PREPOST_RECHECK_HOLD");throw Error("P10_RECEIPT_RECHECK_HOLD");}
      networkAttempted=true;
-     return transport.recordClientPaymentOnce(p,claim,committed);
+     try{return await transport.recordClientPaymentOnce(p,claim,committed)}catch{console.warn("P10_RECEIPT_POST_UNCONFIRMED");throw Error("P10_RECEIPT_POST_UNCONFIRMED")}
     },
     async getClientPayment(id){return transport.readClientPaymentDetail(id)},
     async findByMarker(){

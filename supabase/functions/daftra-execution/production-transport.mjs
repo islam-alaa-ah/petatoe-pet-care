@@ -43,13 +43,13 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
  const validScope=s=>{if(s?.branchId!=="1"||!/^PETATOE-[a-f0-9]{64}$/.test(s.reference??""))throw Error("SCOPE_HOLD");return {client:id(s.clientId),date:day(s.executionDate)};};
  let sent=false;
  async function headers(oauth){if(oauth){const a=await getToken();if(a?.ok!==true||typeof a.token!=="string"||!a.token||/\s/.test(a.token))throw Error("OAUTH_HOLD");return {Accept:"application/json",Authorization:"Bearer "+a.token};}const k=apiKey();if(typeof k!=="string"||!k||/\s/.test(k))throw Error("KEY_HOLD");return {Accept:"application/json",apikey:k,"Content-Type":"application/json"};}
- async function request(path,params,{oauth=false,postBody,expected=200}={}){
+ async function request(path,params,{oauth=false,postBody,expected=200,receiptDiagnostic=false}={}){
   const u=makeURL(path,origin);if(u.origin!==origin)throw Error("ROUTE_HOLD");u.searchParams.set("request_branch_id","1");
   for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
   const response=await fetcher(u.href,{method:postBody===undefined?"GET":"POST",headers:{...await headers(oauth),...(postBody===undefined?{}:{"Content-Type":"application/json"})},redirect:"error",cache:"no-store",signal:timeoutSignal(timeoutMs),...(postBody===undefined?{}:{body:JSON.stringify(postBody)})});
-  if(response.status!==expected||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){await response.body?.cancel();throw Error("HTTP_OR_FORMAT_HOLD");}
+  if(response.status!==expected||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){if(receiptDiagnostic)console.warn("P10_RECEIPT_POST_HTTP_OR_FORMAT",Number(response.status));await response.body?.cancel();throw Error("HTTP_OR_FORMAT_HOLD");}
   const x=await readJson(response,4194304);
-  if(!x||typeof x!=="object"||Array.isArray(x)||x.result!=="successful"||Number(x.code)!==expected)throw Error("RESPONSE_HOLD");
+  if(!x||typeof x!=="object"||Array.isArray(x)||x.result!=="successful"||Number(x.code)!==expected){if(receiptDiagnostic)console.warn("P10_RECEIPT_POST_RESPONSE_HOLD");throw Error("RESPONSE_HOLD");}
   return x;
  }
  async function list(path,field,params,oauth,validate,maxPages=1){
@@ -134,7 +134,11 @@ export function createPaidServiceTransport({apiKey,getToken,readJson,fetcher=fet
   if(plan.branch_id!==1||plan.status!==1||plan.currency_code!=="SAR"||!["cash","bank","manual_payment_20"].includes(plan.payment_method)||plan.treasury_id!==(plan.payment_method==="cash"?1:2)||typeof plan.amount!=="string"||!/^\d{1,10}\.\d{2}$/.test(plan.amount)||Number(plan.amount)<=0||!/^دفعة على حساب العقد رقم [A-Za-z0-9/_-]{1,64} \| PETATOE-P10:[a-f0-9-]{36}$/.test(plan.notes)||typeof plan.transaction_id!=="string"||!plan.transaction_id.trim()||plan.transaction_id.length>160)throw Error("P10_RECEIPT_PAYLOAD_HOLD");
   id(plan.client_id);day(plan.date);clientReceiptSent=true;
   // Treasury is chosen by Daftra. Verify configuration before sending and actual treasury after.
-  const x=await request("/api2/client_payments.json",{},{oauth:true,postBody:{ClientPayment:plan},expected:202});
+  const {branch_id:branch,...body}=plan; // branch is already pinned in request URL; preserve the immutable ledger plan.
+  body.amount=Number(plan.amount);
+  if(body.amount.toFixed(2)!==plan.amount)throw Error("P10_RECEIPT_AMOUNT_WIRE_HOLD");
+  const x=await request("/api2/client_payments.json",{},{oauth:true,postBody:{ClientPayment:body},expected:202,receiptDiagnostic:true});
+  if(!/^[1-9]\d{0,14}$/.test(String(x.id)))console.warn("P10_RECEIPT_POST_MISSING_ID");
   return {created_id:Number(id(x.id))};
  }
  async function readClientPaymentReference(clientId,reference){
