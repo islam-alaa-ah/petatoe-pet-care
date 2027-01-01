@@ -1,15 +1,15 @@
 {
-  "version": "18.56.266",
-  "build": 185866,
+  "version": "18.56.267",
+  "build": 185867,
   "forceUpdate": false,
-  "releaseDate": "2026-12-29",
-  "title": "توضيح مراجعة عنوان العميل",
-  "titleEn": "Customer address review",
+  "releaseDate": "2027-01-01",
+  "title": "مرفق التوثيق مع التحصيل الآجل",
+  "titleEn": "Deferred collection documentation attachment",
   "notes": [
-    "تحديد سبب توقف مراجعة عنوان العميل قبل الإرسال."
+    "السماح بصورة توثيق عند تأكيد الآجل بمبلغ صفر، دون تسجيل قبض."
   ],
   "notesEn": [
-    "Identify address discrepancies before dispatch."
+    "Allow documentation images with zero deferred collection, without recording a receipt."
   ],
-  "cacheToken": "petatoe-pwa-18-56-266-address"
+  "cacheToken": "petatoe-pwa-18-56-267-deferredatt"
 }
