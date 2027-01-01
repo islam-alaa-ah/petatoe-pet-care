@@ -1,5 +1,10 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2027-01-01 الرياض | UI18.56.278 GitHub Pages منشور / V98 ACTIVE | تفاصيل الفواتير وألوان الحالات
+آخر تحديث: 2027-01-01 الرياض | UI18.56.278 / V99 ACTIVE | مرجع الفاتورة المقروء
+
+
+## P10 — مرجع الفاتورة المقروء في دفترة (2027-01-01 الرياض)
+
+- طلب المالك: إزالة hash الطويل من الملاحظات الظاهرة، إظهار رقم العقد التسلسلي ورقم الموعد والجلسة (أو الموعد وحده للعادي). فصل notes عن po_number؛ مفتاح منع التكرار ومرجع الدفع وبيانات الفاتورة المالية لا تتغير. صيغة نموذج ريم: رقم العقد: CTR-2027-1000002 | رقم الموعد: INS-2026-000867 | جلسة 1 من 10. للعادي: رقم الموعد: INS-2026-000888. تطبيق على خطط EXPANDED_COLLECTION_V4 المنشأة بعد cutoff 2027-01-01 18:55:51.563114 UTC، مع إبقاء الخطط والفواتير السابقة بصيغتها الأصلية؛ لا تعديل فاتورة صادرة. SQL migration 20270101185725_p10_readable_invoice_notes: build_paid_service_plan وdaftra_p0930_known_customer_documents وp10_pooled_credit_scope، حفظ ACL وفحص baseline وقفل منع race خلال التفعيل، صفر pending/active/new_issue/running قبل التفعيل. حفظ invoiceDisplay ضمن الخطة المحمية بالبصمة، وإرجاع metadata من الدليل المرتبط للتحقق اللاحق، مع دعم الصيغة القديمة. V99 ACTIVE JWT=true sha49be51d8d41f8c8aad1c5ea404f22d15603fa81ba39c35872f63470d3204d206؛ تم تعديل ملفي p10-document-notes.mjs وp10-pooled-credit.mjs فقط من V98 والتحقق من التطابق مع GitHub commit dfcc3009093ad49114ac46b5e830b05f3aeddbd9. RED4/11 GREEN11/11، regression native credit102 وreport13 ناجحة في V8، قراءة بعدية لآخر خمس خطط صادرة متطابقة 5/5. لا اختبار إصدار جديد فعلي أو PDF/متصفح مصادق أو suite كاملة أو مراجعة مستقلة. UI18.56.278 دون تغيير، لا حاجة لنشر الواجهة لهذه المهمة. Superpowers using-superpowers/test-driven-development/writing-good-tests/verification-before-completion وSupabase/Coder قُرئت، AGENTS.md وسجل الحالة راجعا. إعادة تسمية ملف migration في GitHub لتطابق النسخة المسجلة في Supabase.
 
 
 ## P10 — تفاصيل فواتير العقد وألوان الحالات (2027-01-01 الرياض)
