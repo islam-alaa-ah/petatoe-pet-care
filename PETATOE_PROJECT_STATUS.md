@@ -1,5 +1,11 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2027-01-01 الرياض | P10 ترقيم العقود التسلسلي مطبق / V94 ACTIVE / UI18.56.268 / فاتورة جلسة تحتاج تحقق الربط
+آخر تحديث: 2027-01-01 الرياض | P10 إصلاح حارس ربط فاتورة الجلسة مطبق / V94 ACTIVE / UI18.56.268 / قبول الربط الحي متبقٍ
+
+
+## P10 — إصلاح الربط المحلي لفاتورة جلسة العقد بعد التحقق (2027-01-01 الرياض)
+
+- بلاغ EXECUTION_HOLD / EXISTING_OPERATION_REVIEW. فحص سجلات الإنتاج قبل تعديل الترقيم وبعده أثبت رفض RPC daftra_p0915_commit_verified بخطأ P10_SESSION_PROTECTED_INVOICE_REQUIRED (11:55 و12:09–12:11 UTC). السبب: create_sales_invoice_from_installation_group_v3 يدرج invoice_amount فقط، والأعمدة final_amount/tax_amount/tax_rate nullable ولا تُملأ عند الإدراج؛ الحارس كان يقارن final_amount NULL بقيمة الجلسة. قراءة فعلية للخطة: net180، VAT27، gross207، agreed207، receipts=[]، cumulative0، anchor مطابق. الفاتورة 101896/id1915 موجودة بدفترة سابقًا، ولم نعد إرسالها. Nabel 888 اكتمل مستقلاً 101897/id1916 بعد انتهاء التصريح السابق، مثبت محليًا complete.
+- migration 20270101121620_p10_session_verified_local_invoice_tax: تعديل حارس P10 فقط، تعبئة الإجمالي والضريبة من snapshot/ledger المطابقين بعد تصريح local_finalize_permit الخاص بالمعاملة، مع اشتراط remote_verified وscope/actor/customer/visit/date/invoice/net وsnapshot hash وcollected=0 وoutstanding=agreed. رفض أي قيمة ضريبية/إجمالي متعارض أو مسار بدون فاتورة أو إدراج دون تصريح. لا تعديل الحارس العام أو ACL أو UI/Edge V94، لا تغيير مبالغ أو تحصيل أو طلبات. تحقق SQL negative fixture في جدول مؤقت: منع إدراج عقد بدون permit ومنع بدون فاتورة؛ نجاح migration والقراءة اللاحقة أثبتت ACL محفوظة والحارس العام hash مطابق. لم نختبر مسار القبول الحقيقي بعد؛ المستخدم يحتاج الضغط على استكمال الربط المحلي دون إعادة إرسال. وقت الفحص 877 ما زال awaiting_issue بلا فاتورة محلية. لا تجاوز للمصادقة ولا إنشاء proof يدوي. Git commit e6e9944cc12399755775871769b33155b821baa5. Superpowers using-superpowers/systematic-debugging/test-driven-development/verification-before-completion/requesting-code-review وSupabase/Coder استدعيت؛ مراجعة مباشرة للدوال وسجل الرفض، لا مراجعة مستقلة أو CI كامل أو اختبار مصادق إيجابي. لا ادعاء إغلاق P10.
 
 
 ## P10 — ترقيم العقود التسلسلي الآمن (2027-01-01 الرياض)
