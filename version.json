@@ -1,15 +1,15 @@
 {
-  "version": "18.56.275",
-  "build": 185875,
+  "version": "18.56.276",
+  "build": 185876,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "تأكيد تحصيل جلسات العقود",
-  "titleEn": "Contract session collection confirmation",
+  "title": "ربط الأرصدة السابقة بالعقود",
+  "titleEn": "Historical contract credit linkage",
   "notes": [
-    "جلسات العقود: صفر وآجل تلقائياً مع السماح بالملاحظات والصور دون قبض مستقل."
+    "عرض الأرصدة المرحلة والمستندات الأصلية دون إنشاء سندات قبض جديدة."
   ],
   "notesEn": [
-    "Contract sessions default to zero and deferred, with optional notes and images and no independent receipt."
+    "Display approved opening credit and its source documents without new receipts."
   ],
-  "cacheToken": "petatoe-pwa-18-56-275-contractcollection"
+  "cacheToken": "petatoe-pwa-18-56-276-openingcredit"
 }
