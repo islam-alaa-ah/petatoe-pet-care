@@ -1,15 +1,15 @@
 {
-  "version": "18.56.272",
-  "build": 185872,
+  "version": "18.56.273",
+  "build": 185873,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "توحيد عرض الأرقام اللاتينية",
-  "titleEn": "Consistent Latin digit display",
+  "title": "توضيح قيمة العقد والمطابقة",
+  "titleEn": "Contract value reconciliation clarity",
   "notes": [
-    "عرض الأرقام 0-9 في الواجهتين العربية والإنجليزية مع الحفاظ على القيم الأصلية."
+    "قيمة العقد مرجع موحد من بيتاتو، وفصل الجلسات غير المفوترة عن المستحق للتحصيل."
   ],
   "notesEn": [
-    "Use Latin 0-9 digits in Arabic and English while preserving underlying values."
+    "Shared PETATOE contract value reference and separate unbilled sessions from outstanding collection."
   ],
-  "cacheToken": "petatoe-pwa-18-56-272-latindigits"
+  "cacheToken": "petatoe-pwa-18-56-273-contractvalue"
 }
