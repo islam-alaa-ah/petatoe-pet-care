@@ -2,6 +2,12 @@
 آخر تحديث: 2027-01-01 الرياض | توجيه طلب الإصدار المحفوظ 18.56.269 على main / V94 / ربط فاتورة العقد 101896 مؤكد / النشر قيد التحقق
 
 
+## P10 — أول تخصيص فعلي من رصيد العميل (2027-01-01 الرياض)
+
+- اعتمد المالك تخصيص 207 SAR من رصيد حساب العميل للفاتورة 101896. قبل التنفيذ: invoice1915 unpaid207، سند001898/id1908 مكتمل1035، لا دفعة client_credit. موصل petatoecare/site4481171/branch1 نفذ distribute_client_credit مرة واحدة. بعد التنفيذ: paid207/unpaid0/status2/e-invoice Valid؛ distribution id3 وpayment1910/code001900/method client_credit/amount207، لا قيد ظاهر entity invoice_payment/1910، القيد الأصلي004668 للقبض1908 موجود مرة واحدة والسند1035 دون تغيير. الباقي الحسابي من دفعة العقد828، ليس إثباتًا مستقلاً للرصيد المتاح. حقل client_credit_invoice_payment_id=null فلا يثبت مصدر سند بعينه. لا قبض جديد أو تغيير فاتورة أو SQL/Edge/UI.
+- السداد الآلي إعداد عام في دفترة (Sales Settings > Invoicing Settings > Payments & Credits) يوزع على الفواتير المستحقة من الأقدم للأحدث حسب العملة، لا العقود حصراً. نجاح التوزيع اليدوي دليل على عدم فعالية التلقائي وفق عقد الموصل، لا قراءة مباشرة للإعداد. لا أداة مثبتة لقراءة/تغيير الخيار؛ لم نغيره. يلزم تحقق المالك من الخيار واعتماد نطاقه ثم قبول فاتورة حية وفحص توافق محرك التحقق والمرتجعات مع client_credit. مرجع https://docs.daftra.com/en/tutorial/automatic-payment-of-invoices-from-client-or-supplier-credit-enabling-disabling-and-cancelling-automatic-payments/ . using-superpowers وverification-before-completion وSupabase قرئت، قراءة قبل وبعد، لا اختبار إرسال آلي حي ولا إغلاق P10.
+
+
 ## P09/P10 — توجيه الموعد المؤكد إلى طلب دفترة المحفوظ (2027-01-01 الرياض)
 
 - بلاغ المالك: عند تعطل آخر مرحلة تظهر زيارة confirmedHistory في شاشة تأكيد المواعيد، زر تحويل إلى فاتورة كان يستدعي openInstallation ويفتح النموذج اليدوي دون قراءة queue. الإصلاح: RPC read-only daftra_completion_issue_route(request,visit) يطابق الطلب/عضوية الزيارة ويعيد review مع issueId/revision فقط بعد scope/ACL/hash، أو blocked/complete/legacy؛ عدم صلاحية المتابعة أو تعدد أو فشل القراءة لا يسقط إلى المسار اليدوي. migration 20270101122313_completion_existing_issue_route، commit 3f194bbd1d99beae33f3c5bb128ef470992cf38d، مطبق فعليًا. اختبار ACL ورفض غير المصادق ضمن migration. لا تعديل للحراس المالية أو البيانات.
