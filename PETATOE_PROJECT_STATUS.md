@@ -1,5 +1,11 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2027-01-01 الرياض | UI18.56.277 / V96 ACTIVE | مطابقة الرصيد الحي / تحقق نشر UI متبقٍ
+آخر تحديث: 2027-01-01 الرياض | UI18.56.277 / V97 ACTIVE | قراءة السداد من رصيد العميل / قبول الاسترداد الحي متبقٍ
+
+
+## P10 — نشر قراءة السداد التلقائي من رصيد العميل V97 (2027-01-01 الرياض)
+
+- بلاغ المالك INS-2026-000867/Reem Alotibi: توقف DOCUMENT_READBACK_HOLD عند 43%. تحقق من العملية d700ebb6-4755-4564-82a6-e133ec894ca4 / issue de18d9f2-3a26-4763-a5e2-93c0bf50b2d3؛ sent_unknown، مطالبة إرسال مستهلكة، لا فاتورة محلية. دفترة invoice1918/101899 Valid، 646 gross، paid646/unpaid0، client_credit payment1912، لا قيد مستقل لهذا السداد؛ invoice journal4674 يخصم646 من حساب844، كشف الأستاذ بعده credit5814. الخطة المجمدة تتوقع صفر قبض جديد وآجل. لا تعديل فاتورة أو سند أو رصيد ولا إعادة إرسال.
+- السبب الجذري: إصلاح native credit موجود سابقاً في GitHub ولم ينشر ضمن V96. مراجعة الفروق أكدت أن index.js وgeneral-execution.mjs وcollection-v4.mjs فقط تختلف في مسار readback (قبول دليل client_credit منفصل عن قبض بيتاتو والتحقق من القيد). استرجاع النسخة المحفوظة عند 63832cb93ac25e9e7c059290d6c815d50b395ccd، بقية ملفات V96 محفوظة. RED: اختبار p10_native_credit_readback.mjs على V96 فشل عند credit0.01 DOCUMENT_READBACK_HOLD؛ GREEN102 assertions على المرشح بتحميل الوحدات في V8، واختبار الدوال الفعلية ببيانات الفاتورة/القيد/قائمة دفعات دفترة (تفصيل الدفعة من قائمة exact-id وليس endpoint المصادق) نجح: paid646/unpaid0/payment1912/journal4674. لا اختبار endpoint مصادق أو CI كامل أو مراجعة مستقلة. قبل النشر صفر عمليات أخرى أو نطاقات أخرى أو عمليات جارية، المطالبة الحالية مستهلكة، يسمح فقط باستردادها. V97 ACTIVE JWT=true sha72643e7a43da9172604fd663dbdcfba27dd7ffe30bd55e6c63172647e6096dd9، readback يطابق ملفات GitHub الثلاثة ويحفظ p10-pooled-credit.mjs. لا تغيير SQL أو UI أو صلاحيات. بعد النشر الطلب لا يزال awaiting_issue/sent_unknown، 0 finalize/0 invoice local؛ يلزم المستخدم استكمال الربط دون إعادة إرسال عبر شاشة الإصدار، لا ادعاء إغلاق فعلي حتى التحقق. استخدام using-superpowers/systematic-debugging/test-driven-development/verification-before-completion وSupabase وCoder وقراءة AGENTS.md وسجل المشروع. اعتماد تلوين حالات الجلسات محفوظ في المحادثة ومؤجل حتى معالجة المشكلة العاجلة.
 
 
 ## P10 — مطابقة الرصيد الحي للأرصدة المرحلة (2027-01-01 الرياض)
