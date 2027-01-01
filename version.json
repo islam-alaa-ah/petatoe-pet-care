@@ -1,15 +1,15 @@
 {
-  "version": "18.56.273",
-  "build": 185873,
+  "version": "18.56.274",
+  "build": 185874,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "توضيح قيمة العقد والمطابقة",
-  "titleEn": "Contract value reconciliation clarity",
+  "title": "نافذة تفاصيل العقد ورقم العقد في المواعيد",
+  "titleEn": "Contract details dialog and appointment contract number",
   "notes": [
-    "قيمة العقد مرجع موحد من بيتاتو، وفصل الجلسات غير المفوترة عن المستحق للتحصيل."
+    "تفاصيل العقد في نافذة منبثقة منظمة مع أرقام العقد والموعد الواضحة."
   ],
   "notesEn": [
-    "Shared PETATOE contract value reference and separate unbilled sessions from outstanding collection."
+    "Structured contract details modal with human-readable contract and appointment numbers."
   ],
-  "cacheToken": "petatoe-pwa-18-56-273-contractvalue"
+  "cacheToken": "petatoe-pwa-18-56-274-contractdetail"
 }

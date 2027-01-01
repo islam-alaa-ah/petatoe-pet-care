@@ -206,7 +206,7 @@
     const neighborhood=$('installationAssignmentNeighborhood'),order=$('installationAssignmentCustomerOrder'),quotation=$('installationAssignmentQuotation'),mapLink=$('installationAssignmentMapLink'),mapEmpty=$('installationAssignmentMapEmpty');
     if(neighborhood)neighborhood.textContent=neighborhoodLabel(r.neighborhoodId,r.neighborhoodName||r.installationAddress||'')||'—';
     if(order)order.textContent=r.customerOrderNumber||'—';
-    if(quotation)quotation.textContent=r.quotationNumber||t('appointmentNew.customer.noContract','No contract');
+    if(quotation)quotation.textContent=window.InstallationsService?.contractLabel?.(r)||r.quotationNumber||t('appointmentNew.customer.noContract','No contract');
     const mapUrl=String(r.customerMapUrl||'').trim();
     if(mapLink){mapLink.href=mapUrl||'#';mapLink.classList.toggle('hidden',!mapUrl)}
     if(mapEmpty){mapEmpty.textContent=mapUrl?'':t('appointments.common.notRecorded','Not recorded');mapEmpty.classList.toggle('hidden',!!mapUrl)}
