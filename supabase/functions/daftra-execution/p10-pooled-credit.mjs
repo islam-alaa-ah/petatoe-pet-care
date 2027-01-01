@@ -70,14 +70,14 @@ export function observePooledCredit(scope,invoices,receipts,payments,{reportOnly
    if(s.state!=="linked"||!id(s.remoteId)||linked.has(String(s.remoteId)))return hold("P10_POOLED_SESSION_SCOPE_HOLD");
    const i=sales.get(String(s.remoteId)),r=i?.row;
    if(!r||i.gross!==minor(s.amount)||r.e_invoice_status!=="Valid"||!/^PETATOE-[a-f0-9]{64}$/.test(r.po_number??""))return hold("P10_POOLED_SESSION_INVOICE_HOLD");
-   const notes=collectionInvoiceNotes({reference:r.po_number,contractSession:{contractNumber:scope.contractNumber,ordinal:s.ordinal,sessionCount:scope.sessions.length}});
+   const notes=collectionInvoiceNotes({reference:r.po_number,contractSession:{contractNumber:scope.contractNumber,ordinal:s.ordinal,sessionCount:scope.sessions.length},...(s.invoiceDisplay?{invoiceDisplay:s.invoiceDisplay}:{})});
    if(r.notes!==notes)return hold("P10_POOLED_SESSION_INVOICE_HOLD");
    // No cash collection is accepted on a contract session by this audit.
    if(i.paid!==i.credit)return hold("P10_POOLED_SESSION_PAYMENT_REVIEW");
    linked.add(String(s.remoteId));linkedCount++;sessionGross+=i.gross;sessionOutstanding+=i.unpaid;sessionCredit+=i.credit;
   }
   // A note can discover an unbound document; it cannot substitute for a durable link.
-  const ref="العقد رقم "+scope.contractNumber, mentions=x=>typeof x==="string"&&(x.endsWith(ref)||x.includes(ref+" | "));
+  const ref="العقد رقم "+scope.contractNumber, mentions=x=>typeof x==="string"&&(x.endsWith(ref)||x.includes(ref+" | ")||(typeof scope.contractDisplayNumber==="string"&&x.startsWith("رقم العقد: "+scope.contractDisplayNumber+" | ")));
   if(invoices.some(x=>!linked.has(String(x.id))&&mentions(x.notes))||receipts.some(x=>!known.has(String(x.id))&&mentions(x.notes)))return hold("P10_POOLED_UNBOUND_CONTRACT_DOCUMENT");
   for(const [key,i] of sales)if(!linked.has(key)){otherOutstanding+=i.unpaid;otherCredit+=i.credit;}
   return {state:"review",reason:reviewCount||scope.pendingReceiptCount?"P10_POOLED_PENDING_LOCAL_EVIDENCE":"P10_POOLED_DOCUMENTS_OBSERVED",...base,observed:true,linkedCount,unissuedCount,reviewCount,pendingReceiptCount:scope.pendingReceiptCount,knownReceiptCount:known.size,otherReceiptCount:receipts.length-known.size,matchedReceipts:fmt(matchedReceipts),contractReceiptTotal:fmt(contractReceiptTotal),sessionGross:fmt(sessionGross),sessionOutstanding:fmt(sessionOutstanding),sessionCredit:fmt(sessionCredit),otherOutstanding:fmt(otherOutstanding),otherCredit:fmt(otherCredit)};

@@ -7,9 +7,14 @@ export function contractReceiptNotes(number,receiptId){
 }
 export function collectionInvoiceNotes(intent){
  if(!intent||typeof intent.reference!=="string"||!intent.reference)throw Error("P10_INVOICE_REFERENCE_HOLD");
- if(!Object.hasOwn(intent,"contractSession"))return intent.reference;
+ const hasDisplay=Object.hasOwn(intent,"invoiceDisplay"),display=intent.invoiceDisplay,hasContract=Object.hasOwn(intent,"contractSession");
+ if(hasDisplay){
+  if(!/^PETATOE-[a-f0-9]{64}$/.test(intent.reference)||!display||typeof display!=="object"||Array.isArray(display)||Object.keys(display).sort().join(",")!==(hasContract?"appointmentNumber,contractDisplayNumber":"appointmentNumber")||!/^INS-[0-9]{4}-[0-9]{6,12}$/.test(display.appointmentNumber??"")||(hasContract&&!/^CTR-[0-9]{4}-[0-9]{7,12}$/.test(display.contractDisplayNumber??"")))throw Error("P10_INVOICE_DISPLAY_REFERENCE_HOLD");
+ }
+ if(!hasContract)return hasDisplay?"رقم الموعد: "+display.appointmentNumber:intent.reference;
  const c=intent.contractSession;
  if(!c||typeof c!=="object"||Array.isArray(c)||Object.keys(c).sort().join(",")!=="contractNumber,ordinal,sessionCount"||!validNumber(c.contractNumber)||!Number.isInteger(c.ordinal)||!Number.isInteger(c.sessionCount)||c.ordinal<1||c.ordinal>c.sessionCount||c.sessionCount>120||!/^PETATOE-[a-f0-9]{64}$/.test(intent.reference))throw Error("P10_CONTRACT_SESSION_REFERENCE_HOLD");
+ if(hasDisplay)return "رقم العقد: "+display.contractDisplayNumber+" | رقم الموعد: "+display.appointmentNumber+" | جلسة "+c.ordinal+" من "+c.sessionCount;
  return intent.reference+" | جلسة "+c.ordinal+" من "+c.sessionCount+" — من العقد رقم "+c.contractNumber;
 }
 // Broader discovery only; exact note AND po_number are still required by readback.
