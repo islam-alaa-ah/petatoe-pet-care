@@ -10,7 +10,7 @@
  const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value);if(cls)n.className=cls;return n;};
  const cash=n=>n===null||n===undefined?'—':new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' '+t('ر.س','SAR');
  const fmt=s=>new Date(s).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
- const monthName=m=>new Intl.DateTimeFormat(ar()?'ar-SA':'en',{month:'long',calendar:'gregory',timeZone:'UTC'}).format(new Date(Date.UTC(2020,m-1,1)));
+ const monthName=m=>new Intl.DateTimeFormat(ar()?'ar-SA-u-ca-gregory-nu-latn':'en',{month:'long',calendar:'gregory',timeZone:'UTC'}).format(new Date(Date.UTC(2020,m-1,1)));
  function clear(){upload=null;uploadBusy=false;uploadMsg='';seq++;owner=profile()?.id??null;busy=false;error=false;rows=null;details=[];year=null;month=0;}
  function current(g,u){return active&&seq===g&&owner===u&&profile()?.id===u&&can()&&online();}
  function bounded(fn,ms){let timer;return Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),ms)})]).finally(()=>clearTimeout(timer));}

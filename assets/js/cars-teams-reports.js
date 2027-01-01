@@ -47,7 +47,7 @@
   function populate() {
     const configs = [
       ["a15Year", [...new Set(records.map(r=>r.date.slice(0,4)))].sort().reverse().map(y=>[y,y]), t("allYears")],
-      ["a15Month", Array.from({length:12},(_,i)=>[String(i+1).padStart(2,"0"), new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==="en"?"en-US":"ar-EG",{month:"long"}).format(new Date(2026,i,1))]), t("allMonths")],
+      ["a15Month", Array.from({length:12},(_,i)=>[String(i+1).padStart(2,"0"), new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==="en"?"en-US":"ar-EG-u-ca-gregory-nu-latn",{month:"long"}).format(new Date(2026,i,1))]), t("allMonths")],
       ["a15Car", new Map(records.filter(r=>r.carId).map(r=>[r.carId, r.car])).entries(), t("allCars")],
       ["a15Team", new Map(records.filter(r=>r.teamId).map(r=>[r.teamId, r.team])).entries(), t("allTeams")]
     ];

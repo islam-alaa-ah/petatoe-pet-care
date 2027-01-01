@@ -57,7 +57,7 @@
     const executionRows=executionReady&&executionAllowed()?executed:[];
     const years=[...new Set([...rows,...executionRows].map(x=>x.date.slice(0,4)))];
     select('a16Year',years.sort().reverse().map(v=>[v,v]),t('allYears'));
-    select('a16Month',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==='en'?'en-US':'ar-EG',{month:'long'}).format(new Date(2026,i,1))]),t('allMonths'));
+    select('a16Month',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==='en'?'en-US':'ar-EG-u-ca-gregory-nu-latn',{month:'long'}).format(new Date(2026,i,1))]),t('allMonths'));
     const ids=[...new Set([...rows,...executionRows].map(x=>x.serviceId).filter(Boolean))];
     ids.sort((a,b)=>String(catalogue.get(a)||a).localeCompare(String(catalogue.get(b)||b)));
     select('a16Service',ids.map(id=>[id,catalogue.get(id)||id]),t('allServices'));

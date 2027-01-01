@@ -10,7 +10,7 @@
   const status=k=>{if($('a17Status'))$('a17Status').textContent=tr(k);};
   function clear(){monthly=new Map();loaded=false;for(const id of ['a17Kpis','a17SalesChart','a17SalesBody','a17SalesFoot','a17SalesRankingChart','a17SalesRankingBody','a17SalesRankingFoot'])$(id)?.replaceChildren();}
   function makeOptions(id,pairs){const el=$(id);if(!el)return;const old=el.value;el.replaceChildren();for(const [v,label] of pairs){const opt=document.createElement('option');opt.value=v;opt.textContent=label;el.append(opt);}if(pairs.some(([v])=>v===old))el.value=old;}
-  function selectFilters(){const ys=[...new Set([...monthly.keys()].map(x=>x.slice(0,4)))].sort().reverse();makeOptions('a17Year',ys.map(y=>[y,y]));makeOptions('a17Month',[['',tr('allMonths')],...Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==='en'?'en-US':'ar-EG',{month:'long'}).format(new Date(2026,i,1))])]);}
+  function selectFilters(){const ys=[...new Set([...monthly.keys()].map(x=>x.slice(0,4)))].sort().reverse();makeOptions('a17Year',ys.map(y=>[y,y]));makeOptions('a17Month',[['',tr('allMonths')],...Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Intl.DateTimeFormat(window.PetatoeLocalization?.effectiveLanguage?.()==='en'?'en-US':'ar-EG-u-ca-gregory-nu-latn',{month:'long'}).format(new Date(2026,i,1))])]);}
   async function load(){if(loading)return;if(!mayView()){clear();status('blocked');return;}loading=true;clear();status('loading');if($('a17Refresh'))$('a17Refresh').disabled=true;
     try{
       if(navigator.onLine===false||!window.customerSupabase?.rpc)throw Error('OFFLINE');

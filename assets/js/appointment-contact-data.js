@@ -64,7 +64,7 @@
       const key=event.key;if(key!=='Enter'&&key!==' ')return;
     }
     event?.preventDefault?.();
-    if(window.PetatoeLocalization?.effectiveLanguage?.()==='en'&&window.PetatoeLocalization?.openTemporalPicker?.(input))return;
+    if(window.PetatoeLocalization?.openTemporalPicker?.(input))return;
     try{if(typeof input.showPicker==='function'){input.showPicker();return;}}catch(_error){}
     input.focus({preventScroll:true});
     try{input.click();}catch(_error){}

@@ -16,7 +16,7 @@
  const cash=n=>moneyFormat.format(n/100)+' '+tr('ر.س','SAR');
  const percent=(a,b)=>b?((100*a/b).toFixed(1)+'%'):'—';
  const monthLabels=new Map();
- const monthNames=()=>{const locale=ar()?'ar-SA':'en';if(!monthLabels.has(locale)){const fmt=new Intl.DateTimeFormat(locale,{month:'short',calendar:'gregory',timeZone:'UTC'});monthLabels.set(locale,Array.from({length:12},(_,i)=>fmt.format(new Date(Date.UTC(2020,i,1)))));}return monthLabels.get(locale);};
+ const monthNames=()=>{const locale=ar()?'ar-SA-u-ca-gregory-nu-latn':'en';if(!monthLabels.has(locale)){const fmt=new Intl.DateTimeFormat(locale,{month:'short',calendar:'gregory',timeZone:'UTC'});monthLabels.set(locale,Array.from({length:12},(_,i)=>fmt.format(new Date(Date.UTC(2020,i,1)))));}return monthLabels.get(locale);};
  const syncTime=ms=>new Date(ms).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
  const thisYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Riyadh'}).format(new Date()));
  const current=(s,u)=>active&&seq===s&&owner===u&&profile()?.id===u&&can()&&online();
