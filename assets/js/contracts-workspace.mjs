@@ -1,5 +1,31 @@
 import {calendarRange,moveCalendar,calendarEntries,observedConflict} from './contracts-calendar.mjs';
 import {ContractCore} from './contracts-core.mjs';
+function contractReconciliationRows(b,r){
+ const money=v=>{const s=String(v);if(v===null||!/^\d{1,10}(?:\.\d{1,2})?$/.test(s))throw Error("P10_RECON_MONEY");const [a,d=""]=s.split(".");return Number(a)*100+Number(d.padEnd(2,"0"))};
+ let m;
+ try{
+  if(b?.state!=="calculated"||b.source!=="petatoe_contract"||b.dispatch_allowed!==false)throw Error("P10_RECON_LOCAL");
+  m=Object.fromEntries(["contract_value","received","receipt_matched","receipt_pending","billed","applied","remaining_credit","invoice_due","remaining_contract_payments","unbilled"].map(k=>[k,money(b[k])]));
+  if(m.receipt_matched+m.receipt_pending!==m.received||m.applied!==Math.min(m.received,m.billed)||m.remaining_credit!==m.received-m.applied||m.invoice_due!==m.billed-m.applied||m.remaining_contract_payments+m.received!==m.contract_value||m.unbilled+m.billed!==m.contract_value||![b.invoice_count,b.pending_issue_count].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error("P10_RECON_LOCAL");
+ }catch{return {state:"hold",rows:[]}}
+ const local=[["receipts",m.received,null],["invoices",m.billed,null],["applied",m.applied,null],["remaining",m.remaining_credit,null],["due",m.invoice_due,null],["contract_due",m.remaining_contract_payments,null]];
+ const fallback={state:"local_only",rows:local,m,invoiceCount:b.invoice_count};
+ try{
+  if(r?.state!=="review"||r.observed!==true||r.writeAttempts!==0||r.availableCredit!==null||r.refundDue!==null||["allocationAllowed","refundAllowed","financialPostingVerified","dispatchAllowed","retryAllowed"].some(k=>r[k]!==false)||!["P10_POOLED_DOCUMENTS_OBSERVED","P10_POOLED_PENDING_LOCAL_EVIDENCE"].includes(r.reason)||!Number.isFinite(Date.parse(r.asOf)))return fallback;
+  const q=Object.fromEntries(["contractReceiptTotal","sessionGross","sessionCredit","sessionOutstanding","otherCredit","otherOutstanding"].map(k=>[k,money(r[k])]));
+  if(q.sessionCredit+q.sessionOutstanding!==q.sessionGross||![r.pendingReceiptCount,r.reviewCount,r.linkedCount,r.unissuedCount].every(v=>Number.isSafeInteger(v)&&v>=0))return fallback;
+  const values=[q.contractReceiptTotal,q.sessionGross,q.sessionCredit,q.contractReceiptTotal>=q.sessionCredit?q.contractReceiptTotal-q.sessionCredit:null,q.sessionOutstanding,m.contract_value>=q.contractReceiptTotal?m.contract_value-q.contractReceiptTotal:null];
+  const rows=local.map((x,i)=>[x[0],x[1],values[i]]);
+  let ledger=null;
+  if(r.customerLedger){const credit=money(r.customerLedger.credit),debit=money(r.customerLedger.debit);if(credit===0||debit===0)ledger={credit,debit}}
+  const review=r.pendingReceiptCount>0||r.reviewCount>0||b.pending_issue_count>0||m.receipt_pending>0||q.otherCredit>0||q.otherOutstanding>0||!ledger||values.some(v=>v===null)||r.linkedCount!==b.invoice_count;
+  return {state:review?"review":rows.every(x=>x[1]===x[2])?"observed":"difference",rows,m,invoiceCount:b.invoice_count,ledger,asOf:r.asOf,otherCredit:q.otherCredit,otherOutstanding:q.otherOutstanding};
+ }catch{return fallback}
+}
+function filterContractRows(items,query,status){
+ const q=String(query??"").trim().toLocaleLowerCase();
+ return items.filter(c=>(!status||c.status===status)&&(!q||[c.contract_number,c.contract_type,c.customer_name,c.status].some(v=>String(v??"").toLocaleLowerCase().includes(q))));
+}
 function init(core){
  const labels={group:["العقود والاشتراكات","Contracts & subscriptions"],contractsDashboard:["لوحة تحكم العقود","Contracts dashboard"],contractsNew:["إنشاء عقد جديد","New contract"],contractsList:["إدارة العقود","Manage contracts"],hold:["نسخة تطوير: المسودات فقط، الحجز والتحصيل غير مفعلين.","Development: drafts only; booking and receipts disabled."],loading:["جار التحميل…","Loading…"],reload:["تحديث","Refresh"],denied:["غير مصرح","Not authorized"],new:["مسودة جديدة","New draft"],name:["اسم العقد","Contract name"],customer:["العميل","Customer"],area:["الحي","Neighborhood"],start:["البداية","Start"],end:["النهاية","End"],map:["رابط الموقع","Map URL"],notes:["ملاحظات","Notes"],service:["الخدمة","Service"],qty:["الكمية","Quantity"],price:["سعر الوحدة شامل الضريبة","VAT-inclusive unit price"],discount:["الخصم","Discount"],duration:["المدة بالدقائق","Duration in minutes"],date:["التاريخ","Date"],time:["الوقت","Time"],team:["السيارة / الفرقة","Vehicle / team"],add:["إضافة جلسة","Add session"],addLine:["إضافة خدمة","Add service"],remove:["حذف","Remove"],copy:["نسخ","Copy"],save:["حفظ المسودة","Save draft"],saved:["تم حفظ المسودة، دون حجز أو تحصيل.","Draft saved; no booking or receipt."],total:["الإجمالي شامل الضريبة","VAT-inclusive total"],drafts:["المسودات","Drafts"],contracts:["العقود المعتمدة","Approved contracts"],sessions:["الجلسات","Sessions"],edit:["فتح","Open"],none:["اختر","Select"],review:["مراجعة الجدولة","Review schedule"],selected:["حدد الجلسات لتطبيق التغيير","Select sessions to apply changes"],applyDay:["تطبيق يوم الأسبوع","Apply weekday"],applyTime:["تطبيق الوقت","Apply time"],applyTeam:["تطبيق السيارة والفرقة","Apply vehicle/team"],step1:["العميل والعقد","Customer & contract"],step2:["السداد","Payment"],step3:["الجلسات والخدمات","Sessions & services"],step4:["الجدولة","Schedule"],step5:["المراجعة","Review"],step6:["النتيجة","Result"],next:["التالي","Next"],back:["السابق","Back"],noReceipt:["لن تُسجل دفعة في هذه النسخة المرشحة. لا يشترط السداد لإنشاء العقد.","No receipt in this candidate. Payment is not required to create a contract."],notVerified:["المواعيد مقترحة فقط؛ لم يتم التحقق من توفرها.","Proposed slots only; availability is unverified."],approve:["إنشاء واعتماد العقد","Create and approve contract"],savedFirst:["احفظ المسودة أولاً","Save draft first"]};
  const en=()=>document.documentElement.lang.toLowerCase().startsWith("en"),t=k=>labels[k]?.[en()?1:0]??k;
@@ -27,7 +53,7 @@ function init(core){
  const canDraft=d=>permit("contractsNew",Number(d?.revision||0)>0?"edit":"add");
  const canTemplate=p=>permit("contractsTemplates",p?.template_id||p?.revision?"edit":"add");
  const canChange=k=>({reschedule:()=>permit("contractsList","edit")&&permit("installationSchedule","edit"),extend:()=>permit("contractsRenewals","edit"),renewal_draft:()=>permit("contractsRenewals","add")&&canNew(),due_plan:()=>permit("contractsReceipts","edit"),receipt_evidence:()=>permit("contractsReceipts","add"),settlement_review:()=>permit("contractsSettlements","add"),withdraw_review:()=>permit("contractsSettlements","edit"),execute_review:()=>permit("contractsSettlements","edit")&&permit("installationSchedule","edit"),resume:()=>permit("contractsSettlements","edit")&&permit("installationSchedule","edit"),hold_for_settlement:()=>permit("contractsSettlements","edit")&&permit("installationSchedule","edit"),schedule_amended:()=>permit("contractsSettlements","edit")&&permit("contractsList","edit")&&permit("installationSchedule","edit"),value_amended:()=>permit("contractsSettlements","edit")&&permit("installationRequests","edit")}[k]?.()===true);
- let templateEdit=null;
+ let templateEdit=null,listSearch="",listStatus="";
  const allowed=()=>Boolean(uid()&&uid()===owner&&window.PermissionEngine?.canView?.(view)&&keys.has(view));
  const captureView=()=>{const a=owner,v=view,n=serial;return ()=>a===owner&&a===uid()&&v===view&&n===serial&&allowed();};
  function renderScoped(h){
@@ -59,7 +85,7 @@ function init(core){
   },false);
   return {method,treasury};
  }
- function reset(){templateEdit=null;data=cat=admin=draft=detail=null;detailId="";dueRows=null;pendingChange=null;pendingView="";finance=null;operational=null;detailSerial++;calData=null;calAnchor="";calTeam="";calSeq++;step=0;calendar=false;selected.clear();notice="";busy=false;document.querySelectorAll("[data-p10-root]").forEach(h=>h.replaceChildren())}
+ function reset(){templateEdit=null;listSearch="";listStatus="";data=cat=admin=draft=detail=null;detailId="";dueRows=null;pendingChange=null;pendingView="";finance=null;operational=null;detailSerial++;calData=null;calAnchor="";calTeam="";calSeq++;step=0;calendar=false;selected.clear();notice="";busy=false;document.querySelectorAll("[data-p10-root]").forEach(h=>h.replaceChildren())}
  function fresh(){const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());draft={id:crypto.randomUUID(),revision:0,dirty:true,payload:{name:"",customer_id:"",neighborhood_id:"",start_date:d,end_date:core.addDays(d,90),map_url:"",notes:"",sessions:[],expected_total:"0.00"}};step=0;selected.clear();notice=""}
  function changed(){draft.dirty=true}
  function set(k,v){draft.payload[k]=v;changed()}
@@ -562,6 +588,68 @@ function init(core){
   const save=button(t("save"),async()=>{if(busy||!allowed()||templateEdit!==e||!(e.revision?permit("contractsTemplates","edit"):permit("contractsTemplates","add")))return;if(!e.name.trim()||!Number.isInteger(e.days)||e.days<1||e.days>3660||!e.sessions.length)throw Error("P10_INVALID_TEMPLATE");for(const x of e.sessions)core.sessionValue(x);busy=true;try{const r=await rpc("p10_contract_template_save",{p_id:e.id,p_revision:e.revision,p_name:e.name,p_days:e.days,p_sessions:e.sessions.map(x=>({duration:x.duration,discount:x.discount,services:x.services.map(l=>({service_type_id:l.service_type_id,quantity:l.quantity,unit_price:l.unit_price}))}))});if(r?.id!==e.id)throw Error("P10_TEMPLATE_READBACK");templateEdit=null;notice=t("templateSaved");await activate(view)}finally{busy=false;render()}},true);
   box.append(row(save,button(t("cancel"),()=>{templateEdit=null;render()})));a.append(box);return a;
  }
+ const canFinancialList=()=>permit("contractsReceipts","view")||permit("contractsSettlements","view");
+ const listText=(ar,english)=>en()?english:ar;
+ const displayMoney=n=>n===null?"—":new Intl.NumberFormat(en()?"en-US":"ar-SA",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+" SAR";
+ function listMetric(label,value){const node=card(label,el("strong",value));node.classList.add("p10-list-metric");return node}
+ function contractTable(headers,rows){
+  const wrap=el("div",undefined,"p10-list-table-wrap"),tb=el("table",undefined,"p10-list-table"),head=el("thead"),tr=el("tr");for(const v of headers){const th=el("th",v);th.scope="col";tr.append(th)}head.append(tr);tb.append(head);const body=el("tbody");for(const cells of rows){const rr=el("tr");for(const v of cells){const td=el("td");if(typeof v==="string"||typeof v==="number")td.textContent=String(v);else td.append(v);rr.append(td)}body.append(rr)}tb.append(body);wrap.append(tb);return wrap;
+ }
+ async function openContractReconciliation(c){
+  if(!canFinancialList()||view!=="contractsList"||!allowed()||busy||pendingChange)return;
+  const valid=captureView(),host=root(),actor=owner;
+  if(!host||!data.contracts.some(x=>x.id===c.id)||host.querySelector(".p10-recon-dialog"))return;
+  const dialog=el("dialog",undefined,"p10-recon-dialog"),header=el("header",undefined,"p10-recon-header"),title=el("h2",listText("المطابقة المالية للعقد","Contract financial reconciliation")),body=el("div",undefined,"p10-recon-body"),footer=el("footer",undefined,"p10-recon-footer");
+  title.id="p10-recon-title";dialog.setAttribute("aria-labelledby",title.id);
+  const close=button(listText("إغلاق","Close"),()=>dialog.close()),refresh=button(listText("تحديث المطابقة","Refresh reconciliation"),()=>read(),true);
+  header.append(title,close);footer.append(refresh);dialog.append(header,body,footer);host.append(dialog);dialog.addEventListener("close",()=>dialog.remove());dialog.showModal();
+  let seq=0;
+  const read=async()=>{
+   const n=++seq,current=()=>valid()&&actor===uid()&&dialog.isConnected&&dialog.open&&n===seq&&canFinancialList();
+   if(!current())return;refresh.disabled=true;body.replaceChildren(el("p",t("loading")));
+   try{
+    const local=await rpc("p10_contract_financial_read",{p_contract:c.id});
+    if(!current())return;if(local?.contract_id!==c.id)throw Error("P10_RECON_SCOPE");
+    let remote=null,remoteReason="";
+    if(canPooledAudit()){
+     try{const {data:r,error}=await window.customerSupabase.functions.invoke("daftra-execution",{body:{action:"contract_pooled_credit_audit",contractId:c.id,reportOnly:true}});if(!error&&r?.observed===true)remote=r;else remoteReason=String(r?.reason||"P10_RECON_REMOTE_HOLD")}catch{remoteReason="P10_RECON_REMOTE_HOLD"}
+    }else remoteReason=listText("مطابقة دفترة تتطلب صلاحية عرض التسويات.","Daftra reconciliation requires settlement view permission.");
+    if(!current())return;
+    const latest=await rpc("p10_contract_financial_read",{p_contract:c.id});if(!current())return;if(latest?.contract_id!==c.id)throw Error("P10_RECON_SCOPE");
+    if(JSON.stringify(local.local_contract_balance)!==JSON.stringify(latest.local_contract_balance)){remote=null;remoteReason=listText("تغيرت البيانات أثناء القراءة؛ حدّث المطابقة.","Data changed during the read; refresh reconciliation.")}
+    const model=contractReconciliationRows(latest.local_contract_balance,remote);
+    body.replaceChildren();const identity=el("div",undefined,"p10-recon-identity");identity.append(el("strong",c.contract_number),el("span",c.contract_type+" · "+c.session_count+" "+t("sessions")));body.append(identity);
+    if(model.state==="hold"){body.append(el("p",listText("بيانات العقد المحلية تحتاج مراجعة؛ لم يتم اعتماد المطابقة.","Local contract evidence requires review; reconciliation is not verified."),"p10-warning"));return}
+    const m=model.m,metrics=el("div",undefined,"p10-list-metrics");
+    metrics.append(listMetric(listText("إجمالي العقد","Contract value"),displayMoney(m.contract_value)),listMetric(listText("إجمالي الدفعات المستلمة","Recorded receipts"),displayMoney(m.received)),listMetric(listText("قيمة الجلسات المفوترة","Invoiced session value"),displayMoney(m.billed)),listMetric(listText("المتبقي من قيمة الجلسات","Unbilled session value"),displayMoney(m.unbilled)));body.append(metrics);
+    const total=Number(c.session_count),done=model.invoiceCount,progress=el("progress");progress.max=Number.isSafeInteger(total)&&total>0?total:1;progress.value=Math.min(done,progress.max);progress.setAttribute("aria-label",listText("الجلسات المفوترة","Invoiced sessions"));const prog=el("div",undefined,"p10-recon-progress");prog.append(el("span",listText("الجلسات المفوترة","Invoiced sessions")+" · "+done+" / "+total),progress);body.append(prog);
+    const names={receipts:listText("دفعات العقد","Contract receipts"),invoices:listText("الفواتير الصادرة","Issued invoices"),applied:listText("الرصيد المستخدم (بيتاتو: متوقع)","Applied credit (PETATOE: expected)"),remaining:listText("الرصيد المتبقي المحسوب","Calculated remaining credit"),due:listText("متبقي الفواتير الصادرة","Outstanding invoices"),contract_due:listText("المتبقي من قيمة العقد مقابل الدفعات","Remaining contract payments")};
+    const diff=(x,y)=>y===null?"—":x===y?displayMoney(0):(x-y<0?"−":"+")+displayMoney(Math.abs(x-y));
+    body.append(contractTable([listText("البيان","Item"),"PETATOE",listText("دفترة","Daftra"),listText("الفرق","Difference")],model.rows.map(([k,x,y])=>[names[k],displayMoney(x),displayMoney(y),diff(x,y)])));
+    const status={observed:listText("قيم المستندات متوافقة — الرصيد المتاح للعقد غير مثبت مستقلاً","Observed document values agree — segregated available credit is not established"),difference:listText("يوجد فرق بين الحساب المحلي والمستندات المرصودة","Difference between local calculation and observed documents"),review:listText("المطابقة تحتاج مراجعة — توجد مستندات أخرى أو أدلة معلقة","Review required — other documents or incomplete evidence"),local_only:listText("بيانات بيتاتو فقط — لم تتأكد قراءة دفترة","PETATOE data only — Daftra read not verified")};
+    body.append(el("p",status[model.state]+(model.state==="local_only"&&remoteReason?" · "+remoteReason:""),model.state==="observed"?"p10-recon-info":"p10-warning"));
+    if(model.ledger){const ledger=el("div",undefined,"p10-list-metrics");ledger.append(listMetric(listText("الرصيد العام الدائن للعميل في دفترة","Daftra customer ledger credit"),displayMoney(model.ledger.credit)),listMetric(listText("الرصيد العام المدين للعميل في دفترة","Daftra customer ledger debit"),displayMoney(model.ledger.debit)));body.append(ledger)}
+    if(model.otherCredit!==undefined)body.append(el("small",listText("رصيد مخصص لفواتير أخرى: ","Credit applied to other invoices: ")+displayMoney(model.otherCredit)+" · "+listText("مستحقات أخرى: ","Other outstanding: ")+displayMoney(model.otherOutstanding)));
+    body.append(el("p",listText("رصيد العقد المحسوب ليس رصيدًا نقديًا منفصلًا في دفترة. الرصيد العام قد يشمل عقودًا وفواتير أخرى. المطابقة قراءة فقط ولا تنشئ قبضًا أو توزيعًا.","Calculated contract credit is not segregated cash in Daftra. The customer ledger may include other contracts and invoices. This report is read-only."),"p10-recon-info"),el("small",model.asOf?listText("وقت قراءة دفترة: ","Daftra read time: ")+new Date(model.asOf).toLocaleString(en()?"en-GB":"ar-SA",{timeZone:"Asia/Riyadh"}):listText("لم تكتمل قراءة دفترة.","Daftra read not completed.")));
+   }catch{if(current())body.replaceChildren(el("p",listText("تعذر تحميل المطابقة. أعد التحديث دون إنشاء حركة مالية.","Unable to load reconciliation. Refresh without creating any financial transaction."),"p10-warning"))}
+   finally{if(current())refresh.disabled=false}
+  };
+  await read();
+ }
+ function renderContractList(h){
+  const contracts=data.contracts,drafts=data.drafts.filter(x=>!x.approved_contract_id),bar=row(button(t("reload"),()=>activate(view)));bar.classList.add("p10-list-toolbar");if(canNew())bar.prepend(button(t("new"),()=>{fresh();go("contractsNew")},true));h.append(bar);
+  const metrics=el("div",undefined,"p10-list-metrics");let receipts=null,billed=null;try{if(canFinancialList()&&contracts.every(c=>c.received_total!==null&&c.received_total!==undefined&&Number.isSafeInteger(Number(c.billed_sessions))&&c.billed_sessions!==null)){receipts=contracts.reduce((n,c)=>n+core.minor(c.received_total),0);billed=contracts.reduce((n,c)=>n+Number(c.billed_sessions),0)}}catch{}
+  metrics.append(listMetric(t("contracts"),contracts.length),listMetric(t("drafts"),drafts.length),listMetric(listText("إجمالي الدفعات المسجلة","Recorded receipts"),displayMoney(receipts)),listMetric(listText("الجلسات المفوترة","Invoiced sessions"),billed===null?"—":billed));h.append(metrics);
+  const ds=card(t("drafts"));for(const d of drafts)ds.append(row(el("span",d.payload.name||"—"),el("span",d.payload.sessions?.length??0),...(permit("contractsNew","edit")?[button(t("edit"),()=>{draft={id:d.id,revision:Number(d.revision),dirty:false,payload:JSON.parse(JSON.stringify(d.payload))};step=0;selected.clear();go("contractsNew")})]:[])));if(!drafts.length)ds.append(el("p",t("empty"),"p10-empty"));h.append(ds);
+  const cs=card(t("contracts")),filters=el("div",undefined,"p10-list-filters"),results=el("div"),count=el("small"),search=field(listText("البحث برقم العقد أو الاسم","Search contract number or name"),listSearch,v=>{listSearch=v;draw()},"search"),state=sel(listText("حالة العقد","Contract status"),listStatus,[...new Set(contracts.map(c=>c.status))].map(s=>({value:s,label:s})),v=>{listStatus=v;draw()},false);
+  state.querySelector("option").textContent=listText("كل الحالات","All statuses");filters.append(search,state,button(listText("إعادة ضبط","Reset"),()=>{listSearch=listStatus="";render()}));cs.append(filters,results,count);
+  function draw(){
+   const filtered=filterContractRows(contracts,listSearch,listStatus);results.replaceChildren();count.textContent=listText("العقود الظاهرة: ","Visible contracts: ")+filtered.length+" / "+contracts.length+listText(" — الإجماليات تخص القائمة المتاحة (حتى 200 عقد)."," — Totals cover the available list (up to 200 contracts).");
+   if(!filtered.length){results.append(el("p",t("empty"),"p10-empty"));return}
+   results.append(contractTable([listText("رقم العقد","Contract no."),t("name"),t("start"),t("end"),t("sessions"),t("total"),listText("الحالة","Status"),listText("الإجراءات","Actions")],filtered.map(c=>{const actions=el("div",undefined,"p10-list-actions");actions.append(button(t("details"),()=>loadDetail(c.id)));if(canFinancialList())actions.append(button(listText("المطابقة المالية","Financial reconciliation"),()=>openContractReconciliation(c),true));const number=el("strong",c.contract_number,"p10-list-number");number.dir="ltr";return [number,c.contract_type||"—",c.start_date||"—",c.end_date||"—",String(c.session_count),displayMoney(core.minor(c.contract_value)),el("span",c.status,"p10-list-status"),actions]})));
+  }
+  draw();h.append(cs);detailPanel(h,view);
+ }
  function render(){
   const h=root();if(!h)return;h.replaceChildren();
   if(!allowed()){h.append(el("p",t("denied")));return}
@@ -570,7 +658,7 @@ function init(core){
   if(view==="contractsSessions"){h.append(calendarPanel());return}
   if(!data||!cat||!admin){h.append(el("p",t("loading")));return}
   if(view==="contractsDashboard"){if(admin.alerts){const alerts=card(t("alerts"),el("p",String(admin.alerts.total)+" · "+admin.alerts.as_of),el("small",en()?"Current observations only; no push notifications or verified debt.":"ملاحظات تشغيلية حالية؛ ليست إشعارات دفع أو رصيدًا ماليًا مؤكدًا."));for(const a of admin.alerts.alerts)alerts.append(row(el("strong",a.contract_number),el("span",t(a.kind)),el("span",a.alert_date)));h.append(alerts)}h.append(row(card(t("drafts"),el("strong",data.drafts.filter(d=>!d.approved_contract_id).length)),card(t("contracts"),el("strong",data.contracts.length)),card(t("sessions"),el("strong",data.contracts.reduce((n,c)=>n+Number(c.session_count),0)))));h.append(row(button(t("contractsNew"),()=>{fresh();go("contractsNew")},true),button(t("contractsList"),()=>go("contractsList")),button(t("reload"),()=>activate(view))))}
-  if(view==="contractsList"){const bar=row(button(t("reload"),()=>activate(view)));if(canNew())bar.prepend(button(t("new"),()=>{fresh();go("contractsNew")},true));h.append(bar);const ds=card(t("drafts"));for(const d of data.drafts.filter(x=>!x.approved_contract_id)){ds.append(row(el("span",d.payload.name||"—"),el("span",d.payload.sessions?.length??0),...(permit("contractsNew","edit")?[button(t("edit"),()=>{draft={id:d.id,revision:Number(d.revision),dirty:false,payload:JSON.parse(JSON.stringify(d.payload))};step=0;selected.clear();go("contractsNew")})]:[])))}if(!data.drafts.some(x=>!x.approved_contract_id))ds.append(el("p",t("empty"),"p10-empty"));const cs=card(t("contracts"));if(!data.contracts.length)cs.append(el("p",t("empty"),"p10-empty"));for(const c of data.contracts)cs.append(row(el("span",c.contract_number),el("span",c.contract_type),el("span",c.status),el("span",c.contract_value),button(t("details"),()=>loadDetail(c.id))));h.append(ds,cs);detailPanel(h,view)}
+  if(view==="contractsList")renderContractList(h);
   if(view==="contractsTemplates"){h.append(button(t("reload"),()=>activate(view)),templatePanel())}
 
  if(view==="contractsReports"){const c=admin.counts;h.append(row(card(t("contracts"),el("strong",c.contracts)),card(t("sessions"),el("strong",c.sessions)),card(t("completed"),el("strong",c.completed)),card(t("contracted"),el("strong",c.contracted_value+" SAR"))),el("p",t(data.financial_ready===true?"financialReady":"receiptHold")))}

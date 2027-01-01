@@ -1,15 +1,15 @@
 {
-  "version": "18.56.269",
-  "build": 185869,
+  "version": "18.56.270",
+  "build": 185870,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "متابعة طلب إصدار الفاتورة المحفوظ",
-  "titleEn": "Resume saved invoice issue",
+  "title": "إدارة العقود والمطابقة المالية",
+  "titleEn": "Contract management and reconciliation",
   "notes": [
-    "توجيه الموعد المحمي إلى طلب دفترة الموجود دون إعادة إصدار."
+    "قائمة عقود بعرض كامل ونافذة مطابقة مالية للقراءة فقط."
   ],
   "notesEn": [
-    "Route protected appointments to their existing Daftra issue without reissuing."
+    "Full-width contract list and read-only financial reconciliation dialog."
   ],
-  "cacheToken": "petatoe-pwa-18-56-269-issueroute"
+  "cacheToken": "petatoe-pwa-18-56-270-contractrecon"
 }
