@@ -239,6 +239,7 @@
  function beginHandoff(x){
   if(!uuid(x?.issueId)||!Number.isSafeInteger(x.revision)||x.actor!==actor()||!canExecute()||run||inlineRun)return false;
   if(x.reviewReturn===true&&(!canCorrection()||!uuid(x.localInvoiceId)||typeof x.requestNumber!=='string'||typeof x.verifiedNumber!=='string'||x.issue===true))return false;
+  if(x.reviewSaved===true){if(x.issue!==false||x.reviewReturn===true)return false;autoRecoverySeen.add(x.actor+":"+x.issueId);}
   handoff={...x};focusIssue=x.issueId;progress=null;return true;
  }
  function exactReturnMatch(data,x){
@@ -267,6 +268,12 @@
   if(handoff&&handoff.actor===owner){
    const x=handoff;handoff=null;focusIssue=x.issueId;query='';
    if(x.reviewReturn===true){void openExactReturn(x);return;}
+   if(x.reviewSaved===true){
+    const r=rowById(x.issueId);tab=model.completed.some(z=>z.issueId===x.issueId)?'completed':'queue';render();
+    if(model.revision===x.revision&&canRow(r)){openReview(r,null);schedulePoll(0);}
+    else root()?.append(el('p',document.documentElement.lang?.startsWith('en')?'Saved issue not available in the current list. Refresh or check permissions; do not reissue.':'الطلب المحفوظ غير متاح في القائمة الحالية؛ حدّث القائمة أو راجع الصلاحيات ولا تعد الإصدار.','daftra-foundation-warning'));
+    return;
+   }
    tab=model.completed.some(r=>r.issueId===x.issueId)?'completed':'queue';render();
    if(x.issue===true&&model.revision===x.revision&&model.queue.some(r=>r.issueId===x.issueId))void runFinancial(x.issueId,x.revision,'issue');else schedulePoll(0);return;
   }

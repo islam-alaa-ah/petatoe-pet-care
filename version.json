@@ -1,15 +1,15 @@
 {
-  "version": "18.56.268",
-  "build": 185868,
+  "version": "18.56.269",
+  "build": 185869,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "تنسيق تحصيل العقود",
-  "titleEn": "Contract receipt workspace",
+  "title": "متابعة طلب إصدار الفاتورة المحفوظ",
+  "titleEn": "Resume saved invoice issue",
   "notes": [
-    "تنظيم تسجيل الدفعة وإرسال سند القبض ومتابعته في دفترة."
+    "توجيه الموعد المحمي إلى طلب دفترة الموجود دون إعادة إصدار."
   ],
   "notesEn": [
-    "Organize recording, dispatch and tracking of contract receipts."
+    "Route protected appointments to their existing Daftra issue without reissuing."
   ],
-  "cacheToken": "petatoe-pwa-18-56-268-receipts"
+  "cacheToken": "petatoe-pwa-18-56-269-issueroute"
 }
