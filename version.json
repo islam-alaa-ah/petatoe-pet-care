@@ -1,15 +1,15 @@
 {
-  "version": "18.56.274",
-  "build": 185874,
+  "version": "18.56.275",
+  "build": 185875,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "نافذة تفاصيل العقد ورقم العقد في المواعيد",
-  "titleEn": "Contract details dialog and appointment contract number",
+  "title": "تأكيد تحصيل جلسات العقود",
+  "titleEn": "Contract session collection confirmation",
   "notes": [
-    "تفاصيل العقد في نافذة منبثقة منظمة مع أرقام العقد والموعد الواضحة."
+    "جلسات العقود: صفر وآجل تلقائياً مع السماح بالملاحظات والصور دون قبض مستقل."
   ],
   "notesEn": [
-    "Structured contract details modal with human-readable contract and appointment numbers."
+    "Contract sessions default to zero and deferred, with optional notes and images and no independent receipt."
   ],
-  "cacheToken": "petatoe-pwa-18-56-274-contractdetail"
+  "cacheToken": "petatoe-pwa-18-56-275-contractcollection"
 }
