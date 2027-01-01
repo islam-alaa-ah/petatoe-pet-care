@@ -1,5 +1,12 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2027-01-01 الرياض | P10 إصلاح حارس ربط فاتورة الجلسة مطبق / V94 ACTIVE / UI18.56.268 / قبول الربط الحي متبقٍ
+آخر تحديث: 2027-01-01 الرياض | توجيه طلب الإصدار المحفوظ 18.56.269 على main / V94 / ربط فاتورة العقد 101896 مؤكد / النشر قيد التحقق
+
+
+## P09/P10 — توجيه الموعد المؤكد إلى طلب دفترة المحفوظ (2027-01-01 الرياض)
+
+- بلاغ المالك: عند تعطل آخر مرحلة تظهر زيارة confirmedHistory في شاشة تأكيد المواعيد، زر تحويل إلى فاتورة كان يستدعي openInstallation ويفتح النموذج اليدوي دون قراءة queue. الإصلاح: RPC read-only daftra_completion_issue_route(request,visit) يطابق الطلب/عضوية الزيارة ويعيد review مع issueId/revision فقط بعد scope/ACL/hash، أو blocked/complete/legacy؛ عدم صلاحية المتابعة أو تعدد أو فشل القراءة لا يسقط إلى المسار اليدوي. migration 20270101122313_completion_existing_issue_route، commit 3f194bbd1d99beae33f3c5bb128ef470992cf38d، مطبق فعليًا. اختبار ACL ورفض غير المصادق ضمن migration. لا تعديل للحراس المالية أو البيانات.
+- UI 18.56.269/build185869: installation-completion.js يفحص الخادم عند فتح تحويل الموعد وعند submit القديم لمنع السباق، يحافظ على المالك/الجلسة والشاشة ويمنع النقر المتكرر، يوجه reviewSaved إلى DaftraInvoiceWorkspace.beginHandoff مع issue:false وفتح شاشة المراجعة للطلب المحدد، يمنع الاسترداد التلقائي عند هذا التوجيه، لا إعادة إرسال، complete يحدث القائمة، legacy يبقي المسار الأصلي والاقتباسات دون تغيير. إذا الطلب خارج قائمة 50 أو غير مسموح تظهر رسالة دون فتح النموذج اليدوي. تحديث index/PWA/SW/version. commit 8dd90b9e5a280b4c017bd08d00ef4fb1373168da. tests/completion_existing_issue_route.cjs: RED 0/9 قبل وجود helper، GREEN 9/9 بمحاكاة V8 للـRPC والتنقل والرفض وتغير المستخدم/offline، فحص syntax 4 ملفات ناجح. لا اختبار متصفح مصادق/حالة pending حية متبقية؛ لا CI كامل أو مراجعة وكيل مستقل. build/Cloudflare in_progress عند القراءة الأولى. Superpowers using-superpowers/systematic-debugging/test-driven-development/verification-before-completion/requesting-code-review وCoder/Supabase قرئت فعليًا، AGENTS.md وسجل المشروع راجعا.
+- قبول إصلاح حارس P10 السابق: قراءة SQL الفعلية أثبتت طلب 877 complete، remote1915، invoice101896، gross207.00، صفر طلبات awaiting_issue وقت الفحص، 59 complete. لم ينفذ المساعد أي إعادة إرسال أو حركة مالية. V94 دون تغيير. التحقق من النشر المرئي الجديد متبقٍ، لا ادعاء إغلاق P10.
 
 
 ## P10 — إصلاح الربط المحلي لفاتورة جلسة العقد بعد التحقق (2027-01-01 الرياض)
