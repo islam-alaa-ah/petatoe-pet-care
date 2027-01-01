@@ -2,6 +2,11 @@
 آخر تحديث: 2027-01-01 الرياض | توجيه طلب الإصدار المحفوظ 18.56.269 على main / V94 / ربط فاتورة العقد 101896 مؤكد / النشر قيد التحقق
 
 
+## P10 — المالك فعّل السداد التلقائي في دفترة (2027-01-01 الرياض)
+
+- أكد المالك تفعيل الخيار في دفترة بعد توزيع 207 على فاتورة الجلسة 101896. لم نقرأ قيمة الإعداد مباشرة ولم نصدر فاتورة تجريبية. قراءة V94 ACTIVE: collection-v4 verifyCollectionDocuments يشترط paid=plan.collected وunpaid=plan.outstanding وعدد الدفعات يساوي events (صفر للعقد)، لذا auto client_credit الكامل أو الجزئي قد يوقف المطابقة DOCUMENT_READBACK_HOLD. general-execution كذلك يطابق قوائم الدفعات، وp10-pooled-credit يرفض treasury_id=1 رغم أن التوزيع الفعلي id3/payment1910 يحمل 1. لا تخفيف للحراس قبل إثبات توزيع الرصيد وقراءة الدفعة والقيود ونطاق العقد ومنع التكرار؛ الإعداد عام وقد يؤثر على الفواتير العادية ذات الرصيد أيضًا. قراءة بعدية تؤكد invoice journal004669 وdistribution3؛ لا تعديل مالي أو نشر جديد. القبول الآلي متبقٍ. using-superpowers/systematic-debugging وSupabase قرئت في هذه الدفعة.
+
+
 ## P10 — أول تخصيص فعلي من رصيد العميل (2027-01-01 الرياض)
 
 - اعتمد المالك تخصيص 207 SAR من رصيد حساب العميل للفاتورة 101896. قبل التنفيذ: invoice1915 unpaid207، سند001898/id1908 مكتمل1035، لا دفعة client_credit. موصل petatoecare/site4481171/branch1 نفذ distribute_client_credit مرة واحدة. بعد التنفيذ: paid207/unpaid0/status2/e-invoice Valid؛ distribution id3 وpayment1910/code001900/method client_credit/amount207، لا قيد ظاهر entity invoice_payment/1910، القيد الأصلي004668 للقبض1908 موجود مرة واحدة والسند1035 دون تغيير. الباقي الحسابي من دفعة العقد828، ليس إثباتًا مستقلاً للرصيد المتاح. حقل client_credit_invoice_payment_id=null فلا يثبت مصدر سند بعينه. لا قبض جديد أو تغيير فاتورة أو SQL/Edge/UI.
