@@ -113,3 +113,20 @@
  #contractsNewView .p10-wizard .p10-wtable :is(td,th){padding:5px 6px}
  #contractsNewView .p10-wizard .p10-wtable td:has(.p10-field select){min-width:105px!important}
 }
+
+/* Contract receipts: compact, scoped layout; retain inherited light/dark tokens. */
+[data-p10-root="contractsReceipts"] .p10-receipts-detail{gap:12px;padding:14px}
+[data-p10-root="contractsReceipts"] .p10-receipts-detail>h3{font-size:.9rem;overflow-wrap:anywhere;color:var(--text-muted,var(--text))}
+[data-p10-root="contractsReceipts"] .p10-receipts-detail>h4{font-size:1.12rem;font-weight:700}
+[data-p10-root="contractsReceipts"] :is(.p10-receipt-balance,.p10-receipt-summary){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+[data-p10-root="contractsReceipts"] :is(.p10-receipt-balance,.p10-receipt-summary)>:is(h3,small,.p10-warning){grid-column:1/-1}
+[data-p10-root="contractsReceipts"] :is(.p10-receipt-balance,.p10-receipt-summary)>p:not(.p10-warning){padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));font-variant-numeric:tabular-nums}
+[data-p10-root="contractsReceipts"] .p10-receipt-form{gap:10px}
+[data-p10-root="contractsReceipts"] .p10-receipt-ack{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+[data-p10-root="contractsReceipts"] .p10-receipt-ack input[type=checkbox]{appearance:auto;inline-size:18px;block-size:18px;min-inline-size:18px;min-block-size:18px;max-inline-size:18px;flex:0 0 18px;margin:0;padding:0;accent-color:#b88a16}
+[data-p10-root="contractsReceipts"] .p10-receipt-form>small{font-size:.83rem;line-height:1.6;color:var(--text-muted,var(--text))}
+[data-p10-root="contractsReceipts"] .p10-receipt-form>.p10-row:last-child{justify-content:flex-end}
+[data-p10-root="contractsReceipts"] .p10-receipt-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+[data-p10-root="contractsReceipts"] .p10-receipt-item>:is(h3,p){flex:1 0 100%}
+[data-p10-root="contractsReceipts"] .p10-receipt-item>button{flex:0 1 auto;min-height:40px}
+@media(max-width:640px){[data-p10-root="contractsReceipts"] .p10-receipts-detail{padding:9px}[data-p10-root="contractsReceipts"] .p10-receipt-form>.p10-row:last-child>button,[data-p10-root="contractsReceipts"] .p10-receipt-item>button{flex:1 1 100%}}

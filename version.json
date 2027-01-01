@@ -1,15 +1,15 @@
 {
-  "version": "18.56.267",
-  "build": 185867,
+  "version": "18.56.268",
+  "build": 185868,
   "forceUpdate": false,
   "releaseDate": "2027-01-01",
-  "title": "مرفق التوثيق مع التحصيل الآجل",
-  "titleEn": "Deferred collection documentation attachment",
+  "title": "تنسيق تحصيل العقود",
+  "titleEn": "Contract receipt workspace",
   "notes": [
-    "السماح بصورة توثيق عند تأكيد الآجل بمبلغ صفر، دون تسجيل قبض."
+    "تنظيم تسجيل الدفعة وإرسال سند القبض ومتابعته في دفترة."
   ],
   "notesEn": [
-    "Allow documentation images with zero deferred collection, without recording a receipt."
+    "Organize recording, dispatch and tracking of contract receipts."
   ],
-  "cacheToken": "petatoe-pwa-18-56-267-deferredatt"
+  "cacheToken": "petatoe-pwa-18-56-268-receipts"
 }
