@@ -1,5 +1,10 @@
 # PETATOE — سجل حالة المشروع والتسليم المستمر
-آخر تحديث: 2027-01-01 الرياض | UI18.56.276 أرصدة سابقة للعقود / V95 دون تغيير / تحقق النشر متبقٍ
+آخر تحديث: 2027-01-01 الرياض | UI18.56.277 / V96 ACTIVE | مطابقة الرصيد الحي / تحقق نشر UI متبقٍ
+
+
+## P10 — مطابقة الرصيد الحي للأرصدة المرحلة (2027-01-01 الرياض)
+
+- بلاغ P10_POOLED_SCOPE_HOLD في نافذة المطابقة للعقد 1000004. السبب: SQL يرفض audit للأرصدة التاريخية عمداً، وواجهة .276 تستبعد نتيجتها. المالك يريد مقارنة رصيد العقد مع كشف الأستاذ فقط دون ربط المرتجعات. migration 20270101171052_p10_opening_credit_ledger_report_scope وcommit 0164ff9d4bdc93f3f8db4c32db72db7041ec87cc: نفس صلاحيات scope ورفض المسار المالي، إضافة هوية قراءة مشروطة فقط؛ V96 ACTIVE JWT=true digest 5699ff56a0bf30c1b9426d5ce7adb7288d9ece173b5de90fe410c0c42aa59beb، نشر ملف p10-pooled-credit.mjs فقط على النسخة الفعلية دون استبدال محرك الإصدار، readback مطابق GitHub. قراءة كشف الأستاذ مرتين والتحقق من ثبات النطاق، مقارنة صافي رصيد العميل عند وجود عقد نشط واحد فقط، إظهار فرق فعلي أو مراجعة عند وجود أكثر من عقد أو بيانات معلقة. UI18.56.277 تعرض الرصيد العام الموثق مقابل الرصيد المحلي ولا تخترع قيم مستندات غير مقروءة. لا تغيير مالي أو تخصيص أو قبض أو رد أو صلاحيات. RED8/14 ثم GREEN14/14، regression UI16/16 وEdge13/13، syntax ناجح؛ فحوص موجهة في V8 لا suite كاملة أو جلسة مستخدم مصادق. Superpowers using-superpowers/systematic-debugging/test-driven-development/writing-good-tests/verification-before-completion وSupabase/Coder قرئت، AGENTS.md وسجل الحالة راجعا. كشف الأستاذ اليدوي السابق في نفس المحادثة: 6210/6460/828/1164، مطابق للرصيد المحلي، لا اختبار HTTP مصادق جديد. GitHub Pages build فشل بسبب Liquid Unknown tag mobile في هذا السجل؛ إصلاح تهريب رمز متغير الهاتف نصياً دون تعديل قالب دفترة. Cloudflare build فشل أيضاً؛ إعادة فحص النشر بعد هذا الالتزام.
 
 
 ## P10 — اعتماد أرصدة العقود السابقة في دفترة (2027-01-01 الرياض)
@@ -11,7 +16,7 @@
 
 ## Daftra — اتجاه هاتف المنشأة في قوالب A4 (2027-01-01 الرياض)
 
-- بلاغ المالك: رقم الهاتف معكوس في معاينة invoice101898. فحص site4481171/branch1 أثبت أن business_info في 3 و6 يضع {%mobile%} مباشرة بعد النص العربي. تم عزل المتغير فقط باستخدام bdo dir=ltr وinline direction:ltr;unicode-bidi:bidi-override;white-space:nowrap. قراءة بعدية للقالبين أثبتت تطابق النص المطلوب حرفياً وأن business_info هو الحقل الوحيد المتغير، default وVAT وبقية الإعدادات محفوظة. لا تعديل رقم الهاتف أو الفواتير أو القوالب الحرارية أو المحرك. فحص RED/GREEN بنيوي للمتغير، وليس اختبار عرض متصفح/PDF فعلي؛ يلزم معاينة دفترة. Superpowers using-superpowers/systematic-debugging/test-driven-development/verification-before-completion وCoder قرئت، AGENTS.md وسجل الحالة راجعا.
+- بلاغ المالك: رقم الهاتف معكوس في معاينة invoice101898. فحص site4481171/branch1 أثبت أن business_info في 3 و6 يضع &#123;%mobile%&#125; مباشرة بعد النص العربي. تم عزل المتغير فقط باستخدام bdo dir=ltr وinline direction:ltr;unicode-bidi:bidi-override;white-space:nowrap. قراءة بعدية للقالبين أثبتت تطابق النص المطلوب حرفياً وأن business_info هو الحقل الوحيد المتغير، default وVAT وبقية الإعدادات محفوظة. لا تعديل رقم الهاتف أو الفواتير أو القوالب الحرارية أو المحرك. فحص RED/GREEN بنيوي للمتغير، وليس اختبار عرض متصفح/PDF فعلي؛ يلزم معاينة دفترة. Superpowers using-superpowers/systematic-debugging/test-driven-development/verification-before-completion وCoder قرئت، AGENTS.md وسجل الحالة راجعا.
 
 
 ## P10 — تحصيل السائق: منع عرض مبلغ جلسة العقد كقبض مطلوب (2027-01-01 الرياض)
