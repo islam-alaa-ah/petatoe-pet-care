@@ -1,0 +1,33 @@
+const fs=require('node:fs');const assert=require('node:assert/strict');
+function verify(edge,ui){
+ const results=[],run=(name,f)=>{try{results.push({name,pass:!!f()})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const extract=(s,a,b,fn)=>{if(!s.includes("function "+fn+"("))return null;const i=s.indexOf(a),j=s.indexOf(b,i);return new Function(s.slice(i,j).replace(/^export /gm,"")+";return "+fn+";")()};
+ const observe=extract(edge,"const id=x=>","export function observePooledCredit","observeContractInvoiceRows");
+ const model=extract(ui,"function contractInvoiceDisplayRows(","function init(core)","contractInvoiceDisplayRows");
+ const color=extract(ui,"function contractStatusTone(","function init(core)","contractStatusTone");
+ const sc={clientId:411,sessions:[{ordinal:1,amount:"646.00",state:"linked",remoteId:1918},{ordinal:2,amount:"646.00",state:"unissued",remoteId:null}]};
+ const inv={id:"1918",no:"101899",client_id:"411",branch_id:"1",type:"0",draft:"0",deleted_at:null,currency_code:"SAR",date:"2027-01-01",summary_total:"646",summary_paid:"646",summary_unpaid:"0",summary_refund:0,summary_credit_note:0,e_invoice_status:"Valid",po_number:"PETATOE-"+"a".repeat(64)};
+ const p={id:"1912",invoice_id:"1918",client_id:null,branch_id:"1",currency_code:"SAR",payment_method:"client_credit",status:"1",treasury_id:"1",amount:"646"};
+ const detail={sessions:[{ordinal:1,request_id:"req1"},{ordinal:2,request_id:"req2"}],invoices:[{number:"101899",date:"2027-01-01",amount:646,status:"صادرة",request_id:"req1"}]};
+ const fixture={ordinal:1,id:"1918",number:"101899",date:"2027-01-01",total:"646.00",paid:"646.00",credit:"646.00",due:"0.00"};
+ run("verified invoice and credit",()=>JSON.stringify(observe(sc,[inv],[p]))===JSON.stringify([fixture]));
+ run("partial payment",()=>{const x=observe(sc,[{...inv,summary_paid:200,summary_unpaid:446}],[{...p,amount:200}])[0];return x.paid==="200.00"&&x.due==="446.00"&&x.credit==="200.00"});
+ run("unpaid",()=>observe(sc,[{...inv,summary_paid:0,summary_unpaid:646}],[])[0].due==="646.00");
+ run("different client rejected",()=>observe(sc,[{...inv,client_id:4}],[p]).length===0);
+ run("wrong total rejected",()=>observe(sc,[{...inv,summary_total:647,summary_unpaid:1}],[p]).length===0);
+ run("duplicate payment rejected",()=>observe(sc,[inv],[p,p]).length===0);
+ run("credit greater than paid rejected",()=>observe(sc,[{...inv,summary_paid:200,summary_unpaid:446}],[p]).length===0);
+ run("other invoices excluded",()=>observe(sc,[inv,{...inv,id:999,no:"999"}],[p]).length===1);
+ run("linked invoice missing no fabricated rows",()=>observe(sc,[],[]).length===0);
+ run("refund not certified",()=>observe(sc,[{...inv,summary_refund:1}],[p]).length===0);
+ run("UI verified payment and credit",()=>{const r=model(detail,[fixture])[0];return r.state==="paid"&&r.paid===64600&&r.credit===64600&&r.due===0&&r.id==="1918"});
+ run("UI unverified retains local record",()=>{const r=model(detail,null)[0];return r.state==="unknown"&&r.paid===null&&r.total===64600&&r.id===null});
+ run("UI partial",()=>model(detail,[{...fixture,paid:"200.00",credit:"200.00",due:"446.00"}])[0].state==="partial");
+ run("UI unpaid",()=>model(detail,[{...fixture,paid:"0.00",credit:"0.00",due:"646.00"}])[0].state==="unpaid");
+ run("UI mismatch not verified",()=>model(detail,[{...fixture,number:"wrong"}])[0].state==="unknown");
+ run("UI no duplicate remote matches",()=>model(detail,[fixture,fixture])[0].state==="unknown");
+ run("UI empty invoices",()=>model({...detail,invoices:[]},[fixture]).length===0);
+ run("session statuses and neutral unknown",()=>["مكتمل","مسند","قيد التنفيذ","مجدول","مؤجل","ملغي","بحاجة للمراجعة","بانتظار التأكيد","unknown"].map(color).join(",")==="green,blue,teal,gray,orange,red,purple,gold,gray");
+ return results;
+}
+const r=verify(fs.readFileSync('supabase/functions/daftra-execution/p10-pooled-credit.mjs','utf8'),fs.readFileSync('assets/js/contracts-workspace.mjs','utf8'));assert.deepEqual(r.filter(x=>!x.pass),[]);console.log('P10_INVOICE_DETAILS_PASS '+r.length);

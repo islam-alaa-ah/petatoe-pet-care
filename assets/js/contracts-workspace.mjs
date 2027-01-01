@@ -51,6 +51,30 @@ function openingCreditDisplayModel(f){
   return {amount:total,rows};
  }catch{return null}
 }
+function contractInvoiceDisplayRows(detail,remoteRows){
+ const amount=v=>{if(!["number","string"].includes(typeof v)||!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(v)))throw Error("P10_INVOICE_DISPLAY");const [a,b=""]=String(v).split(".");return Number(a)*100+Number(b.padEnd(2,"0"))};
+ if(!Array.isArray(detail?.invoices)||!Array.isArray(detail?.sessions))return [];
+ return detail.invoices.filter(i=>i.status==="صادرة").map(i=>{
+  const sessions=detail.sessions.filter(s=>s.request_id===i.request_id),ordinal=sessions.length===1?sessions[0].ordinal:null;
+  let total=null;try{total=amount(i.amount)}catch{}
+  const row={ordinal,number:String(i.number??"—"),date:String(i.date??"—"),total,paid:null,credit:null,due:null,id:null,state:"unknown"};
+  try{const hits=Array.isArray(remoteRows)?remoteRows.filter(r=>r.ordinal===ordinal&&String(r.number)===row.number):[];if(hits.length!==1)return row;const r=hits[0],paid=amount(r.paid),due=amount(r.due),credit=amount(r.credit);
+   if(total===null||amount(r.total)!==total||r.date!==row.date||paid+due!==total||credit>paid||!/^[1-9]\d{0,14}$/.test(String(r.id))||remoteRows.filter(x=>String(x.id)===String(r.id)).length!==1)return row;
+   return {...row,paid,credit,due,id:String(r.id),state:due===0?"paid":paid===0?"unpaid":"partial"};
+  }catch{return row}
+ });
+}
+function contractStatusTone(status){
+ const s=String(status??"").trim().toLowerCase();
+ if(["مكتمل","مكتملة","نشط","مسددة","paid","completed","active"].includes(s))return "green";
+ if(["مسند","assigned"].includes(s))return "blue";
+ if(["قيد التنفيذ","in progress","in_progress"].includes(s))return "teal";
+ if(["مؤجل","مسدد جزئيًا","partial","postponed"].includes(s))return "orange";
+ if(["ملغي","ملغى","مرفوض","غير مسددة","unpaid","cancelled","canceled","rejected"].includes(s))return "red";
+ if(["بحاجة للمراجعة","review","غير متحقق"].includes(s))return "purple";
+ if(["بانتظار التأكيد","pending confirmation"].includes(s))return "gold";
+ return "gray";
+}
 function init(core){
  const labels={group:["العقود والاشتراكات","Contracts & subscriptions"],contractsDashboard:["لوحة تحكم العقود","Contracts dashboard"],contractsNew:["إنشاء عقد جديد","New contract"],contractsList:["إدارة العقود","Manage contracts"],hold:["نسخة تطوير: المسودات فقط، الحجز والتحصيل غير مفعلين.","Development: drafts only; booking and receipts disabled."],loading:["جار التحميل…","Loading…"],reload:["تحديث","Refresh"],denied:["غير مصرح","Not authorized"],new:["مسودة جديدة","New draft"],name:["اسم العقد","Contract name"],customer:["العميل","Customer"],area:["الحي","Neighborhood"],start:["البداية","Start"],end:["النهاية","End"],map:["رابط الموقع","Map URL"],notes:["ملاحظات","Notes"],service:["الخدمة","Service"],qty:["الكمية","Quantity"],price:["سعر الوحدة شامل الضريبة","VAT-inclusive unit price"],discount:["الخصم","Discount"],duration:["المدة بالدقائق","Duration in minutes"],date:["التاريخ","Date"],time:["الوقت","Time"],team:["السيارة / الفرقة","Vehicle / team"],add:["إضافة جلسة","Add session"],addLine:["إضافة خدمة","Add service"],remove:["حذف","Remove"],copy:["نسخ","Copy"],save:["حفظ المسودة","Save draft"],saved:["تم حفظ المسودة، دون حجز أو تحصيل.","Draft saved; no booking or receipt."],total:["الإجمالي شامل الضريبة","VAT-inclusive total"],drafts:["المسودات","Drafts"],contracts:["العقود المعتمدة","Approved contracts"],sessions:["الجلسات","Sessions"],edit:["فتح","Open"],none:["اختر","Select"],review:["مراجعة الجدولة","Review schedule"],selected:["حدد الجلسات لتطبيق التغيير","Select sessions to apply changes"],applyDay:["تطبيق يوم الأسبوع","Apply weekday"],applyTime:["تطبيق الوقت","Apply time"],applyTeam:["تطبيق السيارة والفرقة","Apply vehicle/team"],step1:["العميل والعقد","Customer & contract"],step2:["السداد","Payment"],step3:["الجلسات والخدمات","Sessions & services"],step4:["الجدولة","Schedule"],step5:["المراجعة","Review"],step6:["النتيجة","Result"],next:["التالي","Next"],back:["السابق","Back"],noReceipt:["لن تُسجل دفعة في هذه النسخة المرشحة. لا يشترط السداد لإنشاء العقد.","No receipt in this candidate. Payment is not required to create a contract."],notVerified:["المواعيد مقترحة فقط؛ لم يتم التحقق من توفرها.","Proposed slots only; availability is unverified."],approve:["إنشاء واعتماد العقد","Create and approve contract"],savedFirst:["احفظ المسودة أولاً","Save draft first"]};
  const en=()=>document.documentElement.lang.toLowerCase().startsWith("en"),t=k=>labels[k]?.[en()?1:0]??k;
@@ -623,6 +647,22 @@ function init(core){
  function contractTable(headers,rows){
   const wrap=el("div",undefined,"p10-list-table-wrap"),tb=el("table",undefined,"p10-list-table"),head=el("thead"),tr=el("tr");for(const v of headers){const th=el("th",v);th.scope="col";tr.append(th)}head.append(tr);tb.append(head);const body=el("tbody");for(const cells of rows){const rr=el("tr");for(const v of cells){const td=el("td");if(typeof v==="string"||typeof v==="number")td.textContent=String(v);else td.append(v);rr.append(td)}body.append(rr)}tb.append(body);wrap.append(tb);return wrap;
  }
+ function statusPill(label,state=label){return el("span",label,"p10-list-status p10-tone-"+contractStatusTone(state))}
+ function contractInvoicesPanel(detail,remote,model){
+  const rows=contractInvoiceDisplayRows(detail,model.state==="local_only"||model.state==="hold"?null:remote?.invoiceRows);
+  const panel=card(listText("فواتير جلسات العقد","Contract session invoices"));
+  if(!detail){panel.append(el("p",listText("تعذرت قراءة تفاصيل الفواتير.","Invoice details could not be read."),"p10-warning"));return panel}
+  if(!rows.length){panel.append(el("p",listText("لا توجد فواتير صادرة مرتبطة بالعقد.","No issued invoices linked to this contract."),"p10-empty"));return panel}
+  const complete=rows.every(r=>r.state!=="unknown"),metrics=el("div",undefined,"p10-list-metrics"),sum=k=>rows.reduce((n,r)=>n+r[k],0);
+  metrics.append(listMetric(listText("إجمالي الفواتير","Invoice total"),rows.every(r=>r.total!==null)?displayMoney(sum("total")):"—"),listMetric(listText("المسدد من الرصيد","Paid from credit"),complete?displayMoney(sum("credit")):"—"),listMetric(listText("المستحق","Outstanding"),complete?displayMoney(sum("due")):"—"));panel.append(metrics);
+  const labels={paid:listText("مسددة","Paid"),partial:listText("مسددة جزئيًا","Partially paid"),unpaid:listText("غير مسددة","Unpaid"),unknown:listText("غير متحقق","Not verified")};
+  panel.append(contractTable([listText("الجلسة","Session"),listText("رقم الفاتورة","Invoice no."),t("date"),t("amount"),listText("المسدد","Paid"),listText("من الرصيد","From credit"),listText("المتبقي","Outstanding"),listText("حالة السداد","Payment status")],rows.map(r=>{
+   let number=r.number;if(r.id){number=el("a",r.number,"p10-invoice-link");number.href="https://petatoecare.daftra.com/owner/invoices/view/"+r.id;number.target="_blank";number.rel="noopener noreferrer";number.title=listText("عرض الفاتورة في دفترة","Open invoice in Daftra")}
+   return [r.ordinal===null?"—":r.ordinal+"/"+detail.sessions.length,number,r.date,displayMoney(r.total),displayMoney(r.paid),displayMoney(r.credit),displayMoney(r.due),statusPill(labels[r.state],r.state==="unknown"?"review":r.state)];
+  })));
+  if(!complete)panel.append(el("small",listText("بعض حالات السداد لم تتأكد من دفترة؛ المبالغ غير المعروفة تظهر بشرطة.","Some payment states are unverified; unknown amounts are shown as a dash.")));
+  return panel;
+ }
  async function openContractReconciliation(c){
   if(!canFinancialList()||view!=="contractsList"||!allowed()||busy||pendingChange)return;
   const valid=captureView(),host=root(),actor=owner;
@@ -643,7 +683,7 @@ function init(core){
      try{const {data:r,error}=await window.customerSupabase.functions.invoke("daftra-execution",{body:{action:"contract_pooled_credit_audit",contractId:c.id,reportOnly:true}});if(!error&&r?.observed===true)remote=r;else remoteReason=String(r?.reason||"P10_RECON_REMOTE_HOLD")}catch{remoteReason="P10_RECON_REMOTE_HOLD"}
     }else remoteReason=listText("مطابقة دفترة تتطلب صلاحية عرض التسويات.","Daftra reconciliation requires settlement view permission.");
     if(!current())return;
-    const latest=await rpc("p10_contract_financial_read",{p_contract:c.id});if(!current())return;if(latest?.contract_id!==c.id)throw Error("P10_RECON_SCOPE");
+    const [latest,invoiceDetail]=await Promise.all([rpc("p10_contract_financial_read",{p_contract:c.id}),rpc("p10_contract_detail",{p_contract:c.id}).catch(()=>null)]);if(!current())return;if(latest?.contract_id!==c.id)throw Error("P10_RECON_SCOPE");
     if(JSON.stringify(local.local_contract_balance)!==JSON.stringify(latest.local_contract_balance)){remote=null;remoteReason=listText("تغيرت البيانات أثناء القراءة؛ حدّث المطابقة.","Data changed during the read; refresh reconciliation.")}
     const opening=openingCreditDisplayModel(latest);if(opening?.amount&&remote?.ledgerOnly!==true){remote=null;remoteReason=remoteReason||listText("تعذر التحقق من رصيد حساب العميل في دفترة.","Unable to verify Daftra customer ledger balance.")}const model=contractReconciliationRows(latest.local_contract_balance,remote);
     body.replaceChildren();const identity=el("div",undefined,"p10-recon-identity");identity.append(el("strong",c.contract_number),el("span",c.contract_type+" · "+c.session_count+" "+t("sessions")));body.append(identity);
@@ -654,6 +694,7 @@ function init(core){
     const names={receipts:listText("دفعات وأرصدة العقد","Contract receipts and credits"),invoices:listText("الفواتير الصادرة","Issued invoices"),applied:listText("الرصيد المستخدم (بيتاتو: متوقع)","Applied credit (PETATOE: expected)"),remaining:model.ledgerOnly?listText("رصيد العقد / رصيد العميل الدائن في دفترة","Contract credit / Daftra customer ledger credit"):listText("الرصيد المتبقي المحسوب","Calculated remaining credit"),due:listText("المستحق غير المسدد من الفواتير الصادرة","Unpaid issued invoices"),contract_due:listText("المتبقي للتحصيل من إجمالي العقد","Remaining contract payments"),contract_value:listText("إجمالي قيمة العقد (المرجع: بيتاتو)","Contract value (PETATOE reference)"),unbilled:listText("قيمة الجلسات المتبقية دون فواتير (محسوبة)","Unbilled session value (calculated)")};
     const diff=(x,y)=>y===null?"—":x===y?displayMoney(0):(x-y<0?"−":"+")+displayMoney(Math.abs(x-y));
     body.append(contractTable([listText("البيان","Item"),"PETATOE",listText("دفترة","Daftra"),listText("الفرق","Difference")],[...model.rows.filter(x=>x[0]==="contract_value"),...model.rows.filter(x=>x[0]!=="contract_value"&&x[0]!=="unbilled").slice(0,4),...model.rows.filter(x=>x[0]==="unbilled"),...model.rows.filter(x=>x[0]==="due"||x[0]==="contract_due")].map(([k,x,y])=>[names[k],displayMoney(x),displayMoney(y),k==="contract_value"?"—":diff(x,y)])));
+    body.append(contractInvoicesPanel(invoiceDetail?.contract?.id===c.id?invoiceDetail:null,remote,model));
     const status={ledger_match:listText("رصيد العقد مطابق لصافي رصيد حساب العميل في دفترة (قراءة فعلية)","Contract net matches live Daftra customer ledger"),ledger_difference:listText("يوجد فرق بين رصيد العقد وصافي حساب العميل في دفترة","Difference between contract net and Daftra customer ledger"),ledger_review:listText("تمت قراءة حساب العميل؛ تخصيص الرصيد للعقد يحتاج مراجعة","Customer ledger read; contract attribution requires review"),observed:listText("قيم المستندات متوافقة — الرصيد المتاح للعقد غير مثبت مستقلاً","Observed document values agree — segregated available credit is not established"),difference:listText("يوجد فرق بين الحساب المحلي والمستندات المرصودة","Difference between local calculation and observed documents"),review:listText("المطابقة تحتاج مراجعة — توجد مستندات أخرى أو أدلة معلقة","Review required — other documents or incomplete evidence"),local_only:listText("بيانات بيتاتو فقط — لم تتأكد قراءة دفترة","PETATOE data only — Daftra read not verified")};
     body.append(el("p",status[model.state]+(model.state==="local_only"&&remoteReason?" · "+remoteReason:""),["observed","ledger_match"].includes(model.state)?"p10-recon-info":"p10-warning"));
     if(model.ledgerOnly)body.append(el("small",listText("مطابقة الرصيد من كشف الأستاذ مباشرة؛ البنود الأخرى غير المقروءة من دفترة لا تعتبر مطابقة مستندات. لا يلزم ربط المرتجعات.","Balance read directly from the ledger; other unavailable rows are not document reconciliation. Historical returns do not need linking.")));const openingCard=openingCreditCard(latest);if(openingCard)body.append(openingCard);
@@ -691,13 +732,13 @@ function init(core){
   if(!detail||!finance||!operational){body.append(el("p",notice?listText("لم تكتمل قراءة بيانات العقد.","Contract detail read incomplete."):t("loading")));if(notice&&detailId&&!busy)body.append(button(t("reload"),()=>loadDetail(detailId)));return}
   const d=detail,c=d.contract,f=finance;
   const asMoney=v=>{try{return v===null||v===undefined?"—":displayMoney(core.minor(v))}catch{return "—"}};
-  const identity=el("div",undefined,"p10-detail-identity"),heading=el("strong",c.number,"p10-list-number");heading.dir="ltr";identity.append(heading,el("h3",c.name),el("span",c.customer_name),el("span",c.status,"p10-list-status"),button(t("print"),printSummary));body.append(identity);
+  const identity=el("div",undefined,"p10-detail-identity"),heading=el("strong",c.number,"p10-list-number");heading.dir="ltr";identity.append(heading,el("h3",c.name),el("span",c.customer_name),statusPill(c.status),button(t("print"),printSummary));body.append(identity);
   const metrics=el("div",undefined,"p10-list-metrics");metrics.append(listMetric(t("total"),asMoney(c.value)),listMetric(t("start"),c.start||"—"),listMetric(t("end"),c.end||"—"),listMetric(t("sessions"),String(d.sessions.length)));body.append(metrics);
   if(c.notes)body.append(card(t("notes"),el("p",c.notes)));
   if(f.local_contract_balance)body.append(localContractBalanceCard(f.local_contract_balance,true));const openingCard=openingCreditCard(f);if(openingCard)body.append(openingCard);
   const sessionPanel=card(t("sessions")),grid=el("div",undefined,"p10-detail-session-grid");
   for(const s of d.sessions){
-   const ident=contractSessionIdentity(c,s,d.sessions.length),team=cat.teams.find(x=>x.id===s.team_id),entry=card(listText("جلسة ","Session ")+ident.session),meta=el("div",undefined,"p10-detail-session-meta"),status=el("span",s.status,"p10-list-status");
+   const ident=contractSessionIdentity(c,s,d.sessions.length),team=cat.teams.find(x=>x.id===s.team_id),entry=card(listText("جلسة ","Session ")+ident.session),meta=el("div",undefined,"p10-detail-session-meta"),status=statusPill(s.status);
    const pair=(label,value)=>{const item=el("div",undefined,"p10-detail-pair");item.append(el("small",label),el("strong",value));return item};
    entry.append(status);meta.append(pair(listText("رقم العقد","Contract number"),ident.contractNumber),pair(listText("رقم الموعد","Appointment number"),ident.appointmentNumber),pair(t("date"),s.date||"—"),pair(t("time"),String(s.time||"—").slice(0,5)),pair(t("team"),team?[team.name,team.car_name].filter(Boolean).join(" / "):"—"),pair(t("amount"),asMoney(s.agreed_value)));entry.append(meta);
    const pets=s.snapshot?.animals??[];
@@ -723,7 +764,7 @@ function init(core){
   function draw(){
    const filtered=filterContractRows(contracts,listSearch,listStatus);results.replaceChildren();count.textContent=listText("العقود الظاهرة: ","Visible contracts: ")+filtered.length+" / "+contracts.length+listText(" — الإجماليات تخص القائمة المتاحة (حتى 200 عقد)."," — Totals cover the available list (up to 200 contracts).");
    if(!filtered.length){results.append(el("p",t("empty"),"p10-empty"));return}
-   results.append(contractTable([listText("رقم العقد","Contract no."),t("name"),t("start"),t("end"),t("sessions"),t("total"),listText("الحالة","Status"),listText("الإجراءات","Actions")],filtered.map(c=>{const actions=el("div",undefined,"p10-list-actions");actions.append(button(t("details"),()=>openListDetail(c.id)));if(canFinancialList())actions.append(button(listText("المطابقة المالية","Financial reconciliation"),()=>openContractReconciliation(c),true));const number=el("strong",c.contract_number,"p10-list-number");number.dir="ltr";return [number,c.contract_type||"—",c.start_date||"—",c.end_date||"—",String(c.session_count),displayMoney(core.minor(c.contract_value)),el("span",c.status,"p10-list-status"),actions]})));
+   results.append(contractTable([listText("رقم العقد","Contract no."),t("name"),t("start"),t("end"),t("sessions"),t("total"),listText("الحالة","Status"),listText("الإجراءات","Actions")],filtered.map(c=>{const actions=el("div",undefined,"p10-list-actions");actions.append(button(t("details"),()=>openListDetail(c.id)));if(canFinancialList())actions.append(button(listText("المطابقة المالية","Financial reconciliation"),()=>openContractReconciliation(c),true));const number=el("strong",c.contract_number,"p10-list-number");number.dir="ltr";return [number,c.contract_type||"—",c.start_date||"—",c.end_date||"—",String(c.session_count),displayMoney(core.minor(c.contract_value)),statusPill(c.status),actions]})));
   }
   draw();h.append(cs);
  }
