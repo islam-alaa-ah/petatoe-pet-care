@@ -11,7 +11,7 @@ const fmt=x=>(x/100n)+"."+String(x%100n).padStart(2,"0");
 const unique=a=>Array.isArray(a)&&a.length<=1000&&a.every(x=>id(x?.id))&&new Set(a.map(x=>String(x.id))).size===a.length;
 const base={availableCredit:null,refundDue:null,allocationAllowed:false,refundAllowed:false,financialPostingVerified:false,dispatchAllowed:false,retryAllowed:false,writeAttempts:0};
 const hold=reason=>({state:"review",reason,...base});
-export function observePooledCredit(scope,invoices,receipts,payments){
+export function observePooledCredit(scope,invoices,receipts,payments,{reportOnly=false}={}){
  try{
   if(scope?.ready!==true||!uuid(scope.contractId)||!id(scope.clientId)||!Array.isArray(scope.sessions)||scope.sessions.length<1||scope.sessions.length>120||!Array.isArray(scope.knownReceipts)||scope.knownReceipts.length>1000||!Number.isSafeInteger(scope.pendingReceiptCount)||scope.pendingReceiptCount<0)return hold("P10_POOLED_SCOPE_HOLD");
   const client=scope.clientId,scoped=r=>same(r.client_id,client)&&same(r.branch_id,1);
@@ -28,7 +28,7 @@ export function observePooledCredit(scope,invoices,receipts,payments){
   }
   for(const p of payments){
    const i=sales.get(String(p.invoice_id));
-   if(!i||!same(p.branch_id,1)||(p.client_id!==null&&!same(p.client_id,client))||p.currency_code!=="SAR"||p.payment_method!=="client_credit"||!same(p.status,1)||!(p.treasury_id===null||same(p.treasury_id,0))||minor(p.amount)<=0n)return hold("P10_POOLED_PAYMENT_SCOPE_HOLD");
+   if(!i||!same(p.branch_id,1)||(p.client_id!==null&&!same(p.client_id,client))||p.currency_code!=="SAR"||p.payment_method!=="client_credit"||!same(p.status,1)||!(p.treasury_id===null||same(p.treasury_id,0)||(reportOnly&&same(p.treasury_id,1)))||minor(p.amount)<=0n)return hold("P10_POOLED_PAYMENT_SCOPE_HOLD");
    i.credit+=minor(p.amount);if(i.credit>i.paid)return hold("P10_POOLED_OVERALLOCATION_HOLD");
   }
   const known=new Set(),linked=new Set(),ord=new Set();let reviewCount=0,unissuedCount=0,linkedCount=0;
@@ -67,15 +67,22 @@ export function observePooledCredit(scope,invoices,receipts,payments){
 export function createPooledCreditHandler({authenticate,scope,transportFor}){
  return async(body,token)=>{
   const reply=data=>({http:200,data});
-  if(!body||Object.keys(body).sort().join(",")!=="action,contractId"||body.action!=="contract_pooled_credit_audit"||!uuid(body.contractId))return reply(hold("P10_POOLED_INPUT_HOLD"));
+  const reportOnly=body?.reportOnly===true;
+  if(!body||Object.keys(body).sort().join(",")!==(reportOnly?"action,contractId,reportOnly":"action,contractId")||body.action!=="contract_pooled_credit_audit"||!uuid(body.contractId))return reply(hold("P10_POOLED_INPUT_HOLD"));
   try{
    const actor=await authenticate(token);if(!uuid(actor))return reply(hold("P10_POOLED_AUTH_HOLD"));
    const a=await scope(actor,body.contractId);
    if(a?.contractId!==body.contractId||a.ready!==true||!id(a.clientId))return reply(hold("P10_POOLED_SCOPE_HOLD"));
    const t=transportFor(),invoices=await t.readClientInvoicesForReceipt(a.clientId),receipts=await t.readClientPaymentsForReceipt(a.clientId),payments=await t.readClientCreditPayments(a.clientId);
    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold("P10_POOLED_SCOPE_CHANGED"));
-   const observed=observePooledCredit(a,invoices,receipts,payments);
+   const observed=observePooledCredit(a,invoices,receipts,payments,{reportOnly});
    if(observed.observed!==true)return reply(observed);
+   if(reportOnly){
+    let customerLedger=null;
+    try{const to=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const first=await t.readContractLedger(a.clientId,'2000-01-01',to),second=await t.readContractLedger(a.clientId,'2000-01-01',to);if(JSON.stringify(first)===JSON.stringify(second)&&minor(second.customerCredit)*minor(second.customerDebit)===0n)customerLedger={credit:second.customerCredit,debit:second.customerDebit};}catch{}
+    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold('P10_POOLED_SCOPE_CHANGED'));
+    return reply({...observed,customerLedger,asOf:new Date().toISOString()});
+   }
    // The accounting credit is compared with matched contract amounts. It is
    // not certified as unused cash and never grants a financial permission.
    let balance;
