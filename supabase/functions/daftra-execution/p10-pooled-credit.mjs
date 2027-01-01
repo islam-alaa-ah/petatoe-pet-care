@@ -72,6 +72,13 @@ export function createPooledCreditHandler({authenticate,scope,transportFor}){
   try{
    const actor=await authenticate(token);if(!uuid(actor))return reply(hold("P10_POOLED_AUTH_HOLD"));
    const a=await scope(actor,body.contractId);
+   if(reportOnly&&a?.contractId===body.contractId&&a.ready===false&&a.ledgerReportReady===true&&a.reason==="P10_OPENING_CREDIT_LEDGER_REVIEW_REQUIRED"&&id(a.clientId)&&typeof a.singleActiveContract==="boolean"){
+    const t=transportFor(),to=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const first=await t.readContractLedger(a.clientId,'2000-01-01',to),second=await t.readContractLedger(a.clientId,'2000-01-01',to);
+    if(JSON.stringify(first)!==JSON.stringify(second)||minor(second.customerCredit)*minor(second.customerDebit)!==0n)return reply(hold("P10_OPENING_CREDIT_LEDGER_CHANGED"));
+    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold("P10_POOLED_SCOPE_CHANGED"));
+    return reply({...hold("P10_OPENING_CREDIT_LEDGER_OBSERVED"),observed:true,ledgerOnly:true,singleActiveContract:a.singleActiveContract,customerLedger:{credit:fmt(minor(second.customerCredit)),debit:fmt(minor(second.customerDebit))},asOf:new Date().toISOString()});
+   }
    if(a?.contractId!==body.contractId||a.ready!==true||!id(a.clientId))return reply(hold("P10_POOLED_SCOPE_HOLD"));
    const t=transportFor(),invoices=await t.readClientInvoicesForReceipt(a.clientId),receipts=await t.readClientPaymentsForReceipt(a.clientId),payments=await t.readClientCreditPayments(a.clientId);
    if(JSON.stringify(a)!==JSON.stringify(await scope(actor,body.contractId)))return reply(hold("P10_POOLED_SCOPE_CHANGED"));
