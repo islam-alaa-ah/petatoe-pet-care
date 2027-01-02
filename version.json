@@ -1,15 +1,15 @@
 {
-  "version": "18.56.278",
-  "build": 185878,
+  "version": "18.56.279",
+  "build": 185879,
   "forceUpdate": false,
-  "releaseDate": "2027-01-01",
-  "title": "تفاصيل فواتير العقود وألوان الحالات",
-  "titleEn": "Contract invoices and status colors",
+  "releaseDate": "2027-01-02",
+  "title": "لوحة رقابة العقود والاستثناءات",
+  "titleEn": "Contract oversight dashboard",
   "notes": [
-    "تفاصيل الفواتير والسداد من دفترة وألوان الحالات الواضحة."
+    "دمج متابعة الجلسات والرقابة في لوحة تحكم العقود."
   ],
   "notesEn": [
-    "Contract invoice payment details from Daftra and high-contrast status pills."
+    "Unified contract oversight and optional session calendar."
   ],
-  "cacheToken": "petatoe-pwa-18-56-278-invoicedetail"
+  "cacheToken": "petatoe-pwa-18-56-279-oversight"
 }

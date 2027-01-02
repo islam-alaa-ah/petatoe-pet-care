@@ -107,6 +107,7 @@
       const key = normalizeKey(screenKey);
       const normalizedAction = normalizeAction(action);
       if (!key) return false;
+      if (key === "contractsSessions") return false;
       const source = legacyPermissions();
       if (!source) return false;
       // BI04B4: allow only view and guarded expense import (edit) for super admins.
